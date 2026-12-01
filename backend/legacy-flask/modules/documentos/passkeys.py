@@ -9,8 +9,9 @@ from flask import abort, current_app, jsonify, request, session
 from flask_login import current_user, login_required
 from flask_wtf.csrf import validate_csrf
 from sqlalchemy.exc import IntegrityError
-from werkzeug.security import check_password_hash
+from modules.auth.passwords import check_password_hash
 from wtforms.validators import ValidationError
+from pypdf.errors import PyPdfError
 
 from database.models import ReciboSueldo
 from extensions import db
@@ -50,7 +51,8 @@ def _owned_receipt(receipt_id, lock=False):
     receipt = query.first_or_404()
     if not current_user.empleado_id or receipt.empleado_id != current_user.empleado_id:
         abort(403)
-    if receipt.estado != 'Pendiente':
+    from .receipt_pdf import signature_for
+    if receipt.estado not in ('Pendiente', 'Conforme', 'Disconforme') or signature_for(receipt):
         abort(409, description='Este recibo ya fue respondido.')
     return receipt
 
@@ -194,14 +196,27 @@ def register_routes(blueprint):
                     credential_public_key=stored.public_key,
                     credential_current_sign_count=stored.sign_count, require_user_verification=True,
                 )
+                from .receipt_pdf import original_bytes, signed_copy
+                signer_name = ' '.join(receipt.empleado.nombre_apellido.split())
+                signed_at = datetime.utcnow()
+                # Verificar que puede generarse la copia antes de aceptar la firma.
+                signed_copy(original_bytes(receipt), signer_name, signed_at,
+                            challenge.respuesta, challenge.id)
                 stored.sign_count = result.new_sign_count
                 db.session.add(ReceiptSignature(
                     recibo_id=id, usuario_id=current_user.id, credencial_id=stored.id,
                     desafio_id=challenge.id, document_hash=digest,
                     respuesta=challenge.respuesta, observacion=challenge.observacion,
-                    evidencia=credential, origin=origin, rp_id=rp_id,
+                    evidencia={**credential, 'talca_receipt': {
+                        'version': 1, 'signer_name': signer_name, 'employee_id': receipt.empleado_id,
+                        'previous_confirmation': {
+                            'response': receipt.respuesta,
+                            'responded_at': receipt.respondido_en.isoformat() if receipt.respondido_en else None,
+                            'observation': receipt.observacion_empleado,
+                        } if receipt.estado != 'Pendiente' else None,
+                    }}, firmado_en=signed_at, origin=origin, rp_id=rp_id,
                 ))
-        except (WebAuthnException, ValueError, TypeError, KeyError):
+        except (WebAuthnException, ValueError, TypeError, KeyError, PyPdfError):
             # El desafío rechazado se consume sin guardar una firma ni una respuesta.
             db.session.commit()
             abort(400, description='No se pudo verificar el dispositivo. Intentá nuevamente.')

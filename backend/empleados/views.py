@@ -1,9 +1,11 @@
 from django.core.paginator import Paginator
 from django.db.models import Q
+from django.shortcuts import get_object_or_404
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 
 from usuarios.permissions import GestionPersonas
+from core.validation import query_int
 
 from .models import Empleado
 from .serializers import EmpleadoDetalleSerializer, EmpleadoListaSerializer
@@ -13,8 +15,8 @@ from .serializers import EmpleadoDetalleSerializer, EmpleadoListaSerializer
 @permission_classes([GestionPersonas])
 def listar(request):
     query = request.query_params.get("q", "").strip()
-    page_number = max(int(request.query_params.get("page", 1)), 1)
-    page_size = min(max(int(request.query_params.get("page_size", 30)), 1), 100)
+    page_number = query_int(request, "page", 1, 1, 1000000)
+    page_size = query_int(request, "page_size", 30, 1, 100)
     queryset = Empleado.objects.all().order_by("apellido", "nombre", "id")
     if query:
         queryset = queryset.filter(
@@ -37,5 +39,5 @@ def listar(request):
 @api_view(["GET"])
 @permission_classes([GestionPersonas])
 def detalle(request, employee_id):
-    employee = Empleado.objects.get(pk=employee_id)
+    employee = get_object_or_404(Empleado, pk=employee_id)
     return Response(EmpleadoDetalleSerializer(employee).data)

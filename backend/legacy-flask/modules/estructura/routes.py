@@ -1,5 +1,14 @@
-from flask import Blueprint, render_template, request
-from flask_login import login_required
+import json
+from uuid import uuid4
+
+from flask import Blueprint, render_template, request, abort, redirect, url_for, flash, send_file
+from flask_login import login_required, current_user
+from sqlalchemy.exc import IntegrityError
+
+from extensions import db
+from .forms import OrganigramaForm
+from .models import OrganigramaVersion
+from .services import load_chart, validate_chart, chart_pdf
 
 estructura_bp = Blueprint('estructura', __name__, url_prefix='/estructura')
 
@@ -45,13 +54,72 @@ def _area_coincide(area, termino):
 @login_required
 def index():
     busqueda = request.args.get('q', '').strip()
-    areas = ORGANIGRAMA['areas']
+    chart, version, updated_at, ready = load_chart(ORGANIGRAMA)
+    areas = chart['areas']
     if busqueda:
         areas = [area for area in areas if _area_coincide(area, busqueda.casefold())]
-    personas = {ORGANIGRAMA['direccion']['nombre'], ORGANIGRAMA['operaciones']['nombre']}
-    for area in ORGANIGRAMA['areas']:
+    personas = {chart['direccion']['nombre'], chart['operaciones']['nombre']}
+    for area in chart['areas']:
         personas.add(area['responsable'][1])
         for _, integrantes in area['equipos']:
             personas.update(integrantes)
-    return render_template('estructura/index.html', organigrama=ORGANIGRAMA, areas=areas,
-                           busqueda=busqueda, total_personas=len(personas), resultados=len(areas))
+    return render_template('estructura/index.html', organigrama=chart, areas=areas,
+                           busqueda=busqueda, total_personas=len(personas), resultados=len(areas),
+                           puede_editar=puede_editar(), actualizado_en=updated_at, editor_ready=ready)
+
+
+def puede_editar():
+    return bool(current_user.rol and current_user.rol.nombre in ('gerencia', 'administrador'))
+
+
+@estructura_bp.route('/editar', methods=['GET', 'POST'])
+@login_required
+def editar():
+    if not puede_editar():
+        abort(403)
+    chart, version, _, ready = load_chart(ORGANIGRAMA)
+    if not ready:
+        flash('Falta aplicar la migración del organigrama editable. Contactá a Sistemas.', 'warning')
+        return redirect(url_for('estructura.index'))
+    form = OrganigramaForm()
+    status = 200
+    if form.validate_on_submit():
+        try:
+            chart = validate_chart(json.loads(form.organigrama.data))
+        except (ValueError, TypeError, RecursionError):
+            flash('Revisá los datos: completá cargos, nombres y responsables; cada integrante va en una línea.', 'danger')
+            return render_template('estructura/editar.html', form=form, chart=chart), 400
+        if form.version.data != version:
+            flash('Otra persona publicó cambios mientras editabas. Recargá y revisá la nueva versión antes de publicar.', 'warning')
+            status = 409
+        else:
+            db.session.add(OrganigramaVersion(id=uuid4().hex, anterior=version,
+                                             contenido=chart, publicado_por=current_user.id))
+            try:
+                db.session.commit()
+            except IntegrityError:
+                db.session.rollback()
+                flash('Se publicó otra versión al mismo tiempo. Recargá antes de publicar.', 'warning')
+                status = 409
+            else:
+                flash('Organigrama publicado. Todos los usuarios verán la nueva estructura.', 'success')
+                return redirect(url_for('estructura.index'))
+    elif request.method == 'POST':
+        flash('No se pudieron guardar los cambios. Revisá el formulario o recargá la página si venció la sesión.', 'danger')
+        status = 400
+    if request.method == 'GET':
+        form.version.data = version
+        form.organigrama.data = json.dumps(chart, ensure_ascii=False)
+    return render_template('estructura/editar.html', form=form, chart=chart), status
+
+
+@estructura_bp.route('/descargar.pdf')
+@login_required
+def descargar():
+    if not puede_editar():
+        abort(403)
+    chart, _, updated_at, _ = load_chart(ORGANIGRAMA)
+    response = send_file(chart_pdf(chart, updated_at), mimetype='application/pdf', as_attachment=True,
+                         download_name='organigrama-talca.pdf')
+    response.headers['Cache-Control'] = 'private, no-store'
+    return response

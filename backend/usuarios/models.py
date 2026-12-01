@@ -1,5 +1,6 @@
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager
 from django.db import models
+from core.fields import LegacyUTCDateTimeField
 
 
 class Rol(models.Model):
@@ -29,8 +30,8 @@ class Usuario(AbstractBaseUser):
     password = models.TextField(db_column="password_hash")
     activo = models.BooleanField(default=True)
     debe_cambiar_password = models.BooleanField(default=False)
-    last_login = models.DateTimeField(db_column="ultimo_acceso", null=True, blank=True)
-    creado_en = models.DateTimeField()
+    last_login = LegacyUTCDateTimeField(db_column="ultimo_acceso", null=True, blank=True)
+    creado_en = LegacyUTCDateTimeField()
 
     USERNAME_FIELD = "usuario"
     objects = UsuarioManager()
@@ -54,7 +55,7 @@ class PermisoUsuario(models.Model):
     accion = models.CharField(max_length=30)
     permitido = models.BooleanField(default=False)
     asignado_por = models.IntegerField(null=True, blank=True)
-    actualizado_en = models.DateTimeField()
+    actualizado_en = LegacyUTCDateTimeField()
 
     class Meta:
         managed = False

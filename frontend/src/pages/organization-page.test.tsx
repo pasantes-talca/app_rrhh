@@ -1,0 +1,78 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { getOrganization, type Organization } from "../api/rrhh";
+import { saveOrganization } from "../api/organization";
+import { OrganizationPage } from "./organization-page";
+
+vi.mock("../api/rrhh", () => ({ getOrganization: vi.fn() }));
+vi.mock("../api/organization", () => ({ saveOrganization: vi.fn() }));
+
+const chart: Organization = {
+  version: "initial", updated_at: "2026-10-08", can_edit: true, editor_ready: true, total_people: 4,
+  leadership: [{ title: "Dirección", name: "Persona Uno" }, { title: "Operaciones", name: "Persona Dos" }],
+  areas: [{ name: "Área sintética", color: "red", icon: "bi-people", manager: { title: "Responsable", name: "Persona Tres" },
+    teams: [{ title: "Equipo de prueba", members: ["Persona Cuatro"] }] }],
+};
+
+function show(value = chart) {
+  vi.mocked(getOrganization).mockResolvedValue(structuredClone(value));
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}><OrganizationPage/></QueryClientProvider>);
+}
+
+beforeEach(() => { vi.clearAllMocks(); });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+test("muestra nombres, acentos y descarga PDF", async () => {
+  show();
+  expect(await screen.findByText("Área sintética")).toBeInTheDocument();
+  expect(screen.getByText("Persona Cuatro")).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: /Descargar PDF/ })).toHaveAttribute("href", "/api/v1/organization/pdf");
+});
+
+test("la búsqueda mantiene acentos, oculta áreas ajenas y permite volver al organigrama", async () => {
+  show();
+  await screen.findByText("Área sintética");
+  fireEvent.change(screen.getByRole("searchbox"), {target:{value:"sintetica"}});
+  expect(screen.getByText("Persona Cuatro")).toBeInTheDocument();
+  fireEvent.change(screen.getByRole("searchbox"), {target:{value:"sin coincidencias"}});
+  expect(screen.getByText("No encontramos coincidencias")).toBeInTheDocument();
+  expect(screen.queryByText("Persona Cuatro")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", {name:"Ver organigrama completo"}));
+  expect(screen.getByText("Persona Cuatro")).toBeInTheDocument();
+});
+
+test("un empleado no recibe controles de edición ni PDF", async () => {
+  show({ ...chart, can_edit: false });
+  await screen.findByText("Área sintética");
+  expect(screen.queryByRole("button", { name: /Editar estructura/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: /Descargar PDF/ })).not.toBeInTheDocument();
+});
+
+test("sin migración no habilita publicación", async () => {
+  show({ ...chart, editor_ready: false });
+  expect(await screen.findByRole("button", { name: /Editar estructura/ })).toBeDisabled();
+  expect(screen.getByText(/Falta aplicar la migración/)).toBeInTheDocument();
+});
+
+test("publica los datos editados junto con la versión leída", async () => {
+  show();
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  vi.mocked(saveOrganization).mockResolvedValue({ ...chart, version: "next" });
+  fireEvent.click(await screen.findByRole("button", { name: /Editar estructura/ }));
+  fireEvent.change(screen.getByLabelText("Área"), { target: { value: "Área modificada" } });
+  fireEvent.click(screen.getByRole("button", { name: "Publicar cambios" }));
+  await waitFor(() => { expect(saveOrganization).toHaveBeenCalledOnce(); });
+  expect(vi.mocked(saveOrganization).mock.calls[0]?.[0].version).toBe("initial");
+  expect(vi.mocked(saveOrganization).mock.calls[0]?.[0].areas[0]?.name).toBe("Área modificada");
+});
+
+test("un conflicto conserva el borrador y muestra un error", async () => {
+  show();
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+  vi.mocked(saveOrganization).mockRejectedValue(new Error("Otra persona publicó cambios."));
+  fireEvent.click(await screen.findByRole("button", { name: /Editar estructura/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Publicar cambios" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Otra persona publicó cambios.");
+  expect(screen.getByLabelText("Área")).toHaveValue("Área sintética");
+});

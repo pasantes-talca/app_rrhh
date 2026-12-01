@@ -8,5 +8,5 @@ if (-not (Test-Path -LiteralPath (Join-Path $frontendRoot "node_modules"))) {
     npm.cmd install
 }
 
-Write-Host "Interfaz Talca disponible en http://127.0.0.1:5173" -ForegroundColor Green
+Write-Host "Interfaz Talca disponible en http://127.0.0.1:5000" -ForegroundColor Green
 npm.cmd run dev -- --host 127.0.0.1

@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% block title %}Editar estructura · Talca Personas{% endblock %}
+{% block content %}
+<a href="{{ url_for('estructura.index') }}" class="back-link"><i class="bi bi-arrow-left"></i> Volver a estructura</a>
+<div class="page-heading"><span class="eyebrow">GERENCIA</span><h1>Editar estructura organizacional</h1><p>Publicá una versión actualizada de las áreas, responsables y equipos.</p></div>
+<div class="alert alert-info">Los cambios se mostrarán a todos los usuarios y en el PDF. Esta edición no modifica supervisores, cuentas ni circuitos de aprobación.</div>
+<form method="post" id="org-editor-form">
+  {{ form.hidden_tag() }}
+  <div class="row g-3 mb-3">
+    {% for key, title in [('direccion', 'Dirección'), ('operaciones', 'Operaciones')] %}
+    <div class="col-md-6"><section class="card h-100"><div class="card-header">{{ title }}</div><div class="card-body">
+      <label class="form-label" for="{{ key }}-cargo">Cargo</label><input id="{{ key }}-cargo" class="form-control mb-3" required maxlength="150" value="{{ chart[key].cargo }}">
+      <label class="form-label" for="{{ key }}-nombre">Nombre</label><input id="{{ key }}-nombre" class="form-control" required maxlength="150" value="{{ chart[key].nombre }}">
+    </div></section></div>
+    {% endfor %}
+  </div>
+  <div id="org-editor-areas" class="d-grid gap-3"></div>
+  <div class="d-flex flex-wrap gap-2 mt-3"><button type="button" id="org-add-area" class="btn btn-outline-primary"><i class="bi bi-plus-lg me-2"></i>Agregar área</button></div>
+  <p id="org-editor-status" role="status" aria-live="polite" class="text-muted mt-3"></p>
+  <div class="d-flex flex-wrap gap-2 justify-content-end mt-4"><a href="{{ url_for('estructura.index') }}" class="btn btn-outline-secondary">Cancelar</a>{{ form.guardar(class='btn btn-primary') }}</div>
+</form>
+<script type="application/json" id="org-editor-data">{{ chart|tojson }}</script>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/org-editor.js') }}" defer></script>{% endblock %}

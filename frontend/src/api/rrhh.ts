@@ -54,7 +54,7 @@ const documentSchema = z.object({ id: z.number(), employee_id: z.number().nullab
 export type HrDocument = z.infer<typeof documentSchema>;
 const documentFolderSchema = z.object({ employee_id: z.number(), employee_name: z.string(), employee_number: z.string().nullable(), employee_sent: z.number(), shared_by_hr: z.number(), total: z.number(), last_document_at: z.string() });
 export type DocumentFolder = z.infer<typeof documentFolderSchema>;
-const receiptSchema = z.object({ id: z.number(), employee_id: z.number(), employee_name: z.string(), employee_number: z.string().nullable(), period: z.string(), deadline: z.string().nullable(), state: z.string(), viewed_at: z.string().nullable(), responded_at: z.string().nullable(), response: z.string().nullable(), employee_observation: z.string().nullable(), original_filename: z.string().nullable(), file_hash: z.string(), created_at: z.string() });
+const receiptSchema = z.object({ id: z.number(), employee_id: z.number(), employee_name: z.string(), employee_number: z.string().nullable(), period: z.string(), deadline: z.string().nullable(), state: z.string(), viewed_at: z.string().nullable(), responded_at: z.string().nullable(), response: z.string().nullable(), employee_observation: z.string().nullable(), original_filename: z.string().nullable(), file_hash: z.string(), created_at: z.string(), signed: z.boolean(), can_view: z.boolean(), can_sign: z.boolean() });
 export type PayrollReceipt = z.infer<typeof receiptSchema>;
 const receiptSummarySchema = z.object({ total: z.number(), pending: z.number(), compliant: z.number(), non_compliant: z.number(), items: z.array(receiptSchema) });
 const catalogItemSchema = z.object({ id: z.number(), name: z.string() });
@@ -74,17 +74,25 @@ const sessionSchema = z.object({ id: z.string(), username: z.string(), ip: z.str
 const systemStatusSchema = z.object({ database_version: z.string(), database_latency_ms: z.number(), database_name: z.string(), schema_name: z.string(), python_version: z.string(), environment: z.string(), controls: z.record(z.string(), z.boolean()) });
 const leaveTypeSchema = z.object({ id: z.number(), name: z.string(), description: z.string().nullable(), attachment_required: z.boolean() }); export type LeaveType = z.infer<typeof leaveTypeSchema>;
 const leaveSchema = z.object({ id: z.number(), employee_id: z.number(), employee_name: z.string(), type_id: z.number(), type_name: z.string(), date_from: z.string(), date_to: z.string(), days: z.coerce.number().nullable(), reason: z.string().nullable(), status: z.string(), supervisor_status: z.string(), hr_observation: z.string().nullable(), supervisor_observation: z.string().nullable(), has_attachment: z.boolean(), created_at: z.string() }); export type Leave = z.infer<typeof leaveSchema>;
-const organizationPersonSchema=z.object({title:z.string(),name:z.string()});const organizationTeamSchema=z.object({title:z.string(),members:z.array(z.string())});const organizationSchema=z.object({updated_at:z.string(),leadership:z.array(organizationPersonSchema),areas:z.array(z.object({name:z.string(),color:z.string(),manager:organizationPersonSchema,teams:z.array(organizationTeamSchema)})),total_people:z.number()});export type Organization=z.infer<typeof organizationSchema>;
-const notificationSchema=z.object({id:z.number(),title:z.string(),message:z.string(),kind:z.string(),read:z.boolean(),created_at:z.string()});export type NotificationItem=z.infer<typeof notificationSchema>;const checklistSchema=z.object({id:z.number(),description:z.string(),completed:z.boolean(),created_at:z.string(),completed_at:z.string().nullable()});export type ChecklistItem=z.infer<typeof checklistSchema>;const calendarEventSchema=z.object({date:z.string(),title:z.string(),kind:z.string()});const dashboardSchema=z.object({name:z.string(),management:z.boolean(),birthday_today:z.boolean(),counts:z.object({active_employees:z.number().nullable(),pending_licenses:z.number(),pending_overtime:z.number(),received_documents:z.number(),pending_receipts:z.number()}),birthdays:z.array(z.object({employee_name:z.string(),date:z.string(),days:z.number(),age:z.number()})),upcoming_events:z.array(calendarEventSchema),calendar_events:z.array(calendarEventSchema),year:z.number(),month:z.number()});export type DashboardOverview=z.infer<typeof dashboardSchema>;
+const organizationPersonSchema = z.object({ title: z.string(), name: z.string() });
+const organizationTeamSchema = z.object({ title: z.string(), members: z.array(z.string()) });
+const organizationSchema = z.object({
+  updated_at: z.string(), version: z.string(), can_edit: z.boolean(), editor_ready: z.boolean(),
+  leadership: z.array(organizationPersonSchema),
+  areas: z.array(z.object({ name: z.string(), color: z.string(), icon: z.string(), manager: organizationPersonSchema, teams: z.array(organizationTeamSchema) })),
+  total_people: z.number(),
+});
+export type Organization = z.infer<typeof organizationSchema>;
+const notificationSchema=z.object({id:z.number(),title:z.string(),message:z.string(),kind:z.string(),read:z.boolean(),created_at:z.string()});export type NotificationItem=z.infer<typeof notificationSchema>;const checklistSchema=z.object({id:z.number(),description:z.string(),completed:z.boolean(),created_at:z.string(),completed_at:z.string().nullable()});export type ChecklistItem=z.infer<typeof checklistSchema>;const calendarEventSchema=z.object({date:z.string(),title:z.string(),kind:z.string()});const dashboardActivitySchema=z.object({id:z.number(),name:z.string(),detail:z.string(),status:z.string().nullable()});const dashboardSchema=z.object({recent_licenses:z.array(dashboardActivitySchema).default([]),recent_overtime:z.array(dashboardActivitySchema).default([]),recent_documents:z.array(dashboardActivitySchema).default([]),missing_birth_dates:z.number().default(0),name:z.string(),management:z.boolean(),birthday_today:z.boolean(),counts:z.object({active_employees:z.number().nullable(),pending_licenses:z.number(),pending_overtime:z.number(),received_documents:z.number(),pending_receipts:z.number()}),birthdays:z.array(z.object({employee_name:z.string(),date:z.string(),days:z.number(),age:z.number()})),upcoming_events:z.array(calendarEventSchema),calendar_events:z.array(calendarEventSchema),year:z.number(),month:z.number()});export type DashboardOverview=z.infer<typeof dashboardSchema>;
 const importantDateSchema = z.object({ id: z.number(), date: z.string(), description: z.string().nullable() });
 export type ImportantDate = z.infer<typeof importantDateSchema>;
 
 let csrfToken = "";
 
-async function request(path: string, init?: RequestInit): Promise<Response> {
+export async function request(path: string, init?: RequestInit): Promise<Response> {
   const headers = new Headers(init?.headers);
   if (init?.body && !(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
-  if (init?.method && init.method !== "GET" && path !== "/api/v1/auth/login") {
+  if (init?.method && init.method !== "GET") {
     if (!csrfToken) {
       const csrfResponse = await fetch("/api/v1/auth/csrf", { credentials: "include" });
       if (csrfResponse.ok) csrfToken = z.object({ csrf_token: z.string() }).parse(await csrfResponse.json()).csrf_token;
@@ -173,8 +181,8 @@ export async function getAbsencePage(query = ""): Promise<AbsencePage> {
   return absencePageSchema.parse(await response.json());
 }
 
-export async function getAbsenceIndicators(year: number, month: number): Promise<AbsenceIndicators> {
-  const params = new URLSearchParams({ year: String(year), month: String(month) });
+export async function getAbsenceIndicators(year: number, month: number, plant = ""): Promise<AbsenceIndicators> {
+  const params = new URLSearchParams({ year: String(year), month: String(month), plant });
   const response = await request("/api/v1/indicators/absence?" + params.toString());
   if (!response.ok) throw new Error(response.status === 403 ? "No tenés permiso para consultar indicadores" : "No fue posible cargar indicadores");
   return absenceIndicatorsSchema.parse(await response.json());
@@ -268,6 +276,11 @@ export async function deleteOvertime(ids: number[]): Promise<void> {
   if (!response.ok) throw new Error("No fue posible eliminar los registros");
 }
 
+export async function clearOvertime(confirmation: string): Promise<void> {
+  const response = await request("/api/v1/overtime/clear", { method: "POST", body: JSON.stringify({ confirmation }) });
+  if (!response.ok) throw new Error("No fue posible vaciar los registros");
+}
+
 export async function getDocumentTypes(): Promise<DocumentType[]> {
   const response = await request("/api/v1/documents/types");
   if (!response.ok) throw new Error("No fue posible cargar los tipos de documento");
@@ -320,6 +333,12 @@ export async function getReceipts() {
   return receiptSummarySchema.parse(await response.json());
 }
 
+export async function getDocumentEmployees(): Promise<SanctionEmployee[]> {
+  const response = await request("/api/v1/documents/employees");
+  if (!response.ok) throw new Error("No fue posible consultar destinatarios.");
+  return z.array(sanctionEmployeeSchema).parse(await response.json());
+}
+
 export type ReceiptInput = { employeeId: number; period: string; deadline: string; observations: string; attachment: File };
 export async function publishReceipt(input: ReceiptInput): Promise<PayrollReceipt> {
   const data = new FormData(); data.set("employee_id", String(input.employeeId)); data.set("period", input.period); data.set("observations", input.observations); data.set("attachment", input.attachment); if (input.deadline) data.set("deadline", input.deadline);
@@ -349,10 +368,19 @@ export async function updateProfile(profile: UserProfile): Promise<UserProfile> 
 
 export async function uploadProfilePhoto(photo: File): Promise<UserProfile> { const data = new FormData(); data.set("photo", photo); const response = await request("/api/v1/profile/photo", { method: "POST", body: data }); if (!response.ok) throw new Error("No fue posible guardar la foto"); return profileSchema.parse(await response.json()); }
 export async function deleteProfilePhoto(): Promise<void> { const response = await request("/api/v1/profile/photo", { method: "DELETE" }); if (!response.ok) throw new Error("No fue posible eliminar la foto"); }
-export async function changePassword(currentPassword: string, newPassword: string): Promise<void> { const response = await request("/api/v1/auth/password", { method: "POST", body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }) }); if (!response.ok) throw new Error(response.status === 400 ? "La contraseña actual no es correcta" : "No fue posible cambiar la contraseña"); }
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  const response = await request("/api/v1/auth/password", { method: "POST", body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }) });
+  if (!response.ok) {
+    const error = z.object({ detail: z.string() }).safeParse(await response.json());
+    if (error.success && error.data.detail === "current_password_invalid") throw new Error("La contraseña actual no es correcta.");
+    if (error.success && error.data.detail === "password_must_change") throw new Error("La nueva contraseña debe ser diferente de la actual.");
+    throw new Error("No se pudo cambiar la contraseña. Usá entre 8 y 128 caracteres.");
+  }
+}
 
 export async function getAdminSummary() { const response = await request("/api/v1/administration/summary"); if (!response.ok) throw new Error("Acceso administrativo requerido"); return adminSummarySchema.parse(await response.json()); }
 export async function getAdminUsers() { const response = await request("/api/v1/administration/users"); if (!response.ok) throw new Error("No fue posible cargar usuarios"); return z.array(adminUserSchema).parse(await response.json()); }
+export async function getAdminEmployees() { const response = await request("/api/v1/administration/employees"); if (!response.ok) throw new Error("No fue posible cargar empleados"); return z.array(sanctionEmployeeSchema).parse(await response.json()); }
 export async function getAdminRoles() { const response = await request("/api/v1/administration/roles"); if (!response.ok) throw new Error("No fue posible cargar roles"); return z.array(adminRoleSchema).parse(await response.json()); }
 export type AdminUserInput = { username: string; display_name: string; email: string | null; employee_id: number | null; role_id: number; active: boolean; password?: string | null };
 export async function saveAdminUser(input: AdminUserInput, id?: number) { const response = await request(id ? `/api/v1/administration/users/${String(id)}` : "/api/v1/administration/users", { method: id ? "PUT" : "POST", body: JSON.stringify(input) }); if (!response.ok) throw new Error(response.status === 403 ? "La cuenta está protegida" : response.status === 409 ? "El usuario ya existe" : "No fue posible guardar la cuenta"); return adminUserSchema.parse(await response.json()); }

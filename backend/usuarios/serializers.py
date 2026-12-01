@@ -5,7 +5,13 @@ from .models import Usuario
 
 class LoginSerializer(serializers.Serializer):
     username = serializers.CharField(max_length=100)
-    password = serializers.CharField(max_length=256, write_only=True)
+    password = serializers.CharField(max_length=256, trim_whitespace=False, write_only=True)
+
+
+class PasswordSerializer(serializers.Serializer):
+    current_password = serializers.CharField(max_length=256, trim_whitespace=False, write_only=True)
+    # Conserva el rango del formulario Flask, no la política distinta del prototipo.
+    new_password = serializers.CharField(min_length=8, max_length=128, trim_whitespace=False, write_only=True)
 
 
 class UsuarioSerializer(serializers.ModelSerializer):

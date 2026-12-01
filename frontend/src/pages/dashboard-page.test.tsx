@@ -3,10 +3,20 @@ import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { DashboardPage } from "./dashboard-page";
 
-test("muestra la identidad del nuevo portal", () => {
-  render(<MemoryRouter><QueryClientProvider client={new QueryClient()}><DashboardPage /></QueryClientProvider></MemoryRouter>);
-  expect(screen.getByText("Talca Personas")).toBeInTheDocument();
-  expect(screen.getByRole("heading", { name: /Hola,/ })).toBeInTheDocument();
+test("muestra las secciones del inicio original", () => {
+  const now = new Date();
+  const client = new QueryClient();
+  client.setQueryData(["dashboard", now.getFullYear(), now.getMonth() + 1], {
+    name: "Persona", management: true, birthday_today: false,
+    counts: {active_employees: 1, pending_licenses: 0, pending_overtime: 0, received_documents: 0, pending_receipts: 0},
+    birthdays: [], upcoming_events: [], calendar_events: [], recent_licenses: [], recent_overtime: [], recent_documents: [], missing_birth_dates: 0,
+  });
+  render(<MemoryRouter><QueryClientProvider client={client}><DashboardPage /></QueryClientProvider></MemoryRouter>);
+  expect(screen.getByRole("heading", { name: "Novedades" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: /Buen día,/ })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: /Licencias pendientes/ })).toHaveAttribute("href", "/licencias");
+  expect(screen.getByRole("heading", { name: "Mi checklist" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Accesos rápidos" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Documentos recibidos" })).toBeInTheDocument();
 });
 

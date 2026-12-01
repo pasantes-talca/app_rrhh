@@ -21,6 +21,7 @@ frontend/test-results/
 
 # Archivos cargados y datos privados
 uploads/
+backend/storage/
 *.db
 *.sqlite
 *.sqlite3

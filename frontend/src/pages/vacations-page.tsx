@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, ChevronLeft, ChevronRight, Palmtree } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button } from "../components/ui/button";
-import { getVacationCalendar, getVacationSummary } from "../api/rrhh";
+import { getCurrentUser, getVacationCalendar, getVacationSummary } from "../api/rrhh";
 
 const months = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
 const weekdays = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
@@ -15,15 +15,17 @@ function monthDays(year: number, month: number): Array<Date | null> {
 }
 
 export function VacationsPage() {
+  const session = useQuery({ queryKey: ["session"], queryFn: getCurrentUser });
   const today = new Date();
   const [cursor, setCursor] = useState({ year: today.getFullYear(), month: today.getMonth() + 1 });
-  const summary = useQuery({ queryKey: ["vacation-summary", cursor.year], queryFn: () => getVacationSummary(cursor.year) });
+  const summary = useQuery({ queryKey: ["vacation-summary", cursor.year], queryFn: () => getVacationSummary(cursor.year), enabled: Boolean(session.data?.employee2_id) });
   const calendar = useQuery({ queryKey: ["vacation-calendar", cursor.year, cursor.month], queryFn: () => getVacationCalendar(cursor.year, cursor.month) });
   const days = useMemo(() => monthDays(cursor.year, cursor.month), [cursor]);
   const move = (delta: number) => { const next = new Date(cursor.year, cursor.month - 1 + delta, 1); setCursor({ year: next.getFullYear(), month: next.getMonth() + 1 }); };
   return (
     <section className="mx-auto max-w-6xl space-y-7">
-      <div><p className="mb-2 text-xs font-black uppercase tracking-[.2em] text-talca-500">Autogestión</p><h1 className="text-3xl font-black">Mis vacaciones</h1><p className="mt-2 text-neutral-500">Saldo, solicitudes e historial vacacional.</p></div>
+      <div><p className="mb-2 text-xs font-black uppercase tracking-[.2em] text-talca-500">Vacaciones</p><h1 className="text-3xl font-black">{session.data?.role === "administrador" ? "Vacaciones" : "Mis vacaciones"}</h1><p className="mt-2 text-neutral-500">Saldo, solicitudes e historial vacacional.</p></div>
+      {calendar.isError && <p role="alert" className="text-talca-600">{calendar.error.message}</p>}
       {summary.isError ? <p role="alert" className="rounded-2xl bg-talca-50 p-5 text-talca-600">{summary.error.message}</p> : summary.data && <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[{ label: "Días correspondientes", value: summary.data.entitled_days ?? "—" }, { label: "Saldo actual", value: summary.data.current_balance }, { label: "Días reservados", value: summary.data.reserved_days }, { label: "Disponibles para solicitar", value: summary.data.available_to_request }].map((item) => <article key={item.label} className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm"><Palmtree className="mb-4 size-6 text-talca-500"/><p className="text-sm text-neutral-500">{item.label}</p><p className="mt-1 text-3xl font-black">{item.value}</p></article>)}
       </div>}

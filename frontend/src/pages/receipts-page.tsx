@@ -1,20 +1,79 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Download, FileCheck2, Upload, XCircle } from "lucide-react";
-import { useState } from "react";
+import { Download, FileCheck2, Fingerprint, LockKeyhole, Upload } from "lucide-react";
+import { useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { Button } from "../components/ui/button";
-import { getCurrentUser, getReceipts, getSanctionEmployees, publishReceipt, respondReceipt } from "../api/rrhh";
+import { getCurrentUser, getReceipts, getDocumentEmployees, publishReceipt, type PayrollReceipt } from "../api/rrhh";
+import { getPasskeyStatus, signReceipt } from "../api/passkeys";
 
 export function ReceiptsPage() {
-  const client = useQueryClient(); const session = useQuery({ queryKey: ["session"], queryFn: getCurrentUser, retry: false }); const canManage = session.data ? ["administrador", "recursos_humanos"].includes(session.data.role) : false;
-  const result = useQuery({ queryKey: ["receipts"], queryFn: getReceipts }); const employees = useQuery({ queryKey: ["receipt-employees"], queryFn: getSanctionEmployees, enabled: canManage });
-  const [employeeId, setEmployeeId] = useState(0); const [period, setPeriod] = useState(new Date().toISOString().slice(0, 7)); const [deadline, setDeadline] = useState(""); const [observations, setObservations] = useState(""); const [attachment, setAttachment] = useState<File>();
+  const client = useQueryClient();
+  const session = useQuery({ queryKey: ["session"], queryFn: getCurrentUser, retry: false });
+  const canManage = session.data ? ["administrador", "recursos_humanos"].includes(session.data.role) : false;
+  const result = useQuery({ queryKey: ["receipts"], queryFn: getReceipts });
+  const status = useQuery({ queryKey: ["passkey-status"], queryFn: getPasskeyStatus, retry: false });
+  const employees = useQuery({ queryKey: ["receipt-employees"], queryFn: getDocumentEmployees, enabled: canManage });
+  const [employeeId, setEmployeeId] = useState(0);
+  const [period, setPeriod] = useState(new Date().toISOString().slice(0, 7));
+  const [deadline, setDeadline] = useState("");
+  const [observations, setObservations] = useState("");
+  const [attachment, setAttachment] = useState<File>();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [selected, setSelected] = useState<PayrollReceipt | null>(null);
+  const [answer, setAnswer] = useState<"Conforme" | "Disconforme">("Conforme");
+  const [observation, setObservation] = useState("");
   const refresh = () => client.invalidateQueries({ queryKey: ["receipts"] });
-  const publish = useMutation({ mutationFn: () => { if (!attachment || !employeeId) throw new Error("Seleccioná empleado y PDF"); return publishReceipt({ employeeId, period, deadline, observations, attachment }); }, onSuccess: () => { void refresh(); setAttachment(undefined); setObservations(""); } });
-  const respond = useMutation({ mutationFn: ({ id, value, observation }: { id: number; value: "Conforme" | "Disconforme"; observation: string }) => respondReceipt(id, value, observation), onSuccess: () => { void refresh(); } });
-  return <section className="mx-auto max-w-7xl space-y-7"><div><p className="mb-2 text-xs font-black uppercase tracking-[.2em] text-talca-500">Haberes</p><h1 className="text-3xl font-black">{canManage ? "Recibos de sueldo" : "Mis recibos"}</h1><p className="mt-2 text-neutral-500">Publicación privada y constancia de conformidad del empleado.</p></div>
-    {canManage && <article className="rounded-2xl border bg-white p-6 shadow-sm"><h2 className="mb-5 flex items-center gap-2 font-black"><Upload className="size-5 text-talca-500"/>Publicar recibo</h2><form className="grid gap-4 md:grid-cols-2" onSubmit={(event) => { event.preventDefault(); publish.mutate(); }}><label className="text-sm font-semibold">Empleado<select required value={employeeId} onChange={(event) => { setEmployeeId(Number(event.target.value)); }} className="mt-2 h-11 w-full rounded-xl border px-3"><option value={0}>Seleccionar</option>{employees.data?.map((item) => <option key={item.id} value={item.id}>{item.employee_number ?? "-"} - {item.display_name}</option>)}</select></label><label className="text-sm font-semibold">Período<input required type="month" value={period} onChange={(event) => { setPeriod(event.target.value); }} className="mt-2 h-11 w-full rounded-xl border px-3"/></label><label className="text-sm font-semibold">Fecha límite<input type="date" value={deadline} onChange={(event) => { setDeadline(event.target.value); }} className="mt-2 h-11 w-full rounded-xl border px-3"/></label><label className="text-sm font-semibold">Recibo PDF<input required type="file" accept="application/pdf" onChange={(event) => { setAttachment(event.target.files?.[0]); }} className="mt-2 block w-full rounded-xl border p-2"/></label><label className="text-sm font-semibold md:col-span-2">Mensaje<textarea rows={3} value={observations} onChange={(event) => { setObservations(event.target.value); }} className="mt-2 w-full rounded-xl border p-3"/></label>{publish.isError && <p role="alert" className="text-talca-600">{publish.error.message}</p>}<Button disabled={publish.isPending} className="md:col-span-2">Publicar y notificar</Button></form></article>}
-    {canManage && result.data && <div className="grid gap-4 sm:grid-cols-4">{[["Total", result.data.total], ["Pendientes", result.data.pending], ["Conformes", result.data.compliant], ["Disconformes", result.data.non_compliant]].map(([label, value]) => <article key={String(label)} className="rounded-2xl border bg-white p-5 shadow-sm"><p className="text-sm text-neutral-500">{label}</p><p className="text-3xl font-black">{value}</p></article>)}</div>}
-    <article className="overflow-hidden rounded-2xl border bg-white shadow-sm">{result.data?.items.length === 0 ? <p className="p-10 text-center text-neutral-500">No hay recibos disponibles.</p> : result.data?.items.map((item) => <div key={item.id} className="flex flex-wrap items-center gap-4 border-b p-5 last:border-0"><FileCheck2 className="size-6 text-talca-500"/><div className="min-w-52 flex-1"><strong>{canManage ? item.employee_name + " · " : ""}{item.period}</strong><small className="block text-neutral-500">Estado: {item.state}{item.responded_at ? " · Respondido " + new Date(item.responded_at).toLocaleDateString("es-AR") : ""}</small>{item.employee_observation && <p className="mt-1 text-sm">{item.employee_observation}</p>}</div><Button variant="outline" asChild><a href={"/api/v1/documents/receipts/" + item.id.toString() + "/file"}><Download className="size-4"/>Ver PDF</a></Button>{!canManage && item.state === "Pendiente" && <><Button onClick={() => { respond.mutate({ id: item.id, value: "Conforme", observation: "" }); }}><CheckCircle2 className="size-4"/>Conforme</Button><Button variant="outline" onClick={() => { const reason = window.prompt("Indicá el motivo de la disconformidad"); if (reason?.trim()) respond.mutate({ id: item.id, value: "Disconforme", observation: reason }); }}><XCircle className="size-4"/>Disconforme</Button></>}</div>)}</article>
+  const ready = status.data?.ready && status.data.registered && status.data.origin === window.location.origin;
+  const publish = useMutation({ mutationFn: () => {
+    if (!attachment || !employeeId) throw new Error("Seleccioná un empleado y un PDF.");
+    return publishReceipt({ employeeId, period, deadline, observations, attachment });
+  }, onSuccess: () => {
+    void refresh(); setAttachment(undefined); setObservations("");
+    if (fileInput.current) fileInput.current.value = "";
+  } });
+  const sign = useMutation({ mutationFn: async () => {
+    if (!selected) throw new Error("Seleccioná un recibo.");
+    await signReceipt(selected.id, answer, observation);
+  }, onSuccess: () => { setSelected(null); setObservation(""); void refresh(); } });
+  const input = "mt-2 h-12 w-full rounded-xl border bg-white px-3";
+  return <section className="mx-auto max-w-7xl space-y-6">
+    <header><p className="text-xs font-black uppercase tracking-widest text-talca-500">Haberes</p><h1 className="mt-2 text-3xl font-black">{canManage ? "Recibos de sueldo" : "Mis recibos"}</h1><p className="mt-2 text-neutral-500">El PDF se habilita después de firmar con tu passkey. La copia firmada incluye tu nombre abajo a la derecha.</p></header>
+    {canManage && <article className="rounded-2xl border bg-white p-6 shadow-sm"><h2 className="mb-5 flex items-center gap-2 font-black"><Upload className="size-5 text-talca-500"/>Publicar recibo</h2>
+      {employees.isError && <p role="alert" className="mb-4 text-talca-600">{employees.error.message}</p>}
+      <form className="grid gap-4 md:grid-cols-2" onSubmit={event => { event.preventDefault(); publish.mutate(); }}>
+        <label className="text-sm font-semibold">Empleado<select required value={employeeId} onChange={event => { setEmployeeId(Number(event.target.value)); }} className={input}><option value={0}>Seleccionar empleado</option>{employees.data?.map(item => <option key={item.id} value={item.id}>{item.employee_number ?? "-"} — {item.display_name}</option>)}</select></label>
+        <label className="text-sm font-semibold">Período<input required type="month" value={period} onChange={event => { setPeriod(event.target.value); }} className={input}/></label>
+        <label className="text-sm font-semibold">Fecha límite<input type="date" value={deadline} onChange={event => { setDeadline(event.target.value); }} className={input}/></label>
+        <label className="text-sm font-semibold">Recibo PDF<input ref={fileInput} required type="file" accept="application/pdf" onChange={event => { setAttachment(event.target.files?.[0]); }} className="mt-2 block w-full rounded-xl border p-3"/></label>
+        <label className="text-sm font-semibold md:col-span-2">Mensaje<textarea rows={3} maxLength={10000} value={observations} onChange={event => { setObservations(event.target.value); }} className="mt-2 w-full rounded-xl border p-3"/></label>
+        {publish.isError && <p role="alert" className="text-talca-600 md:col-span-2">{publish.error.message}</p>}
+        {publish.isSuccess && <p role="status" className="text-emerald-700 md:col-span-2">Recibo publicado y empleado notificado.</p>}
+        <Button disabled={publish.isPending || !employeeId} className="md:col-span-2">Publicar y notificar</Button>
+      </form></article>}
+    {canManage && result.data && <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{[["Total", result.data.total], ["Pendientes", result.data.pending], ["Conformes", result.data.compliant], ["Disconformes", result.data.non_compliant]].map(([label, value]) => <article key={String(label)} className="rounded-2xl border bg-white p-5"><p className="text-sm text-neutral-500">{label}</p><p className="text-3xl font-black">{value}</p></article>)}</div>}
+    {status.isError && <p role="alert" className="rounded-xl border p-4">{status.error.message}</p>}
+    {status.data && (!status.data.ready || status.data.origin !== window.location.origin) && <p role="status" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">La firma no está habilitada en esta dirección. Sistemas debe revisar HTTPS, dominio y configuración. Los recibos pendientes no se pueden confirmar por un botón alternativo.</p>}
+    {status.data?.ready && !status.data.registered && <p className="rounded-xl border p-4 text-sm">Antes de firmar, registrá tu dispositivo en <Link to="/perfil" className="font-bold underline">Mi perfil → Face ID y firma de recibos</Link>.</p>}
+    {result.isPending && <p role="status">Cargando recibos…</p>}
+    {result.isError && <p role="alert" className="text-talca-600">{result.error.message}</p>}
+    <article className="overflow-hidden rounded-2xl border bg-white shadow-sm">
+      {result.data?.items.length === 0 && <p className="p-10 text-center text-neutral-500">No hay recibos disponibles.</p>}
+      {result.data?.items.map(item => <div key={item.id} className="flex flex-wrap items-center gap-4 border-b p-5 last:border-0"><FileCheck2 className="size-6 text-talca-500"/>
+        <div className="min-w-0 flex-1"><strong>{canManage ? item.employee_name + " · " : ""}{item.period}</strong><p className="text-sm text-neutral-500">{item.signed ? "Firmado con passkey" : "Sin firma verificada"} · {item.state}</p>{item.employee_observation && <p className="mt-1 text-sm">{item.employee_observation}</p>}</div>
+        {item.can_view ? <Button variant="outline" asChild><a href={"/api/v1/documents/receipts/" + String(item.id) + "/file?download=true"}><Download className="size-4"/>{item.signed ? "Descargar firmado" : "Descargar original (RRHH)"}</a></Button> : <span className="flex items-center gap-2 text-sm text-neutral-500"><LockKeyhole className="size-4"/>PDF bloqueado hasta firmar</span>}
+        {item.can_sign && <Button disabled={!ready || sign.isPending} onClick={() => { setSelected(item); setAnswer("Conforme"); setObservation(""); sign.reset(); }}><Fingerprint className="size-4"/>{item.state === "Pendiente" ? "Firmar recibo" : "Ratificar con passkey"}</Button>}
+      </div>)}
+    </article>
+    {selected && <article className="rounded-2xl border bg-white p-6 shadow-sm"><h2 className="text-xl font-black">Firmar recibo de {selected.period}</h2>
+      <p className="mt-3 rounded-xl bg-amber-50 p-4 text-sm text-amber-900">Vas a firmar sin vista previa del PDF. El archivo se habilita después de verificar tu identidad y llevará tu nombre como firma visible. Esto no es una firma digital certificada.</p>
+      {selected.state !== "Pendiente" && <p className="mt-3 text-sm">La confirmación anterior se conservará como antecedente dentro de la nueva constancia.</p>}
+      <form className="mt-5 space-y-4" onSubmit={event => { event.preventDefault(); if (window.confirm("¿Firmar este recibo sin vista previa? El dispositivo verificará tu identidad.")) sign.mutate(); }}>
+        <label className="block text-sm font-semibold">Respuesta<select value={answer} onChange={event => { setAnswer(event.target.value === "Disconforme" ? "Disconforme" : "Conforme"); }} className={input}><option>Conforme</option><option>Disconforme</option></select></label>
+        <label className="block text-sm font-semibold">Observación{answer === "Disconforme" ? " (obligatoria)" : ""}<textarea required={answer === "Disconforme"} maxLength={2000} value={observation} onChange={event => { setObservation(event.target.value); }} className="mt-2 w-full rounded-xl border p-3" rows={3}/></label>
+        {sign.isError && <p role="alert" className="text-talca-600">{sign.error.message}</p>}
+        <div className="flex flex-wrap gap-3"><Button disabled={sign.isPending || !ready}><Fingerprint className="size-4"/>{sign.isPending ? "Verificando identidad…" : "Verificar identidad y firmar"}</Button><Button type="button" variant="outline" disabled={sign.isPending} onClick={() => { setSelected(null); }}>Cancelar</Button></div>
+      </form></article>}
+    {sign.isSuccess && <p role="status" className="rounded-xl bg-emerald-50 p-4 text-emerald-800">Recibo firmado correctamente. Ya podés descargar la copia firmada.</p>}
   </section>;
 }
 

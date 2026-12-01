@@ -93,7 +93,7 @@ def create_app(config_class=Config):
             try:
                 from database.models import Auditoria
                 from modules.administracion.security import accion_endpoint
-                ocultos = {'password', 'confirmar', 'csrf_token'}
+                ocultos = {'password', 'confirmar', 'csrf_token', 'organigrama'}
                 datos = ', '.join(f'{k}={v}' for k, v in request.form.items() if k not in ocultos)[:1500]
                 db.session.add(Auditoria(usuario_id=current_user.id, usuario_nombre=current_user.usuario,
                     modulo=request.blueprint or 'sistema', accion=accion_endpoint(request.endpoint, request.method),

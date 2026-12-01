@@ -50,7 +50,7 @@ def _save_attachment(upload):
     with target.open("xb") as destination:
         for chunk in upload.chunks():
             destination.write(chunk)
-    return str(relative), None
+    return str(target), None
 
 
 @api_view(["GET"])
@@ -160,7 +160,6 @@ def adjunto(request, leave_id):
     allowed = item and (request.user.rol.nombre in MANAGEMENT_ROLES or request.user.empleado_id == item.empleado_id or item.empleado_id in _supervised_employee_ids(request.user))
     if not allowed or not item.archivo_adjunto:
         return Response({"detail": "attachment_not_found"}, status=status.HTTP_404_NOT_FOUND)
-    target = (settings.MEDIA_ROOT / item.archivo_adjunto).resolve()
-    if settings.MEDIA_ROOT.resolve() not in target.parents or not target.is_file():
-        return Response({"detail": "attachment_not_found"}, status=status.HTTP_404_NOT_FOUND)
+    from core.storage import resolve
+    target = resolve(item.archivo_adjunto, ("licencias", "licenses"))
     return FileResponse(target.open("rb"), as_attachment=True, filename=target.name)

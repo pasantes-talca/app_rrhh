@@ -8,6 +8,7 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
 from empleados.models import Empleado
+from core.validation import query_int
 from licencias.models import SolicitudLicencia
 
 from .models import MovimientoVacaciones, SaldoVacaciones
@@ -38,7 +39,7 @@ def entitled_days(months):
 
 @api_view(["GET"])
 def resumen(request):
-    year = int(request.query_params.get("year", date.today().year))
+    year = query_int(request, "year", date.today().year, 1, 9999)
     if request.user.empleado2_id is None:
         return Response({"detail": "user_has_no_employee2"}, status=status.HTTP_409_CONFLICT)
     try:
@@ -75,8 +76,8 @@ def resumen(request):
 
 @api_view(["GET"])
 def calendario(request):
-    year = int(request.query_params.get("year", date.today().year))
-    month = int(request.query_params.get("month", date.today().month))
+    year = query_int(request, "year", date.today().year, 1, 9999)
+    month = query_int(request, "month", date.today().month, 1, 12)
     management = request.user.rol.nombre in MANAGEMENT_ROLES
     if not management and request.user.empleado2_id is None:
         return Response({"detail": "user_has_no_employee2"}, status=status.HTTP_409_CONFLICT)

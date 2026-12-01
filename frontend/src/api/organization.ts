@@ -1,0 +1,25 @@
+import { type Organization, getOrganization, request } from "./rrhh";
+
+export function editableChart(value: Organization) {
+  return {
+    direccion: { cargo: value.leadership[0]?.title ?? "", nombre: value.leadership[0]?.name ?? "" },
+    operaciones: { cargo: value.leadership[1]?.title ?? "", nombre: value.leadership[1]?.name ?? "" },
+    areas: value.areas.map(area => ({
+      nombre: area.name, color: area.color, icono: area.icon,
+      responsable: [area.manager.title, area.manager.name],
+      equipos: area.teams.map(team => [team.title, team.members.map(name => name.trim()).filter(Boolean)]),
+    })),
+  };
+}
+
+export async function saveOrganization(value: Organization) {
+  const response = await request("/api/v1/organization", {
+    method: "PUT", body: JSON.stringify({ version: value.version, chart: editableChart(value) }),
+  });
+  if (!response.ok) {
+    if (response.status === 409) throw new Error("Otra persona publicó cambios. Recargá y revisá la estructura antes de guardar.");
+    if (response.status === 503) throw new Error("Falta preparar la tabla de versiones del organigrama. Contactá a Sistemas.");
+    throw new Error("No se pudo publicar. Completá cargos, nombres y responsables de cada área.");
+  }
+  return getOrganization();
+}

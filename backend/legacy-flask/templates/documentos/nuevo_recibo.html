@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Publicar recibo · Talca Personas{% endblock %}
 {% block content %}
-<div class="page-heading"><span class="eyebrow">RECIBOS DE SUELDO</span><h1>Publicar un recibo</h1><p>Asigná el PDF a una persona para que pueda revisarlo y confirmar su recepción.</p></div>
+<div class="page-heading"><span class="eyebrow">RECIBOS DE SUELDO</span><h1>Publicar un recibo</h1><p>Asigná el PDF a una persona. Primero deberá firmar la recepción con su passkey; después podrá ver y descargar la copia firmada.</p></div>
 <div class="card no-hover receipt-form-card"><div class="card-body p-4">
   <form method="POST" enctype="multipart/form-data">{{ form.hidden_tag() }}
     <div class="row g-3">

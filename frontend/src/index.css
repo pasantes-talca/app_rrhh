@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+@font-face { font-family: Inter; src: url("/fonts/inter-latin-variable.ttf") format("truetype"); font-weight: 100 900; font-style: normal; font-display: swap; }
+@font-face { font-family: Montserrat; src: url("/fonts/montserrat-variable.ttf") format("truetype"); font-weight: 100 900; font-style: normal; font-display: swap; }
+
 :root {
   font-family: Inter, ui-sans-serif, system-ui, sans-serif;
   color: #231f20;
@@ -94,8 +97,11 @@ html.dark .talca-theme-button { border-color: #59484d; background: rgb(33 27 28 
 @media (prefers-reduced-motion: reduce) { .talca-login-bubbles i,.talca-login-card{animation:none} }
 
 @theme {
+  --font-sans: "Segoe UI", Inter, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --color-talca-50: #fff1f2;
   --color-talca-500: #ed1c24;
   --color-talca-600: #d5121a;
   --color-talca-900: #671116;
 }
+
+body { font-family: var(--font-sans); font-size: 14px; line-height: 1.5; }

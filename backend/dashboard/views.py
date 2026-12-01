@@ -1,19 +1,17 @@
 from calendar import monthrange
 from datetime import date, timedelta
 
-from django.db import connection
+from django.utils import timezone
+from licencias.models import EmpleadoLegacy, SolicitudLicencia
+from horas_extra.models import HoraExtra
+from documentos.models import Documento, Recibo
+from noticias.models import Feriado
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
+from core.validation import query_int
 
 
 MANAGEMENT_ROLES = {"administrador", "recursos_humanos"}
-
-
-def _scalar(sql, params=()):
-    with connection.cursor() as cursor:
-        cursor.execute(sql, params)
-        row = cursor.fetchone()
-    return int(row[0] or 0)
 
 
 def _next_birthday(born, today):
@@ -31,35 +29,33 @@ def _next_birthday(born, today):
 
 @api_view(["GET"])
 def resumen(request):
-    today = date.today()
-    year = min(max(int(request.query_params.get("year", today.year)), 2000), 2200)
-    month = min(max(int(request.query_params.get("month", today.month)), 1), 12)
+    today = timezone.localdate()
+    year = query_int(request, "year", today.year, 2000, 2200)
+    month = query_int(request, "month", today.month, 1, 12)
     management = request.user.rol.nombre in MANAGEMENT_ROLES
     employee_id = request.user.empleado_id
     name = (request.user.nombre_mostrar or request.user.usuario or "Usuario").split()[0].title()
 
+    licenses = SolicitudLicencia.objects.filter(estado="Pendiente")
+    overtime = HoraExtra.objects.filter(estado="Pendiente")
+    documents = Documento.objects.filter(estado="Activo")
+    receipts = Recibo.objects.filter(estado="Pendiente")
+    if not management:
+        if employee_id:
+            licenses = licenses.filter(empleado_id=employee_id)
+            overtime = overtime.filter(empleado_id=employee_id)
+            documents = documents.filter(empleado_id=employee_id, visible_empleado=True)
+            receipts = receipts.filter(empleado_id=employee_id)
+        else:
+            licenses, overtime, documents, receipts = licenses.none(), overtime.none(), documents.none(), receipts.none()
+    # Misma bandeja del inicio original: solo envíos de empleados a RR. HH.
     if management:
-        counts = {
-            "active_employees": _scalar("SELECT count(*) FROM rrhh.empleados WHERE estado = %s", ["Activo"]),
-            "pending_licenses": _scalar("SELECT count(*) FROM rrhh.licencias WHERE estado = %s", ["Pendiente"]),
-            "pending_overtime": _scalar("SELECT count(*) FROM rrhh.horas_extra WHERE estado = %s", ["Pendiente"]),
-            "received_documents": _scalar("SELECT count(*) FROM rrhh.documentos_rrhh WHERE estado = %s", ["Activo"]),
-            "pending_receipts": _scalar("SELECT count(*) FROM rrhh.recibos_sueldo WHERE estado = %s", ["Pendiente"]),
-        }
-    else:
-        counts = {
-            "active_employees": None,
-            "pending_licenses": _scalar("SELECT count(*) FROM rrhh.licencias WHERE empleado_id = %s AND estado = %s", [employee_id, "Pendiente"]) if employee_id else 0,
-            "pending_overtime": _scalar("SELECT count(*) FROM rrhh.horas_extra WHERE empleado_id = %s AND estado = %s", [employee_id, "Pendiente"]) if employee_id else 0,
-            "received_documents": _scalar("SELECT count(*) FROM rrhh.documentos_rrhh WHERE empleado_id = %s AND visible_empleado IS TRUE AND estado = %s", [employee_id, "Activo"]) if employee_id else 0,
-            "pending_receipts": _scalar("SELECT count(*) FROM rrhh.recibos_sueldo WHERE empleado_id = %s AND estado = %s", [employee_id, "Pendiente"]) if employee_id else 0,
-        }
-
-    with connection.cursor() as cursor:
-        cursor.execute("SELECT nombre_apellido, fecha_nacimiento FROM rrhh.empleados WHERE estado = %s AND fecha_nacimiento IS NOT NULL", ["Activo"])
-        people = cursor.fetchall()
-        cursor.execute("SELECT fecha, COALESCE(descripcion, %s) FROM rrhh.feriados WHERE fecha BETWEEN %s AND %s ORDER BY fecha", ["Fecha importante", today, today + timedelta(days=120)])
-        important_dates = cursor.fetchall()
+        documents = documents.filter(cargador__rol__nombre="empleado")
+    counts = {"active_employees": EmpleadoLegacy.objects.filter(estado="Activo").count() if management else None,
+        "pending_licenses": licenses.count(), "pending_overtime": overtime.count(),
+        "received_documents": documents.count(), "pending_receipts": receipts.count()}
+    people = EmpleadoLegacy.objects.filter(estado="Activo", fecha_nacimiento__isnull=False).values_list("nombre_apellido", "fecha_nacimiento")
+    important_dates = Feriado.objects.filter(fecha__range=(today, today + timedelta(days=120))).order_by("fecha").values_list("fecha", "descripcion")
 
     birthdays = []
     calendar_events = []
@@ -75,17 +71,25 @@ def resumen(request):
 
     upcoming_events = []
     for event_date, title in important_dates:
-        event = {"date": event_date, "title": title, "kind": "holiday"}
+        event = {"date": event_date, "title": title or "Fecha importante", "kind": "holiday"}
         upcoming_events.append(event)
         if event_date.year == year and event_date.month == month:
             calendar_events.append(event)
 
     birthday_today = False
     if employee_id:
-        with connection.cursor() as cursor:
-            cursor.execute("SELECT fecha_nacimiento FROM rrhh.empleados WHERE id = %s", [employee_id])
-            row = cursor.fetchone()
-        birthday_today = bool(row and row[0] and (row[0].month, row[0].day) == (today.month, today.day))
+        born = EmpleadoLegacy.objects.filter(pk=employee_id).values_list("fecha_nacimiento", flat=True).first()
+        birthday_today = bool(born and (born.month, born.day) == (today.month, today.day))
+
+    recent_licenses = [{"id": item.pk, "name": item.empleado.nombre_apellido,
+        "detail": f"{item.tipo_licencia.nombre} · {item.fecha_desde:%d/%m/%Y}", "status": item.estado}
+        for item in licenses.select_related("empleado", "tipo_licencia").order_by("-creado_en")[:5]]
+    recent_overtime = [{"id": item.pk, "name": item.empleado.nombre_apellido,
+        "detail": f"{item.fecha:%d/%m/%Y} · {item.cantidad_horas or 0} h", "status": item.estado}
+        for item in overtime.select_related("empleado").order_by("-creado_en")[:5]]
+    recent_documents = [{"id": item.pk, "name": item.nombre_documento,
+        "detail": f"{item.empleado.nombre_apellido if item.empleado else 'Sin empleado'} · {item.creado_en:%d/%m}",
+        "status": item.estado} for item in documents.select_related("empleado").order_by("-creado_en")[:5]]
 
     return Response({
         "name": name,
@@ -97,4 +101,8 @@ def resumen(request):
         "calendar_events": sorted(calendar_events, key=lambda item: item["date"]),
         "year": year,
         "month": month,
+        "recent_licenses": recent_licenses,
+        "recent_overtime": recent_overtime,
+        "recent_documents": recent_documents,
+        "missing_birth_dates": EmpleadoLegacy.objects.filter(estado="Activo", fecha_nacimiento__isnull=True).count() if management else 0,
     })

@@ -52,12 +52,12 @@ export function LoginPage() {
           <p>Ingresá tus datos para acceder al sistema.</p>
         </div>
         <form onSubmit={(event) => { void form.handleSubmit((values) => { mutation.mutate(values); })(event); }}>
-          <label>Usuario</label>
-          <div className="talca-login-input"><UserRound /><input autoFocus autoComplete="username" placeholder="Tu usuario" {...form.register("username")} /></div>
+          <label htmlFor="login-username">Usuario</label>
+          <div className="talca-login-input"><UserRound /><input id="login-username" autoFocus autoComplete="username" placeholder="Tu usuario" {...form.register("username")} /></div>
           <small>{form.formState.errors.username?.message}</small>
 
-          <label>Contraseña</label>
-          <div className="talca-login-input"><LockKeyhole /><input type="password" autoComplete="current-password" placeholder="Tu contraseña" {...form.register("password")} /></div>
+          <label htmlFor="login-password">Contraseña</label>
+          <div className="talca-login-input"><LockKeyhole /><input id="login-password" type="password" autoComplete="current-password" placeholder="Tu contraseña" {...form.register("password")} /></div>
           <small>{form.formState.errors.password?.message}</small>
 
           {mutation.isError && <p className="talca-login-error" role="alert">{mutation.error.message}</p>}

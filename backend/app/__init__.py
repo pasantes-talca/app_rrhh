@@ -1,2 +1,0 @@
-"""API REST Talca Personas."""
-

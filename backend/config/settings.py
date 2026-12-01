@@ -86,13 +86,14 @@ CSRF_HEADER_NAME = "HTTP_X_CSRF_TOKEN"
 
 CORS_ALLOWED_ORIGINS = env.list(
     "CORS_ALLOWED_ORIGINS",
-    default=["http://127.0.0.1:5173", "http://localhost:5173"],
+    default=["http://127.0.0.1:5000", "http://localhost:5000"],
 )
 CORS_ALLOW_CREDENTIALS = True
+CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=CORS_ALLOWED_ORIGINS)
 
 REST_FRAMEWORK = {
-    "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
-    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    "DEFAULT_AUTHENTICATION_CLASSES": ["usuarios.authentication.TrackedSessionAuthentication"],
+    "DEFAULT_PERMISSION_CLASSES": ["core.permissions.BusinessPermissions"],
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
 }
 
@@ -102,9 +103,22 @@ USE_I18N = True
 USE_TZ = True
 STATIC_URL = "static/"
 MEDIA_URL = "/media/"
-MEDIA_ROOT = BASE_DIR / "uploads"
+LEGACY_UPLOAD_ROOT = Path(env("UPLOAD_FOLDER", default="uploads"))
+if not LEGACY_UPLOAD_ROOT.is_absolute():
+    LEGACY_UPLOAD_ROOT = BASE_DIR / "legacy-flask" / LEGACY_UPLOAD_ROOT
+LEGACY_MEDIA_ROOT = BASE_DIR / "uploads"
+PRIVATE_UPLOAD_ROOT = Path(env("TALCA_PRIVATE_UPLOAD_ROOT", default=str(BASE_DIR / "storage/private")))
+if not PRIVATE_UPLOAD_ROOT.is_absolute():
+    PRIVATE_UPLOAD_ROOT = REPOSITORY_ROOT / PRIVATE_UPLOAD_ROOT
+MEDIA_ROOT = PRIVATE_UPLOAD_ROOT
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"
 SECURE_REFERRER_POLICY = "same-origin"
+RECEIPT_PASSKEY_ENABLED = env.bool("RECEIPT_PASSKEY_ENABLED", default=False)
+WEBAUTHN_RP_ID = env("WEBAUTHN_RP_ID", default="localhost")
+WEBAUTHN_ORIGIN = env("WEBAUTHN_ORIGIN", default="http://localhost:5000").rstrip("/")
+OVERTIME_TEMPLATE = Path(env("TALCA_OVERTIME_TEMPLATE", default=str(BASE_DIR / "resources/excel_templates/formatosugerido.xlsx")))
+FRONTEND_DIST = REPOSITORY_ROOT / "frontend/dist"
+STATIC_ROOT = BASE_DIR / "storage/static"

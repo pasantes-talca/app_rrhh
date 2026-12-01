@@ -1,22 +1,5 @@
-from argon2 import PasswordHasher
-from argon2.exceptions import InvalidHashError, VerifyMismatchError
-from werkzeug.security import check_password_hash
-
 from .models import Usuario
-
-_hasher = PasswordHasher()
-
-
-def verify_password(stored_hash: str, password: str) -> bool:
-    if stored_hash.startswith("$argon2"):
-        try:
-            return _hasher.verify(stored_hash, password)
-        except (VerifyMismatchError, InvalidHashError):
-            return False
-    try:
-        return check_password_hash(stored_hash, password)
-    except ValueError:
-        return False
+from .passwords import verify_password
 
 
 class LegacyPasswordBackend:

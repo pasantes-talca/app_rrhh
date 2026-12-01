@@ -121,7 +121,7 @@ def nuevo_recibo():
                 db.session.flush()
                 notificar_empleado(
                     recibo.empleado_id, 'Nuevo recibo de sueldo',
-                    f'Tu recibo del período {periodo_legible} está disponible para revisar y confirmar.',
+                    f'Tu recibo del período {periodo_legible} está disponible para firmar. El PDF se habilita después de verificar tu identidad.',
                     'recibo', 'recibo_sueldo', recibo.id,
                 )
                 db.session.commit()
@@ -156,13 +156,11 @@ def ver_recibo(id):
     es_titular = bool(current_user.empleado and current_user.empleado.id == recibo.empleado_id)
     if not check_admin_or_rrhh() and not es_titular:
         abort(403)
-    if es_titular and not recibo.visualizado_en:
-        recibo.visualizado_en = datetime.utcnow()
-        db.session.commit()
     from .passkey_models import ReceiptCredential, ReceiptSignature
     enabled = current_app.config.get('RECEIPT_PASSKEY_ENABLED', False)
     registered = enabled and ReceiptCredential.query.filter_by(usuario_id=current_user.id).first() is not None
-    signature = ReceiptSignature.query.filter_by(recibo_id=id).first() if enabled else None
+    from .receipt_pdf import signature_for
+    signature = signature_for(recibo)
     return render_template('documentos/ver_recibo.html', recibo=recibo, es_titular=es_titular,
                            passkey_enabled=enabled, passkey_registered=registered, passkey_signature=signature,
                            receipt_csrf=generate_csrf())
@@ -413,6 +411,8 @@ def envios():
 def detalle(id):
     doc = DocumentoRRHH.query.get_or_404(id)
     if not puede_acceder(doc): abort(403)
+    if doc.recibo_sueldo:
+        return redirect(url_for('documentos.ver_recibo', id=doc.recibo_sueldo.id))
     existe_archivo = os.path.isfile(os.path.join(carpeta_documentos(), doc.ruta_archivo))
     return render_template('documentos/detalle.html', doc=doc, existe_archivo=existe_archivo)
 
@@ -422,6 +422,8 @@ def detalle(id):
 def editar(id):
     if not check_admin_or_rrhh(): abort(403)
     doc = DocumentoRRHH.query.get_or_404(id)
+    if doc.recibo_sueldo:
+        abort(409, description='Un recibo publicado no se modifica desde Documentos. Su PDF y destinatario deben conservarse para la firma.')
     form = DocumentoEditarForm(obj=doc)
     opciones_formulario(form)
     if form.validate_on_submit():
@@ -459,6 +461,11 @@ def editar(id):
 def ver_archivo(id):
     doc = DocumentoRRHH.query.get_or_404(id)
     if not puede_acceder(doc): abort(403)
+    if doc.recibo_sueldo:
+        from .receipt_pdf import serve_receipt
+        response = serve_receipt(doc.recibo_sueldo, attachment=False)
+        if response is not None:
+            return response
     return send_from_directory(carpeta_documentos(), doc.ruta_archivo, as_attachment=False, download_name=doc.nombre_archivo)
 
 
@@ -467,6 +474,11 @@ def ver_archivo(id):
 def descargar(id):
     doc = DocumentoRRHH.query.get_or_404(id)
     if not puede_acceder(doc): abort(403)
+    if doc.recibo_sueldo:
+        from .receipt_pdf import serve_receipt
+        response = serve_receipt(doc.recibo_sueldo, attachment=True)
+        if response is not None:
+            return response
     return send_from_directory(carpeta_documentos(), doc.ruta_archivo, as_attachment=True, download_name=doc.nombre_archivo)
 
 
@@ -498,6 +510,8 @@ def cambiar_estado(id):
 def eliminar(id):
     if not check_admin_or_rrhh(): abort(403)
     doc = DocumentoRRHH.query.get_or_404(id)
+    if doc.recibo_sueldo:
+        abort(409, description='No se puede eliminar desde Documentos un recibo con trazabilidad de firma.')
     if doc.estado != 'Archivado':
         flash('Primero archivá el documento antes de eliminarlo permanentemente.', 'warning')
         return redirect(url_for('documentos.detalle', id=id))

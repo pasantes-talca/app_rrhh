@@ -5,7 +5,8 @@ from datetime import datetime
 from flask import Blueprint, current_app, render_template, redirect, send_from_directory, session, url_for, flash, request
 from flask_login import login_user, logout_user, current_user, login_required
 from sqlalchemy import func
-from werkzeug.security import check_password_hash, generate_password_hash
+from werkzeug.security import generate_password_hash
+from .passwords import check_password_hash
 from werkzeug.utils import secure_filename
 from extensions import db
 from database.models import Empleado, Empresa, Jornada, Puesto, Sector, SesionUsuario, Usuario

@@ -39,7 +39,7 @@
       status.textContent = 'Indicá el motivo de la disconformidad.';
       return;
     }
-    if (purpose === 'sign' && !window.confirm(`¿Querés firmar este recibo como ${answer.toLowerCase()}?`)) return;
+    if (purpose === 'sign' && !window.confirm(`¿Firmar la recepción como ${answer.toLowerCase()} sin vista previa? El PDF se habilitará después e incluirá tu nombre como firma.`)) return;
     buttons.forEach((button) => { button.disabled = true; });
     status.textContent = 'Seguí las instrucciones de tu dispositivo…';
     const passwordInput = document.getElementById('receipt-password');

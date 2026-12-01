@@ -2,6 +2,7 @@
 import base64
 import hashlib
 import json
+from io import BytesIO
 from pathlib import Path
 from datetime import datetime, timedelta
 from unittest.mock import patch
@@ -14,6 +15,8 @@ from flask import Flask, g
 from itsdangerous import URLSafeTimedSerializer
 from jinja2 import ChoiceLoader, DictLoader, FileSystemLoader
 from sqlalchemy import event
+from reportlab.pdfgen import canvas
+from pypdf import PdfReader
 
 from database.models import DocumentoRRHH, Empleado, ReciboSueldo, Rol, TipoDocumento, Usuario
 from extensions import db, login_manager
@@ -26,12 +29,19 @@ def b64(value):
 
 
 @pytest.fixture()
-def receipt_env():
+def receipt_env(tmp_path):
     app = Flask(__name__)
     app.config.update(TESTING=True, SECRET_KEY='synthetic-receipt-tests',
                       SQLALCHEMY_DATABASE_URI='sqlite:///:memory:',
                       RECEIPT_PASSKEY_ENABLED=True, WEBAUTHN_RP_ID='localhost',
-                      WEBAUTHN_ORIGIN='http://localhost:5000', TRILAY_SYNC_ENABLED=False)
+                      WEBAUTHN_ORIGIN='http://localhost:5000', TRILAY_SYNC_ENABLED=False,
+                      UPLOAD_FOLDER=str(tmp_path))
+    folder = tmp_path / 'documentos_privados'
+    folder.mkdir()
+    pdf = canvas.Canvas(str(folder / 'test.pdf'), invariant=1)
+    pdf.drawString(50, 700, 'Synthetic receipt - Original content')
+    pdf.save()
+    digest = hashlib.sha256((folder / 'test.pdf').read_bytes()).hexdigest()
     db.init_app(app)
     login_manager.init_app(app)
     previous_login_view = login_manager.login_view
@@ -75,7 +85,7 @@ def receipt_env():
                                     ruta_archivo='test.pdf', cargado_por=1))
         db.session.flush()
         db.session.add(ReciboSueldo(id=1, documento_id=1, empleado_id=1, periodo='2026-11',
-                                   hash_archivo='a' * 64, publicado_por=1))
+                                   hash_archivo=digest, publicado_por=1))
         key = ec.generate_private_key(ec.SECP256R1())
         numbers = key.public_key().public_numbers()
         public = cbor2.dumps({1: 2, 3: -7, -1: 1,
@@ -90,8 +100,7 @@ def receipt_env():
             sess['csrf_token'] = 'synthetic-csrf'
         token = URLSafeTimedSerializer(app.secret_key, salt='wtf-csrf-token').dumps('synthetic-csrf')
         headers = {'Origin': 'http://localhost:5000', 'X-CSRFToken': token}
-        with patch('modules.documentos.routes.hash_archivo', return_value='a' * 64):
-            yield app, client, headers, key
+        yield app, client, headers, key
         db.session.remove()
         db.drop_all()
         login_manager.login_view = previous_login_view
@@ -122,7 +131,7 @@ def test_real_signature_atomically_records_receipt_and_evidence(receipt_env):
     result = options(client, headers).get_json()
     assert verify(client, headers, result, assertion(result, key)).status_code == 200
     assert db.session.get(ReciboSueldo, 1).estado == 'Conforme'
-    assert ReceiptSignature.query.one().document_hash == 'a' * 64
+    assert ReceiptSignature.query.one().document_hash == db.session.get(ReciboSueldo, 1).hash_archivo
     assert ReceiptCredential.query.one().sign_count == 1
 
 
@@ -272,3 +281,129 @@ def test_profile_registration_is_bound_to_user_and_not_receipt(receipt_env):
     challenge = ReceiptChallenge.query.one()
     assert challenge.usuario_id == 2
     assert challenge.recibo_id is None
+
+
+@pytest.mark.parametrize('enabled', [True, False])
+def test_receipt_pdf_locked_until_real_signature_including_direct_urls(receipt_env, enabled):
+    app, client, _, _ = receipt_env
+    app.config['RECEIPT_PASSKEY_ENABLED'] = enabled
+    for url in ('/documentos/1/archivo', '/documentos/descargar/1'):
+        assert client.get(url).status_code == 403
+    assert client.get('/documentos/1').location.endswith('/documentos/recibos/1')
+    html = client.get('/documentos/recibos/1').get_data(as_text=True)
+    assert 'href="/documentos/1/archivo"' not in html
+    assert 'href="/documentos/descargar/1"' not in html
+    assert db.session.get(ReciboSueldo, 1).visualizado_en is None
+
+
+def test_signed_pdf_has_name_bottom_right_and_original_is_unchanged(receipt_env):
+    app, client, headers, key = receipt_env
+    path = Path(app.config['UPLOAD_FOLDER']) / 'documentos_privados' / 'test.pdf'
+    original = path.read_bytes()
+    result = options(client, headers).json
+    credential = assertion(result, key)
+    credential['talca_receipt'] = {'signer_name': 'Injected identity'}
+    assert verify(client, headers, result, credential).status_code == 200
+    response = client.get('/documentos/descargar/1')
+    assert response.status_code == 200
+    assert response.mimetype == 'application/pdf'
+    assert 'firmado.pdf' in response.headers['Content-Disposition']
+    assert 'no-store' in response.headers['Cache-Control']
+    reader = PdfReader(BytesIO(response.data))
+    text = reader.pages[-1].extract_text()
+    assert 'Persona Sintética' in text
+    assert 'Synthetic receipt - Original content' in text
+    assert 'Conforme' in text
+    assert 'Injected identity' not in text
+    assert float(reader.pages[-1].mediabox.height) > float(PdfReader(BytesIO(original)).pages[-1].mediabox.height)
+    assert path.read_bytes() == original
+    assert ReceiptSignature.query.one().evidencia['talca_receipt']['signer_name'] == 'Persona Sintética'
+    assert db.session.get(ReciboSueldo, 1).visualizado_en is not None
+
+
+def test_signed_name_is_snapshot_not_current_profile_name(receipt_env):
+    _, client, headers, key = receipt_env
+    result = options(client, headers).json
+    assert verify(client, headers, result, assertion(result, key)).status_code == 200
+    db.session.get(Empleado, 1).nombre_apellido = 'Nombre posterior'
+    db.session.commit()
+    response = client.get('/documentos/1/archivo')
+    text = PdfReader(BytesIO(response.data)).pages[-1].extract_text()
+    assert 'Persona Sintética' in text
+    assert 'Nombre posterior' not in text
+
+
+def test_legacy_button_confirmation_can_be_ratified_without_losing_evidence(receipt_env):
+    _, client, headers, key = receipt_env
+    receipt = db.session.get(ReciboSueldo, 1)
+    receipt.estado = receipt.respuesta = 'Conforme'
+    receipt.respondido_en = datetime(2026, 1, 1, 10, 0)
+    receipt.observacion_empleado = 'Confirmación sintética previa'
+    db.session.commit()
+    assert client.get('/documentos/1/archivo').status_code == 403
+    html = client.get('/documentos/recibos/1').get_data(as_text=True)
+    assert 'data-sign="Conforme"' in html
+    result = options(client, headers).json
+    assert verify(client, headers, result, assertion(result, key)).status_code == 200
+    evidence = ReceiptSignature.query.one().evidencia['talca_receipt']['previous_confirmation']
+    assert evidence['response'] == 'Conforme'
+    assert evidence['responded_at'] == '2026-01-01T10:00:00'
+    assert evidence['observation'] == 'Confirmación sintética previa'
+    assert client.get('/documentos/1/archivo').status_code == 200
+
+
+def test_pdf_integrity_failure_after_signing_prevents_download(receipt_env):
+    app, client, headers, key = receipt_env
+    result = options(client, headers).json
+    assert verify(client, headers, result, assertion(result, key)).status_code == 200
+    path = Path(app.config['UPLOAD_FOLDER']) / 'documentos_privados' / 'test.pdf'
+    with path.open('ab') as output:
+        output.write(b'changed-after-signing')
+    assert client.get('/documentos/descargar/1').status_code == 409
+
+
+def test_manager_access_and_receipt_immutability(receipt_env):
+    _, client, headers, key = receipt_env
+    role = Rol(id=9, nombre='recursos_humanos')
+    db.session.add(role)
+    db.session.add(Usuario(id=9, rol=role, usuario='synthetic.hr', password_hash='synthetic'))
+    db.session.commit()
+    with client.session_transaction() as session:
+        session['_user_id'] = '9'
+    assert client.get('/documentos/1/archivo').status_code == 200
+    assert client.get('/documentos/1/editar').status_code == 409
+    assert client.post('/documentos/eliminar/1').status_code == 409
+    with client.session_transaction() as session:
+        session['_user_id'] = '1'
+    result = options(client, headers).json
+    assert verify(client, headers, result, assertion(result, key)).status_code == 200
+    with client.session_transaction() as session:
+        session['_user_id'] = '9'
+    pdf = client.get('/documentos/descargar/1')
+    assert 'Persona Sintética' in PdfReader(BytesIO(pdf.data)).pages[-1].extract_text()
+
+
+@pytest.mark.parametrize('rotation', [0, 90, 180, 270])
+def test_pdf_stamp_supports_multiple_pages_and_rotations(rotation):
+    from pypdf import PdfWriter
+    from modules.documentos.receipt_pdf import signed_copy
+    source = BytesIO()
+    pen = canvas.Canvas(source, invariant=1)
+    pen.drawString(40, 700, 'Page one')
+    pen.showPage()
+    pen.drawString(40, 700, 'Page two')
+    pen.save()
+    reader = PdfReader(source)
+    writer = PdfWriter()
+    writer.add_page(reader.pages[0])
+    last = writer.add_page(reader.pages[1])
+    last.rotate(rotation)
+    rotated = BytesIO()
+    writer.write(rotated)
+    result = signed_copy(rotated.getvalue(), 'Firma de Prueba', datetime(2026, 11, 27), 'Disconforme', 'synthetic-reference')
+    pdf = PdfReader(result)
+    assert len(pdf.pages) == 2
+    assert 'Page one' in pdf.pages[0].extract_text()
+    assert 'Page two' in pdf.pages[1].extract_text()
+    assert 'Firma de Prueba' in pdf.pages[1].extract_text()
+    assert 'Disconforme' in pdf.pages[1].extract_text()

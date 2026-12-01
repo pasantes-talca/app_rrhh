@@ -1,0 +1,90 @@
+"""Servidor exclusivo de Playwright: SQLite efímero, personas sintéticas, sin red corporativa."""
+import argparse
+import os
+import sys
+from datetime import date
+from io import BytesIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from urllib.parse import urlsplit
+from wsgiref.simple_server import make_server
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+os.environ["DJANGO_SETTINGS_MODULE"] = "config.test_settings"
+
+import django
+django.setup()
+
+from django.conf import settings
+from django.core.wsgi import get_wsgi_application
+from django.db import connection
+from django.test.utils import get_runner
+from django.utils import timezone
+from django.core.files.uploadedfile import SimpleUploadedFile
+from reportlab.pdfgen import canvas
+from werkzeug.security import generate_password_hash
+from licencias.models import EmpleadoLegacy
+from empleados.models import Empleado
+from usuarios.models import Rol, Usuario
+from documentos.models import TipoDocumento, Documento, Recibo
+from documentos.files import save_document
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", type=int, default=8098)
+    parser.add_argument("--origin", default="http://localhost:4173")
+    args = parser.parse_args()
+    if not 1024 <= args.port <= 65535 or not getattr(settings, "OFFLINE_TESTING", False):
+        raise RuntimeError("Este servidor requiere configuración aislada y un puerto no privilegiado.")
+    origin = urlsplit(args.origin)
+    if origin.scheme != "http" or origin.hostname not in {"localhost", "127.0.0.1"} or origin.path or origin.query or origin.fragment or origin.username:
+        raise RuntimeError("El origen de prueba debe ser HTTP local, sin rutas ni credenciales.")
+    settings.RECEIPT_PASSKEY_ENABLED = True
+    settings.WEBAUTHN_RP_ID = origin.hostname
+    settings.WEBAUTHN_ORIGIN = args.origin
+    settings.CSRF_TRUSTED_ORIGINS = [args.origin]
+    runner = get_runner(settings)(verbosity=0)
+    state = runner.setup_databases()
+    with TemporaryDirectory(prefix="talca-offline-") as folder:
+        settings.PRIVATE_UPLOAD_ROOT = Path(folder)
+        settings.MEDIA_ROOT = Path(folder)
+        settings.LEGACY_UPLOAD_ROOT = Path(folder) / "old"
+        settings.LEGACY_MEDIA_ROOT = Path(folder) / "older"
+        # Función de introspección equivalente para el esquema efímero de prueba.
+        names = set(connection.introspection.table_names())
+        connection.connection.create_function("to_regclass", 1,
+            lambda name: name if name.removeprefix("rrhh.") in names else None)
+        now = timezone.now()
+        employee_role = Rol.objects.create(nombre="empleado")
+        hr_role = Rol.objects.create(nombre="recursos_humanos")
+        admin_role = Rol.objects.create(nombre="administrador")
+        employee = EmpleadoLegacy.objects.create(nombre_apellido="Persona Sintética", dni="SYNTHETIC-1", legajo="SYNTHETIC-1", estado="Activo")
+        source_employee = Empleado.objects.create(id_usuario=1, cod_usuario="synthetic",
+            numero_legajo="SYNTHETIC-1", nombre="Persona", apellido="Sintética",
+            nombre_completo="Persona Sintética", fecha_ingreso=date(2019, 1, 1), presente_en_origen=True)
+        for username, role, employee_id in (("synthetic", employee_role, employee.pk), ("synthetic-hr", hr_role, None), ("synthetic-admin", admin_role, None)):
+            Usuario.objects.create(usuario=username, rol=role, empleado_id=employee_id,
+                empleado2_id=source_employee.pk if username == "synthetic" else None, nombre_mostrar="Persona Sintética",
+                password=generate_password_hash("Synthetic!2026"), activo=True, creado_en=now)
+        hr = Usuario.objects.get(usuario="synthetic-hr")
+        kind = TipoDocumento.objects.create(nombre="Recibo de sueldo", creado_en=now)
+        output = BytesIO()
+        pdf = canvas.Canvas(output, invariant=1)
+        pdf.drawString(50, 700, "Synthetic offline receipt - no real employee data")
+        pdf.save()
+        original, stored, digest, _ = save_document(SimpleUploadedFile("synthetic.pdf", output.getvalue()), pdf_only=True)
+        doc = Documento.objects.create(empleado=employee, tipo=kind, nombre_documento="Recibo sintético", nombre_archivo=original,
+            ruta_archivo=stored, visible_empleado=True, cargador=hr, estado="Activo", creado_en=now)
+        Recibo.objects.create(documento=doc, empleado=employee, periodo="2026-11", hash_archivo=digest,
+            publicado_por=hr.pk, estado="Pendiente", creado_en=now)
+        try:
+            with make_server("127.0.0.1", args.port, get_wsgi_application()) as server:
+                print(f"Synthetic offline API on 127.0.0.1:{args.port}", flush=True)
+                server.serve_forever()
+        finally:
+            runner.teardown_databases(state)
+
+
+if __name__ == "__main__":
+    main()

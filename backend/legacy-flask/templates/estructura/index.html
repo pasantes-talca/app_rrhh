@@ -3,13 +3,17 @@
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 page-heading">
   <div><span class="eyebrow">NUESTRA ORGANIZACIÓN</span><h1>Estructura organizacional</h1><p>Una vista clara de los equipos, responsables y líneas de trabajo de Talca.</p></div>
-  <span class="org-source"><i class="bi bi-check-circle-fill"></i> Actualizado al 08/10/2026</span>
+  <div class="d-flex flex-wrap gap-2 align-items-center">
+    <span class="org-source"><i class="bi bi-check-circle-fill"></i> {{ actualizado_en.strftime('%d/%m/%Y') if actualizado_en else 'Versión base · 08/10/2026' }}</span>
+    {% if puede_editar %}<a class="btn btn-outline-primary" href="{{ url_for('estructura.descargar') }}"><i class="bi bi-file-earmark-pdf me-2"></i>Descargar PDF</a>
+    <a class="btn btn-primary" href="{{ url_for('estructura.editar') }}"><i class="bi bi-pencil me-2"></i>Editar estructura</a>{% endif %}
+  </div>
 </div>
 <form method="get" class="org-chart-search mb-4"><i class="bi bi-search"></i><input type="search" name="q" value="{{ busqueda }}" placeholder="Buscar una persona, cargo o área">{% if busqueda %}<a href="{{ url_for('estructura.index') }}" aria-label="Limpiar"><i class="bi bi-x-lg"></i></a>{% endif %}</form>
 {% if not busqueda %}<section class="org-leadership" aria-label="Dirección">
-  <article class="org-leader primary"><span class="org-avatar">SA</span><div><small>{{ organigrama.direccion.cargo }}</small><strong>{{ organigrama.direccion.nombre }}</strong></div><span class="org-level">DIRECCIÓN</span></article>
+  <article class="org-leader primary"><span class="org-avatar">{{ organigrama.direccion.nombre[:1] }}</span><div><small>{{ organigrama.direccion.cargo }}</small><strong>{{ organigrama.direccion.nombre }}</strong></div><span class="org-level">DIRECCIÓN</span></article>
   <span class="org-connector"></span>
-  <article class="org-leader secondary"><span class="org-avatar">ID</span><div><small>{{ organigrama.operaciones.cargo }}</small><strong>{{ organigrama.operaciones.nombre }}</strong></div><span class="org-level">OPERACIONES</span></article>
+  <article class="org-leader secondary"><span class="org-avatar">{{ organigrama.operaciones.nombre[:1] }}</span><div><small>{{ organigrama.operaciones.cargo }}</small><strong>{{ organigrama.operaciones.nombre }}</strong></div><span class="org-level">OPERACIONES</span></article>
 </section>{% endif %}
 <div class="org-chart-heading"><div><span></span><h2>Áreas y equipos</h2></div><p>{{ total_personas }} personas representadas en el organigrama</p></div>
 <div class="org-chart-grid">

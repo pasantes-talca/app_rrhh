@@ -1,0 +1,25 @@
+# PLANTILLA INACTIVA. Sistemas debe integrarla al proxy existente y conservar
+# certificados, restricciones corporativas/VPN y configuración de los otros sitios.
+# No ejecutar reload ni reemplazar configuraciones productivas automáticamente.
+server {
+    listen 443 ssl;
+    server_name rrhh.talca.com.ar;
+    ssl_certificate     /REEMPLAZAR/certificado.pem;
+    ssl_certificate_key /REEMPLAZAR/clave-privada.pem;
+
+    # Restricción segura inicial: reemplazar por las redes corporativas autorizadas.
+    allow 127.0.0.1;
+    deny all;
+    client_max_body_size 25m;
+
+    location / {
+        proxy_pass http://127.0.0.1:8000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header Forwarded "";
+        proxy_set_header X-Forwarded-Host "";
+        proxy_set_header X-Forwarded-Port "";
+        proxy_read_timeout 60s;
+    }
+    # No alias público para uploads/storage. Django autoriza cada descarga.
+}

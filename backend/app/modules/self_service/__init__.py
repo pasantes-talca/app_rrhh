@@ -1,1 +1,0 @@
-"""Personal notifications and checklist."""

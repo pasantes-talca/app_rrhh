@@ -43,6 +43,8 @@ def tiene_permiso(usuario, modulo, accion):
         return accion == 'consultar'
     if modulo == 'indicadores' and usuario.rol and usuario.rol.nombre == 'gerencia':
         return accion == 'consultar'
+    if modulo == 'estructura' and usuario.rol and usuario.rol.nombre == 'gerencia':
+        return accion in ('consultar', 'editar', 'exportar')
     # Sin configuración individual se conservan los permisos de rol existentes.
     if not usuario.permisos:
         return True

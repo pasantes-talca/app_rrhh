@@ -7,14 +7,17 @@
   <div class="col-lg-8"><section class="card no-hover">
     <div class="card-header d-flex justify-content-between align-items-center"><strong>{{ recibo.documento.nombre_archivo }}</strong><span class="receipt-status {{ recibo.estado|lower }}">{{ recibo.estado }}</span></div>
     <div class="card-body">
-      <div class="receipt-file-actions">
+      {% if not es_titular or passkey_signature %}<div class="receipt-file-actions">
         <a href="{{ url_for('documentos.ver_archivo', id=recibo.documento_id) }}" target="_blank" rel="noopener" class="btn btn-primary"><i class="bi bi-eye me-2"></i>Ver recibo</a>
         <a href="{{ url_for('documentos.descargar', id=recibo.documento_id) }}" class="btn btn-outline-primary"><i class="bi bi-download me-2"></i>Descargar copia</a>
-      </div>
+      </div>{% else %}
+      <div class="alert alert-info" role="status"><i class="bi bi-lock me-2"></i>El PDF está bloqueado. Primero firmá la recepción con tu passkey; después podrás visualizar y descargar la copia con tu nombre como firma.</div>
+      {% endif %}
       {% if recibo.documento.observaciones %}<p class="receipt-message">{{ recibo.documento.observaciones }}</p>{% endif %}
-      {% if es_titular and recibo.estado == 'Pendiente' %}
-      <hr><h2 class="h5 mt-4">Revisar y firmar recepción</h2>
-      <p class="text-muted">Revisá el PDF antes de responder. Podés dejar constancia de conformidad o informar una diferencia.</p>
+      {% if es_titular and not passkey_signature %}
+      <hr><h2 class="h5 mt-4">Firmar para habilitar el recibo</h2>
+      <p class="text-muted">Vas a firmar sin vista previa del PDF. Tu nombre quedará en la copia firmada. Elegí conforme o dejá una observación si corresponde.</p>
+      {% if recibo.estado != 'Pendiente' %}<div class="alert alert-warning">La confirmación anterior no incluyó una passkey. Debés verificar tu identidad para habilitar el PDF; la confirmación anterior se conservará en la constancia.</div>{% endif %}
       {% if passkey_enabled %}
       <div id="receipt-passkey" data-options="{{ url_for('documentos.passkey_options', id=recibo.id) }}" data-verify="{{ url_for('documentos.passkey_verify', id=recibo.id) }}" data-registered="{{ 'true' if passkey_registered else 'false' }}">
         <input type="hidden" id="receipt-csrf" value="{{ receipt_csrf }}">
@@ -51,4 +54,4 @@
   </div></section><div class="receipt-legal-note mt-3"><i class="bi bi-info-circle"></i><span>Constancia interna de recepción. La verificación con passkey no certifica que se haya utilizado reconocimiento facial ni incorpora una firma digital certificada al PDF.</span></div></div>
 </div>
 {% endblock %}
-{% block scripts %}{% if passkey_enabled and es_titular and recibo.estado == 'Pendiente' %}<script src="{{ url_for('static', filename='js/receipt-passkey.js') }}" defer></script>{% endif %}{% endblock %}
+{% block scripts %}{% if passkey_enabled and es_titular and not passkey_signature %}<script src="{{ url_for('static', filename='js/receipt-passkey.js') }}" defer></script>{% endif %}{% endblock %}

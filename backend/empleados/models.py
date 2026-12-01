@@ -1,18 +1,23 @@
 from django.db import models
+from core.fields import LegacyUTCDateTimeField
 
 
 class Empleado(models.Model):
     id_usuario = models.BigIntegerField(null=True, blank=True, unique=True)
+    cod_usuario = models.CharField(max_length=20, null=True, blank=True)
     numero_legajo = models.CharField(max_length=100, null=True, blank=True)
     numero_documento = models.CharField(max_length=100, null=True, blank=True)
-    nombre = models.CharField(max_length=150, null=True, blank=True)
-    apellido = models.CharField(max_length=150, null=True, blank=True)
+    nombre = models.CharField(max_length=50, null=True, blank=True)
+    apellido = models.CharField(max_length=250, null=True, blank=True)
     nombre_completo = models.CharField(max_length=350, null=True, blank=True)
     empresa = models.CharField(max_length=150, null=True, blank=True)
     sector = models.CharField(max_length=150, null=True, blank=True)
     puesto = models.CharField(max_length=150, null=True, blank=True)
     fecha_ingreso = models.DateField(null=True, blank=True)
     presente_en_origen = models.BooleanField(default=False)
+    huella_origen = models.CharField(max_length=64, default="")
+    ultima_sincronizacion = LegacyUTCDateTimeField(null=True)
+    creado_en = LegacyUTCDateTimeField(null=True)
     correo = models.EmailField(max_length=120, null=True, blank=True)
     telefono = models.CharField(max_length=100, null=True, blank=True)
     fecha_nacimiento = models.DateField(null=True, blank=True)

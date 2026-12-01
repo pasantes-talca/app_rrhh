@@ -1,18 +1,21 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Archive, Download, FileText, FolderOpen, Pencil, Send, ShieldCheck, Upload, X } from "lucide-react";
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Button } from "../components/ui/button";
-import { getCurrentUser, getDocumentFolders, getDocuments, getDocumentTypes, getSanctionEmployees, setDocumentState, updateDocument, uploadDocument, type HrDocument } from "../api/rrhh";
+import { getCurrentUser, getDocumentFolders, getDocuments, getDocumentTypes, getDocumentEmployees, setDocumentState, updateDocument, uploadDocument, type HrDocument } from "../api/rrhh";
 
 export function DocumentsPage() {
   const client = useQueryClient();
   const session = useQuery({ queryKey: ["session"], queryFn: getCurrentUser, retry: false });
   const canManage = ["administrador", "recursos_humanos"].includes(session.data?.role ?? "");
   const types = useQuery({ queryKey: ["document-types"], queryFn: getDocumentTypes });
-  const employees = useQuery({ queryKey: ["document-employees"], queryFn: getSanctionEmployees, enabled: canManage });
+  const employees = useQuery({ queryKey: ["document-employees"], queryFn: getDocumentEmployees, enabled: canManage });
   const folders = useQuery({ queryKey: ["document-folders"], queryFn: getDocumentFolders, enabled: canManage });
   const [folder, setFolder] = useState<number>();
-  const [privateOnly, setPrivateOnly] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const privateOnly = searchParams.get("vista") === "privado";
+  const setPrivateOnly = (value: boolean) => { setSearchParams(value ? {vista: "privado"} : {}); };
   const documents = useQuery({ queryKey: ["documents", folder], queryFn: () => getDocuments(folder), enabled: !canManage || Boolean(folder) });
   const privateDocuments = useQuery({ queryKey: ["private-documents"], queryFn: () => getDocuments(undefined, true), enabled: canManage && privateOnly });
   const [name, setName] = useState(""); const [typeId, setTypeId] = useState(0); const [employeeId, setEmployeeId] = useState<number>(); const [visible, setVisible] = useState(false); const [observations, setObservations] = useState(""); const [attachment, setAttachment] = useState<File>(); const [editing, setEditing] = useState<HrDocument>();

@@ -1,4 +1,5 @@
 from django.db import models
+from core.fields import LegacyUTCDateTimeField
 
 from empleados.models import Empleado
 
@@ -35,7 +36,7 @@ class MovimientoVacaciones(models.Model):
     observaciones = models.TextField(null=True, blank=True)
     origen = models.CharField(max_length=30)
     referencia_origen = models.CharField(max_length=100)
-    creado_en = models.DateTimeField()
+    creado_en = LegacyUTCDateTimeField()
 
     class Meta:
         managed = False

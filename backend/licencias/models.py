@@ -1,11 +1,28 @@
 from django.db import models
+from core.fields import LegacyUTCDateTimeField
 
 
 class EmpleadoLegacy(models.Model):
     nombre_apellido = models.CharField(max_length=150)
-    legajo = models.CharField(max_length=50, null=True, blank=True)
-    dni = models.CharField(max_length=20)
+    legajo = models.CharField(max_length=50, null=True, blank=True, unique=True)
+    dni = models.CharField(max_length=20, unique=True)
     estado = models.CharField(max_length=50, null=True, blank=True)
+    empresa_id = models.IntegerField(null=True, blank=True)
+    sector_id = models.IntegerField(null=True, blank=True)
+    puesto_id = models.IntegerField(null=True, blank=True)
+    supervisor_id = models.IntegerField(null=True, blank=True)
+    jornada_id = models.IntegerField(null=True, blank=True)
+    jornada_horas = models.DecimalField(max_digits=4, decimal_places=2, null=True)
+    cuil = models.CharField(max_length=30, null=True, blank=True, unique=True)
+    fecha_nacimiento = models.DateField(null=True, blank=True)
+    domicilio = models.CharField(max_length=200, null=True, blank=True)
+    telefono = models.CharField(max_length=50, null=True, blank=True)
+    correo = models.CharField(max_length=150, null=True, blank=True)
+    provincia = models.CharField(max_length=100, null=True, blank=True)
+    codigo_postal = models.CharField(max_length=20, null=True, blank=True)
+    fecha_ingreso = models.DateField(null=True, blank=True)
+    licencia_conducir = models.CharField(max_length=100, null=True, blank=True)
+    genero = models.CharField(max_length=50, null=True, blank=True)
 
     class Meta:
         managed = False
@@ -36,10 +53,10 @@ class SolicitudLicencia(models.Model):
     observacion_rrhh = models.TextField(null=True, blank=True)
     observacion_supervisor = models.TextField(null=True, blank=True)
     aprobado_por = models.IntegerField(null=True, blank=True)
-    fecha_resolucion = models.DateTimeField(null=True, blank=True)
+    fecha_resolucion = LegacyUTCDateTimeField(null=True, blank=True)
     supervisor_resuelto_por = models.IntegerField(null=True, blank=True)
-    fecha_resolucion_supervisor = models.DateTimeField(null=True, blank=True)
-    creado_en = models.DateTimeField()
+    fecha_resolucion_supervisor = LegacyUTCDateTimeField(null=True, blank=True)
+    creado_en = LegacyUTCDateTimeField()
 
     class Meta:
         managed = False
