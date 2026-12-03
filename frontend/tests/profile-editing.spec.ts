@@ -1,0 +1,32 @@
+import { expect, test } from "@playwright/test";
+
+test("un usuario sin ficha vinculada edita sus datos personales desde el celular y persisten", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/login");
+  await page.getByLabel("Usuario", { exact: true }).fill("synthetic-dual");
+  await page.getByLabel("Contraseña", { exact: true }).fill("Synthetic!2026");
+  await page.getByRole("button", { name: "Ingresar", exact: true }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.goto("/perfil");
+  await expect(page.getByText("Podés editar todos tus datos personales.", { exact: false })).toBeVisible();
+  await page.getByLabel("Teléfono", { exact: true }).fill("123456789");
+  await page.getByLabel("Fecha de nacimiento", { exact: true }).fill("1990-05-12");
+  await page.getByLabel(/^Género/).selectOption("Femenino");
+  await page.getByLabel("Domicilio", { exact: true }).fill("Domicilio sintético 123");
+  await page.getByLabel("Provincia", { exact: true }).fill("Mendoza");
+  await page.getByLabel("Código postal", { exact: true }).fill("5500");
+  await page.getByLabel("Licencia de conducir", { exact: true }).fill("B1");
+  await page.getByLabel("DNI", { exact: true }).fill("31234567");
+  await page.getByLabel("CUIL", { exact: true }).fill("20-31234567-1");
+  await page.getByLabel("Legajo", { exact: true }).fill("PROFILE-ONLY");
+  await page.getByRole("button", { name: "Guardar cambios", exact: true }).click();
+  await expect(page.getByText("Datos guardados correctamente.", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Teléfono", { exact: true })).toHaveValue("123456789");
+  await expect(page.getByLabel("Fecha de nacimiento", { exact: true })).toHaveValue("1990-05-12");
+  await expect(page.getByLabel(/^Género/)).toHaveValue("Femenino");
+  await expect(page.getByLabel("Domicilio", { exact: true })).toHaveValue("Domicilio sintético 123");
+  await expect(page.getByLabel("Licencia de conducir", { exact: true })).toHaveValue("B1");
+  await expect(page.getByLabel("DNI", { exact: true })).toHaveValue("31234567");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBeFalsy();
+});

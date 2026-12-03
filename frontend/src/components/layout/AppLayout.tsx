@@ -1,3 +1,5 @@
+import { hasRole, roleLabel } from "../../lib/roles";
+import { CompanyFilter } from "../common/company-filter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Activity, Bell, Building2, CalendarDays, CalendarX2, ChevronDown, Clock3, FileText, LayoutDashboard, LogOut, Megaphone, Menu, Moon, ReceiptText, Send, Settings, ShieldAlert, ShieldCheck, Sun, UserRound, Users, X } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -18,14 +20,15 @@ export function AppLayout() {
   const notifications = useQuery({ queryKey: ["notifications"], queryFn: getNotifications, refetchInterval: 60_000 });
   const unread = notifications.data?.filter(item => !item.read).length ?? 0;
   const closeSession = useMutation({ mutationFn: logout, onSuccess: () => { queryClient.clear(); void navigate("/login", { replace: true }); } });
-  const role = session.data?.role ?? "";
-  const management = ["administrador", "recursos_humanos"].includes(role);
+  const role = roleLabel(session.data);
+  const management = hasRole(session.data, "administrador", "recursos_humanos");
+  const canFilterCompany = !session.data?.must_change_password && hasRole(session.data, "administrador", "recursos_humanos", "gerencia");
   const links = [
     { to: "/", label: "Inicio", icon: LayoutDashboard },
     { to: "/estructura", label: "Estructura organizacional", icon: Building2 },
-    { to: "/vacaciones", label: management || role === "gerencia" ? "Vacaciones" : "Mis vacaciones", icon: Sun },
-    ...(["administrador", "gerencia"].includes(role) ? [{ to: "/indicadores", label: "Indicadores", icon: Activity }] : []),
-    ...(["administrador", "recursos_humanos", "gerencia"].includes(role) ? [{ to: "/ausentismo", label: "Ausentismo", icon: CalendarX2 }] : []),
+    { to: "/vacaciones", label: management || hasRole(session.data, "gerencia") ? "Vacaciones" : "Mis vacaciones", icon: Sun },
+    ...(hasRole(session.data, "administrador", "gerencia") ? [{ to: "/indicadores", label: "Indicadores", icon: Activity }] : []),
+    ...(hasRole(session.data, "administrador", "recursos_humanos", "gerencia") ? [{ to: "/ausentismo", label: "Ausentismo", icon: CalendarX2 }] : []),
     ...(management ? [
       { to: "/empleados", label: "Empleados", icon: Users },
       { to: "/licencias", label: "Licencias", icon: CalendarDays },
@@ -44,7 +47,7 @@ export function AppLayout() {
       { to: "/recibos", label: "Mis recibos", icon: ReceiptText },
       { to: "/documentos?enviar=1", label: "Enviar a RR. HH.", icon: Send },
     ]),
-    ...(role === "administrador" ? [{ to: "/administracion", label: "Administración", icon: Settings }] : []),
+    ...(hasRole(session.data, "administrador") ? [{ to: "/administracion", label: "Administración", icon: Settings }] : []),
   ];
   const [darkMode, setDarkMode] = useState(() => {
     const stored = window.localStorage.getItem("talca-theme");
@@ -87,12 +90,12 @@ export function AppLayout() {
           {notificationsOpen && <div className="native-popover notification-dropdown"><div className="notification-dropdown-head"><div><strong>Notificaciones</strong><small>{unread} sin leer</small></div><NavLink to="/notificaciones" onClick={() => { setNotificationsOpen(false); }}>Ver todas</NavLink></div>{notifications.data?.slice(0,5).map(item => <NavLink key={item.id} to="/notificaciones" onClick={() => { setNotificationsOpen(false); }}><strong>{item.title}</strong><small className="block">{item.message}</small></NavLink>)}{!notifications.data?.length && <p className="p-4 text-sm">No tenés notificaciones nuevas.</p>}</div>}
         </div>
         <div className="native-dropdown">
-          <button className="user-menu" aria-label="Menú de usuario" aria-expanded={userOpen} onClick={() => { setUserOpen(!userOpen); setNotificationsOpen(false); }}><span className="user-avatar">{(session.data?.display_name ?? session.data?.username ?? "U").slice(0,1).toUpperCase()}</span><span className="user-copy"><strong>{session.data?.display_name ?? session.data?.username}</strong><small>{role === "recursos_humanos" ? "Recursos Humanos" : role.charAt(0).toUpperCase() + role.slice(1)}</small></span><ChevronDown size={12}/></button>
+          <button className="user-menu" aria-label="Menú de usuario" aria-expanded={userOpen} onClick={() => { setUserOpen(!userOpen); setNotificationsOpen(false); }}><span className="user-avatar">{(session.data?.display_name ?? session.data?.username ?? "U").slice(0,1).toUpperCase()}</span><span className="user-copy"><strong>{session.data?.display_name ?? session.data?.username}</strong><small>{role}</small></span><ChevronDown size={12}/></button>
           {userOpen && <div className="native-popover"><NavLink to="/perfil" onClick={() => { setUserOpen(false); }}>Mi perfil</NavLink><button onClick={() => { closeSession.mutate(); }}>Cerrar sesión</button></div>}
         </div>
         <button type="button" className="theme-toggle topbar-theme-toggle" aria-label={darkMode ? "Activar modo claro" : "Activar modo oscuro"} aria-pressed={darkMode} onClick={() => { setDarkMode(!darkMode); }}>{darkMode ? <Sun size={16}/> : <Moon size={16}/>}<span>{darkMode ? "Modo claro" : "Modo oscuro"}</span></button>
       </header>
-      <main className={cn("main-content original-native-page", location.pathname !== "/" && "portal-module")} data-section={location.pathname.split("/")[1]}><Outlet context={{darkMode}}/></main>
+      <main className={cn("main-content original-native-page", location.pathname !== "/" && "portal-module")} data-section={location.pathname.split("/")[1]}>{canFilterCompany && [ "/empleados", "/vacaciones", "/licencias", "/ausentismo", "/indicadores", "/horas-extra", "/sanciones", "/documentos", "/recibos"].includes(location.pathname) && <CompanyFilter/>}<Outlet context={{darkMode, canFilterCompany}}/></main>
     </div>
   </div>;
 }

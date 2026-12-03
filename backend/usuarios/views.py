@@ -14,6 +14,7 @@ from uuid import uuid4
 from django.utils import timezone
 from administracion.models import SesionUsuario
 from administracion.services import close_user_sessions, config_int
+from .employment import INACTIVE_MESSAGE, employment_inactive
 
 
 @api_view(["POST"])
@@ -32,6 +33,9 @@ def iniciar_sesion(request):
     )
     if user is None:
         return Response({"detail": "invalid_credentials"}, status=status.HTTP_401_UNAUTHORIZED)
+    if employment_inactive(user):
+        logout(request)
+        return Response({"detail": "employee_inactive", "message": INACTIVE_MESSAGE}, status=403)
     with transaction.atomic():
         old_sid = request.session.get("sesion_id")
         if old_sid:
@@ -42,6 +46,7 @@ def iniciar_sesion(request):
             ip=(request.META.get("REMOTE_ADDR") or "")[:64], agente=(request.META.get("HTTP_USER_AGENT") or "")[:1000])
         record(request, "auth", "login", user.pk, actor=user)
     login(request, user)
+    request.session.pop("company_scope", None)
     request.session["sesion_id"] = sid
     return Response({"user": UsuarioSerializer(user).data, "csrf_token": get_token(request)})
 

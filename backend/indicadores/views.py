@@ -19,7 +19,7 @@ def _filters(request):
 @permission_classes([PuedeVerIndicadores])
 def ausentismo(request):
     year, month, plant = _filters(request)
-    value = resumen_ausentismo(year, month, plant)
+    value = resumen_ausentismo(year, month, plant, request=request)
     return Response({"date_from": value["desde"], "date_to": value["hasta"],
         "active_employees": value["empleados_activos"], "absent_employees": value["empleados_ausentes"],
         "absent_workdays": value["dias_habiles"], "rate": value["tasa"], "unjustified_days": value["injustificadas"],
@@ -36,7 +36,7 @@ def ausentismo(request):
 @permission_classes([PuedeVerIndicadores])
 def tendencia(request):
     year, _, plant = _filters(request)
-    value = resumen_tendencia(year, plant)
+    value = resumen_tendencia(year, plant, request=request)
     return Response({"labels": value["labels"], "days": value["dias"], "rates": value["tasas"],
                      "heatmap": value["heatmap"], "weekdays": value["dias_semana"]})
 
@@ -45,4 +45,4 @@ def tendencia(request):
 @permission_classes([PuedeVerIndicadores])
 def vacaciones(request):
     year, month, plant = _filters(request)
-    return Response(resumen_vacaciones(year, month, plant))
+    return Response(resumen_vacaciones(year, month, plant, request=request))

@@ -9,6 +9,8 @@ from rest_framework.response import Response
 from licencias.models import EmpleadoLegacy
 from usuarios.models import Usuario
 from core.audit import record
+from core.company_scope import operational
+from usuarios.roles import users_with_roles
 from .models import Documento, TipoDocumento, Recibo, Firma
 from .serializers import DocumentoSerializer, ReciboSerializer
 from .files import save_document, document_path, Conflict
@@ -78,12 +80,14 @@ def documentos(request):
     items = _documents().filter(recibo__isnull=True)
     if request.query_params.get("private_only") == "true":
         _manage(request.user)
-        items = items.filter(visible_empleado=False, cargador__rol__nombre__in=["administrador", "recursos_humanos"])
+        items = items.filter(visible_empleado=False, cargador_id__in=users_with_roles(Usuario.objects.all(), "administrador", "recursos_humanos").values("pk"))
     if not management(request.user):
         condition = Q(cargador_id=request.user.pk)
         if request.user.empleado_id:
             condition |= Q(empleado_id=request.user.empleado_id, visible_empleado=True, estado="Activo")
         items = items.filter(condition)
+    else:
+        items = operational(items, request)
     state = request.query_params.get("state", "Activo")
     if state in {"Activo", "Archivado"}:
         items = items.filter(estado=state)
@@ -145,11 +149,12 @@ def archivo(request, document_id):
 def carpetas(request):
     _manage(request.user)
     items = Documento.objects.filter(empleado__isnull=False).filter(Q(cargador__rol__nombre="empleado") | Q(visible_empleado=True))
+    items = operational(items, request)
     if query := request.query_params.get("q", "").strip()[:150]:
         items = items.filter(Q(empleado__nombre_apellido__icontains=query) | Q(empleado__legajo__icontains=query) | Q(empleado__dni__icontains=query))
     rows = items.values("empleado_id", "empleado__nombre_apellido", "empleado__legajo").annotate(
         employee_sent=Count("pk", filter=Q(cargador__rol__nombre="empleado")),
-        shared_by_hr=Count("pk", filter=Q(cargador__rol__nombre__in=["administrador", "recursos_humanos"])),
+        shared_by_hr=Count("pk", filter=Q(cargador_id__in=users_with_roles(Usuario.objects.all(), "administrador", "recursos_humanos").values("pk"))),
         total=Count("pk"), last_document_at=Max("creado_en")).order_by("empleado__nombre_apellido")
     return Response([{"employee_id": row["empleado_id"], "employee_name": row["empleado__nombre_apellido"],
         "employee_number": row["empleado__legajo"], **{key: row[key] for key in ("employee_sent", "shared_by_hr", "total", "last_document_at")}} for row in rows])
@@ -160,6 +165,8 @@ def recibos(request):
     items = Recibo.objects.select_related("empleado", "documento").order_by("-periodo", "-id")
     if not management(request.user):
         items = items.filter(empleado_id=request.user.empleado_id) if request.user.empleado_id else items.none()
+    else:
+        items = operational(items, request)
     counts = items.aggregate(total=Count("pk"), pending=Count("pk", filter=Q(estado="Pendiente")),
         compliant=Count("pk", filter=Q(estado="Conforme")), non_compliant=Count("pk", filter=Q(estado="Disconforme")))
     state = request.query_params.get("state")
@@ -221,4 +228,4 @@ def respuesta_anterior(request, receipt_id):
 def destinatarios(request):
     _manage(request.user)
     return Response([{"id": item.pk, "display_name": item.nombre_apellido, "employee_number": item.legajo}
-        for item in EmpleadoLegacy.objects.filter(estado="Activo").order_by("nombre_apellido")])
+        for item in operational(EmpleadoLegacy.objects.filter(estado="Activo"), request, "pk").order_by("nombre_apellido")])

@@ -1,3 +1,4 @@
+from usuarios.roles import has_role
 from calendar import monthrange
 from datetime import date, timedelta
 from decimal import Decimal
@@ -9,6 +10,7 @@ from rest_framework.response import Response
 
 from empleados.models import Empleado
 from core.validation import query_int
+from core.company_scope import source_records
 from licencias.models import SolicitudLicencia
 
 from .models import MovimientoVacaciones, SaldoVacaciones
@@ -78,7 +80,7 @@ def resumen(request):
 def calendario(request):
     year = query_int(request, "year", date.today().year, 1, 9999)
     month = query_int(request, "month", date.today().month, 1, 12)
-    management = request.user.rol.nombre in MANAGEMENT_ROLES
+    management = has_role(request.user, *MANAGEMENT_ROLES)
     if not management and request.user.empleado2_id is None:
         return Response({"detail": "user_has_no_employee2"}, status=status.HTTP_409_CONFLICT)
     first = date(year, month, 1)
@@ -98,6 +100,8 @@ def calendario(request):
             | Q(empleado__apellido__icontains=query)
             | Q(empleado__numero_legajo__icontains=query)
         )
+    if management:
+        queryset = source_records(queryset, request, "empleado_id")
     events = []
     for movement in queryset.order_by("fecha_desde"):
         visual_to = movement.fecha_hasta

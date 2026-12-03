@@ -1,6 +1,7 @@
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 from .models import Configuracion, SesionUsuario
+from usuarios.roles import role_names
 
 
 def admin(user):
@@ -15,7 +16,8 @@ def editable(user, actor):
 def user_view(user, actor):
     return {"id": user.pk, "username": user.usuario, "display_name": user.nombre_mostrar, "email": user.correo,
         "employee_id": user.empleado_id, "role_id": user.rol_id, "role": user.rol.nombre, "active": user.activo,
-        "protected": user.cuenta_protegida, "editable": editable(user, actor), "last_access": user.last_login}
+        "protected": user.cuenta_protegida, "editable": editable(user, actor), "last_access": user.last_login,
+        "roles": sorted(role_names(user))}
 
 
 def config_int(key, default):

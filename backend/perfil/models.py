@@ -1,4 +1,6 @@
 from django.db import models
+from django.core.serializers.json import DjangoJSONEncoder
+from core.fields import LegacyUTCDateTimeField
 
 
 class Catalogo(models.Model):
@@ -32,3 +34,13 @@ class Puesto(Catalogo):
 class Jornada(Catalogo):
     class Meta(Catalogo.Meta):
         db_table = 'rrhh"."jornadas'
+
+
+class PerfilPersonal(models.Model):
+    usuario = models.OneToOneField('usuarios.Usuario', primary_key=True, db_column='usuario_id', on_delete=models.DO_NOTHING)
+    datos = models.JSONField(default=dict, encoder=DjangoJSONEncoder)
+    actualizado_en = LegacyUTCDateTimeField()
+
+    class Meta:
+        managed = False
+        db_table = 'rrhh"."perfiles_personales'

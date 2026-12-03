@@ -74,7 +74,8 @@ class ReceiptTests(OfflineTestCase):
             "credential": credential if credential is not None else assertion(result, self.key)})
 
     def test_unsigned_pdf_blocked_including_generic_document_link(self):
-        for url in (self.base + "/file", f"/api/v1/documents/files/{self.document.pk}"):
+        for url in (self.base + "/file", self.base + "/file?download=true",
+                    f"/api/v1/documents/files/{self.document.pk}", f"/api/v1/documents/files/{self.document.pk}?download=true"):
             self.assertEqual(self.client.get(url).status_code, 403)
         item = self.client.get("/api/v1/documents/receipts/list").json()["items"][0]
         self.assertFalse(item["signed"])
@@ -82,6 +83,40 @@ class ReceiptTests(OfflineTestCase):
         self.assertTrue(item["can_sign"])
         self.receipt.refresh_from_db()
         self.assertIsNone(self.receipt.visualizado_en)
+
+    def test_manual_confirmation_does_not_unlock_pdf_without_verified_signature(self):
+        self.receipt.estado = self.receipt.respuesta = "Conforme"
+        self.receipt.respondido_en = timezone.now()
+        self.receipt.save()
+        self.assertEqual(self.client.get(self.base + "/file?download=true").status_code, 403)
+        self.assertFalse(self.client.get("/api/v1/documents/receipts/list").json()["items"][0]["can_view"])
+        self.assertEqual(self.post(self.base + "/respond", {"response": "Conforme"}).status_code, 403)
+
+    def test_signed_pdf_from_generic_document_route_also_contains_signer_name(self):
+        result = self.options().json()
+        self.assertEqual(self.verify(result).status_code, 200)
+        response = self.client.get(f"/api/v1/documents/files/{self.document.pk}?download=true")
+        self.assertEqual(response.status_code, 200)
+        reader = PdfReader(BytesIO(b"".join(response.streaming_content)))
+        self.assertIn(self.employee.nombre_apellido, reader.pages[-1].extract_text())
+        self.assertIn("firmado.pdf", response["Content-Disposition"])
+
+    def test_signature_name_is_in_bottom_right_band(self):
+        result = self.options().json()
+        self.assertEqual(self.verify(result).status_code, 200)
+        response = self.client.get(self.base + "/file")
+        page = PdfReader(BytesIO(b"".join(response.streaming_content))).pages[-1]
+        matches = []
+
+        def locate(text, cm, tm, font, size):
+            if self.employee.nombre_apellido in text:
+                matches.append((cm[4] + tm[4], cm[5] + tm[5]))
+
+        page.extract_text(visitor_text=locate)
+        self.assertTrue(matches)
+        for x, y in matches:
+            self.assertGreater(x, float(page.mediabox.width) / 2)
+            self.assertLess(y, 104)
 
     def test_valid_signature_commits_evidence_counter_and_notifications(self):
         result = self.options().json()

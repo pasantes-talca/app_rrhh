@@ -81,9 +81,10 @@ def _context(request):
 def _receipt(request, receipt_id, lock=False):
     if receipt_id is None:
         return None
-    query = Recibo.objects.select_related("documento", "empleado")
-    if lock:
-        query = query.select_for_update(of=("self",))
+    # El nombre histórico incluye el esquema dentro de db_table. PostgreSQL no
+    # admite ese nombre calificado en FOR UPDATE OF. Sin JOIN se bloquea sólo
+    # el recibo y las relaciones se consultan después, sin bloquear empleados.
+    query = Recibo.objects.select_for_update() if lock else Recibo.objects.select_related("documento", "empleado")
     receipt = get_object_or_404(query, pk=receipt_id)
     if not request.user.empleado_id or receipt.empleado_id != request.user.empleado_id:
         raise PermissionDenied()

@@ -2,6 +2,7 @@ from django.db.models import Q, Count, Sum
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
 from usuarios.permissions import GestionPersonas
+from core.company_scope import source_records
 from .models import Ausencia, TipoAusencia
 from .serializers import FiltrosAusencia, absence_view
 
@@ -14,6 +15,7 @@ def listar(request):
     filters = serializer.validated_data
     items = Ausencia.objects.select_related("tipo").filter(
         fecha_inicio__lte=filters["date_to"], fecha_fin__gte=filters["date_from"])
+    items = source_records(items, request)
     if query := filters["q"]:
         items = items.filter(Q(nombre_origen__icontains=query) | Q(legajo_origen__icontains=query)
             | Q(empleado2__nombre_completo__icontains=query) | Q(empleado2__nombre__icontains=query)

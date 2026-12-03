@@ -1,5 +1,6 @@
 from django.db import models
 from core.fields import LegacyUTCDateTimeField
+from django.utils import timezone
 
 
 class EmpleadoLegacy(models.Model):
@@ -23,6 +24,8 @@ class EmpleadoLegacy(models.Model):
     fecha_ingreso = models.DateField(null=True, blank=True)
     licencia_conducir = models.CharField(max_length=100, null=True, blank=True)
     genero = models.CharField(max_length=50, null=True, blank=True)
+    creado_en = LegacyUTCDateTimeField(default=timezone.now, null=True)
+    actualizado_en = LegacyUTCDateTimeField(null=True, blank=True)
 
     class Meta:
         managed = False

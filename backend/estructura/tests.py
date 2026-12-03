@@ -44,7 +44,7 @@ class OrganizationTests(SimpleTestCase):
         self.assertIn(self.client.get("/api/v1/organization").status_code, (401, 403))
 
     def test_employee_can_read_but_not_edit_or_export(self):
-        for role in ("empleado", "supervisor", "recursos_humanos"):
+        for role in ("empleado", "supervisor"):
             self.user.rol.nombre = role
             self.assertEqual(self.client.get("/api/v1/organization").status_code, 200)
             self.assertFalse(self.client.get("/api/v1/organization").json()["can_edit"])
@@ -59,6 +59,26 @@ class OrganizationTests(SimpleTestCase):
         text = "".join(page.extract_text() for page in PdfReader(BytesIO(content)).pages)
         self.assertIn("Persona Cuatro", text)
         self.assertEqual(response["Cache-Control"], "private, no-store")
+
+    def test_management_roles_can_edit_and_export(self):
+        for role in ("recursos_humanos", "gerencia", "administrador"):
+            with self.subTest(role=role):
+                self.user.rol.nombre = role
+                response = self.client.get("/api/v1/organization")
+                self.assertEqual(response.status_code, 200)
+                self.assertTrue(response.json()["can_edit"])
+                with patch("estructura.views.transaction.atomic"), patch(
+                    "estructura.views.OrganigramaVersion.objects.create",
+                    return_value=SimpleNamespace(id="next"),
+                ) as create:
+                    response = self.client.put("/api/v1/organization", {
+                        "version": "initial", "chart": self.chart,
+                    }, format="json")
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(create.call_args.kwargs["publicado_por"], self.user.pk)
+                response = self.client.get("/api/v1/organization/pdf")
+                self.assertEqual(response.status_code, 200)
+                self.assertTrue(b"".join(response.streaming_content).startswith(b"%PDF"))
 
     def test_version_conflict_cannot_write(self):
         with patch("estructura.views.OrganigramaVersion.objects.create") as create:

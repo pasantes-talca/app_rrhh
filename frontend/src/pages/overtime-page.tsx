@@ -1,3 +1,4 @@
+import { hasRole } from "../lib/roles";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Clock3, Download, Plus, Upload, X } from "lucide-react";
 import { useState } from "react";
@@ -8,7 +9,7 @@ export function OvertimePage() {
   const client = useQueryClient();
   const session = useQuery({ queryKey: ["session"], queryFn: getCurrentUser, retry: false });
   const result = useQuery({ queryKey: ["overtime"], queryFn: getOvertime });
-  const canManage = session.data ? ["administrador", "recursos_humanos"].includes(session.data.role) : false;
+  const canManage = hasRole(session.data, "administrador", "recursos_humanos");
   const [manualOpen, setManualOpen] = useState(false);
   const [date, setDate] = useState(new Date().toLocaleDateString("en-CA"));
   const [hours, setHours] = useState("1");

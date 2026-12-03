@@ -2,13 +2,13 @@
 import time
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
-from django.db import DatabaseError
+from django.db import connections
 from config.settings import env
 from integraciones.services import synchronize
 
 
 class Command(BaseCommand):
-    help = "Trilay → empleados2. Simula por defecto; --apply escribe en la base configurada."
+    help = "Trilay → empleados_trilay y altas nuevas en empleados. Simula por defecto; --apply escribe en la base configurada."
 
     def add_arguments(self, parser):
         parser.add_argument("--apply", action="store_true")
@@ -30,14 +30,19 @@ class Command(BaseCommand):
             try:
                 result = synchronize(config, apply=options["apply"], initial_password=env("TRILAY_NEW_USER_PASSWORD", default=""))
                 self.stdout.write(str(result))  # Solo cantidades, nunca empleados ni credenciales.
-            except ValueError as error:
-                raise CommandError(str(error)) from None
-            except (DatabaseError, OSError):
-                raise CommandError("Falló la conexión o la transacción. Revisá la configuración; no se publican datos de conexión.") from None
             except Exception:
-                raise CommandError("La sincronización no pudo completarse; no se publican detalles sensibles del proveedor.") from None
+                message = "La sincronización no pudo completarse; la transacción no se publicó. Revisá la configuración."
+                if not options["worker"]:
+                    raise CommandError(message) from None
+                self.stderr.write(f"{message} Se reintentará en {interval} segundos.")
+            finally:
+                connections.close_all()
             if not options["worker"]:
                 return
-            # Esperas breves permiten Ctrl+C sin procesos auxiliares/ventanas PowerShell.
-            for _ in range(interval):
-                time.sleep(1)
+            self.wait(interval)
+
+    @staticmethod
+    def wait(interval):
+        # Esperas breves permiten Ctrl+C sin procesos auxiliares/ventanas PowerShell.
+        for _ in range(interval):
+            time.sleep(1)

@@ -1,25 +1,88 @@
+from collections.abc import Mapping
 from rest_framework import serializers
 
-from .models import Empleado
+from licencias.models import EmpleadoLegacy
+from perfil.models import Empresa, Sector, Puesto, Jornada
+
+
+def catalog_context():
+    return {field: dict(model.objects.values_list("pk", "nombre"))
+            for field, model in (("empresa_id", Empresa), ("sector_id", Sector), ("puesto_id", Puesto))}
 
 
 class EmpleadoListaSerializer(serializers.ModelSerializer):
-    employee_number = serializers.CharField(source="numero_legajo", allow_null=True)
-    display_name = serializers.CharField()
-    company = serializers.CharField(source="empresa", allow_null=True)
-    position = serializers.CharField(source="puesto", allow_null=True)
+    employee_number = serializers.CharField(source="legajo", allow_null=True)
+    display_name = serializers.CharField(source="nombre_apellido")
+    company = serializers.SerializerMethodField()
+    sector = serializers.SerializerMethodField()
+    position = serializers.SerializerMethodField()
+
+    def get_company(self, obj):
+        return self.context["empresa_id"].get(obj.empresa_id)
+
+    def get_sector(self, obj):
+        return self.context["sector_id"].get(obj.sector_id)
+
+    def get_position(self, obj):
+        return self.context["puesto_id"].get(obj.puesto_id)
 
     class Meta:
-        model = Empleado
-        fields = ["id", "employee_number", "display_name", "company", "sector", "position"]
+        model = EmpleadoLegacy
+        fields = ["id", "employee_number", "display_name", "company", "sector", "position", "estado"]
 
 
-class EmpleadoDetalleSerializer(serializers.ModelSerializer):
+class EmpleadoDetalleSerializer(EmpleadoListaSerializer):
+    numero_legajo = serializers.CharField(source="legajo", allow_null=True)
+    numero_documento = serializers.CharField(source="dni")
+    nombre_completo = serializers.CharField(source="nombre_apellido")
+    nombre = serializers.SerializerMethodField()
+    apellido = serializers.SerializerMethodField()
+    empresa = serializers.SerializerMethodField(method_name="get_company")
+    puesto = serializers.SerializerMethodField(method_name="get_position")
+    sexo = serializers.CharField(source="genero", allow_null=True)
+
+    def get_nombre(self, obj):
+        return None  # No dividir el nombre completo por suposición.
+
+    def get_apellido(self, obj):
+        return None
+
     class Meta:
-        model = Empleado
+        model = EmpleadoLegacy
         fields = [
             "id", "numero_legajo", "numero_documento", "nombre", "apellido",
             "nombre_completo", "empresa", "sector", "puesto", "fecha_ingreso",
             "correo", "telefono", "fecha_nacimiento", "sexo", "domicilio",
-            "provincia", "codigo_postal", "cuil", "licencia_conducir",
+            "provincia", "codigo_postal", "cuil", "licencia_conducir", "estado",
         ]
+
+
+class EmpleadoAltaSerializer(serializers.ModelSerializer):
+    correo = serializers.EmailField(max_length=150, required=False, allow_null=True, allow_blank=True)
+    estado = serializers.ChoiceField(choices=["Activo", "Inactivo", "Baja", "Licencia", "Suspendido"], default="Activo")
+
+    class Meta:
+        model = EmpleadoLegacy
+        fields = ["nombre_apellido", "dni", "legajo", "cuil", "estado", "empresa_id",
+                  "sector_id", "puesto_id", "supervisor_id", "jornada_id", "jornada_horas",
+                  "fecha_nacimiento", "domicilio", "telefono", "correo", "provincia",
+                  "codigo_postal", "fecha_ingreso", "licencia_conducir", "genero"]
+        extra_kwargs = {"jornada_horas": {"required": False, "min_value": 0}}
+
+    def to_internal_value(self, data):
+        if not isinstance(data, Mapping):
+            return super().to_internal_value(data)
+        data = dict(data)
+        for field in ("legajo", "cuil"):
+            if isinstance(data.get(field), str) and not data[field].strip():
+                data[field] = None
+        return super().to_internal_value(data)
+
+    def validate(self, data):
+        for field, model in (("empresa_id", Empresa), ("sector_id", Sector),
+                             ("puesto_id", Puesto), ("jornada_id", Jornada)):
+            if data.get(field) is not None and not model.objects.filter(pk=data[field], activo=True).exists():
+                raise serializers.ValidationError({field: "Seleccioná una opción válida y activa."})
+        if data.get("supervisor_id") is not None and not EmpleadoLegacy.objects.filter(pk=data["supervisor_id"]).exists():
+            raise serializers.ValidationError({"supervisor_id": "Seleccioná un supervisor válido."})
+        return data

@@ -1,3 +1,4 @@
+from usuarios.roles import has_role
 from datetime import timedelta
 from django.db import IntegrityError, transaction
 from django.db.models import Q
@@ -17,7 +18,7 @@ from .serializers import NoticiaSerializer, FeriadoSerializer
 
 
 def _management(user):
-    return user.rol.nombre in {"administrador", "recursos_humanos"}
+    return has_role(user, "administrador", "recursos_humanos")
 
 
 def _require_management(user):

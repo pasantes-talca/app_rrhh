@@ -1,3 +1,4 @@
+import { hasRole } from "../lib/roles";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, Image as ImageIcon, Megaphone, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useState } from "react";
@@ -13,7 +14,7 @@ export function NewsPage() {
   const [editing, setEditing] = useState<NewsItem | null>(null);
   const [form, setForm] = useState<NewsInput>(emptyForm);
   const [open, setOpen] = useState(false);
-  const canManage = session.data ? ["administrador", "recursos_humanos"].includes(session.data.role) : false;
+  const canManage = hasRole(session.data, "administrador", "recursos_humanos");
   const save = useMutation({ mutationFn: () => saveNews(form, editing?.id), onSuccess: () => { void client.invalidateQueries({ queryKey: ["news"] }); setOpen(false); setEditing(null); setForm(emptyForm); } });
   const remove = useMutation({ mutationFn: deleteNews, onSuccess: () => { void client.invalidateQueries({ queryKey: ["news"] }); } });
   const edit = (item: NewsItem) => { setEditing(item); setForm({ title: item.title, content: item.content, visibleToAll: item.visible_to_all, isImportantDate: item.is_important_date, importantDate: item.important_date ?? "" }); setOpen(true); };

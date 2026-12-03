@@ -30,7 +30,7 @@ class Empleado(models.Model):
 
     class Meta:
         managed = False
-        db_table = 'rrhh"."empleados2'
+        db_table = 'rrhh"."empleados_trilay'
 
     @property
     def display_name(self):

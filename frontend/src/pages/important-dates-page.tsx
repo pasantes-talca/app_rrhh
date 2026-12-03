@@ -1,3 +1,4 @@
+import { hasRole } from "../lib/roles";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
@@ -10,7 +11,7 @@ export function ImportantDatesPage() {
   const dates = useQuery({ queryKey: ["important-dates"], queryFn: getImportantDates });
   const [date, setDate] = useState("");
   const [description, setDescription] = useState("");
-  const canManage = ["administrador", "recursos_humanos"].includes(session.data?.role ?? "");
+  const canManage = hasRole(session.data, "administrador", "recursos_humanos");
   const refresh = () => client.invalidateQueries({ queryKey: ["important-dates"] });
   const create = useMutation({ mutationFn: () => createImportantDate(date, description), onSuccess: () => { setDate(""); setDescription(""); void refresh(); } });
   const remove = useMutation({ mutationFn: deleteImportantDate, onSuccess: () => { void refresh(); } });

@@ -1,3 +1,4 @@
+from usuarios.roles import has_role
 from pathlib import Path
 from uuid import uuid4
 
@@ -10,7 +11,9 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
 from notificaciones.models import Notificacion
+from core.company_scope import operational
 from usuarios.models import Usuario
+from usuarios.roles import users_with_roles
 
 from .models import EmpleadoSupervisor, SolicitudLicencia, TipoLicencia
 from .serializers import CrearLicenciaSerializer, ResolucionLicenciaSerializer, SolicitudLicenciaSerializer, TipoLicenciaSerializer
@@ -62,11 +65,13 @@ def tipos(request):
 @api_view(["GET"])
 def listar(request):
     queryset = SolicitudLicencia.objects.select_related("empleado", "tipo_licencia").order_by("-fecha_desde")
-    if request.user.rol.nombre not in MANAGEMENT_ROLES:
+    if not has_role(request.user, *MANAGEMENT_ROLES):
         allowed = _supervised_employee_ids(request.user)
         if request.user.empleado_id:
             allowed.add(request.user.empleado_id)
         queryset = queryset.filter(empleado_id__in=allowed) if allowed else queryset.none()
+    else:
+        queryset = operational(queryset, request)
     return Response(SolicitudLicenciaSerializer(queryset, many=True).data)
 
 
@@ -103,7 +108,7 @@ def crear(request):
             recipients = Usuario.objects.filter(empleado2_id__in=targets, activo=True)
             reference_type = "license_supervisor"
         else:
-            recipients = Usuario.objects.filter(rol__nombre="recursos_humanos", activo=True)
+            recipients = users_with_roles(Usuario.objects.filter(activo=True), "recursos_humanos")
             reference_type = "license_no_supervisor" if supervisor_status == "Sin asignar" else "license_hr"
         _notify(recipients, "Nueva solicitud de licencia", f"{item.empleado.nombre_apellido} solicitó {leave_type.nombre}.", item.id, reference_type)
     item = SolicitudLicencia.objects.select_related("empleado", "tipo_licencia").get(pk=item.pk)
@@ -128,7 +133,7 @@ def resolver_supervisor(request, leave_id):
         item.estado, item.fecha_resolucion = "Rechazada", timezone.now()
         if owner: _notify([owner], "Actualización de vacaciones", "Tu solicitud fue rechazada por supervisión.", item.id, "license_supervisor_result")
     else:
-        _notify(Usuario.objects.filter(rol__nombre="recursos_humanos", activo=True), "Vacaciones aprobadas por supervisión", f"{item.empleado.nombre_apellido} tiene una solicitud pendiente.", item.id, "license_hr")
+        _notify(users_with_roles(Usuario.objects.filter(activo=True), "recursos_humanos"), "Vacaciones aprobadas por supervisión", f"{item.empleado.nombre_apellido} tiene una solicitud pendiente.", item.id, "license_hr")
         if owner: _notify([owner], "Actualización de vacaciones", "Tu supervisor aprobó la solicitud. Ahora será revisada por RR. HH.", item.id, "license_supervisor_result")
     item.save()
     return Response(SolicitudLicenciaSerializer(item).data)
@@ -136,7 +141,7 @@ def resolver_supervisor(request, leave_id):
 
 @api_view(["POST"])
 def resolver_rrhh(request, leave_id):
-    if request.user.rol.nombre not in MANAGEMENT_ROLES:
+    if not has_role(request.user, *MANAGEMENT_ROLES):
         return Response({"detail": "permission_denied"}, status=status.HTTP_403_FORBIDDEN)
     payload = ResolucionLicenciaSerializer(data=request.data)
     payload.is_valid(raise_exception=True)
@@ -157,7 +162,7 @@ def resolver_rrhh(request, leave_id):
 @api_view(["GET"])
 def adjunto(request, leave_id):
     item = SolicitudLicencia.objects.filter(pk=leave_id).first()
-    allowed = item and (request.user.rol.nombre in MANAGEMENT_ROLES or request.user.empleado_id == item.empleado_id or item.empleado_id in _supervised_employee_ids(request.user))
+    allowed = item and (has_role(request.user, *MANAGEMENT_ROLES) or request.user.empleado_id == item.empleado_id or item.empleado_id in _supervised_employee_ids(request.user))
     if not allowed or not item.archivo_adjunto:
         return Response({"detail": "attachment_not_found"}, status=status.HTTP_404_NOT_FOUND)
     from core.storage import resolve

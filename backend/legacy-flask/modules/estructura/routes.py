@@ -69,7 +69,7 @@ def index():
 
 
 def puede_editar():
-    return bool(current_user.rol and current_user.rol.nombre in ('gerencia', 'administrador'))
+    return bool(current_user.rol and current_user.rol.nombre in ('gerencia', 'administrador', 'recursos_humanos'))
 
 
 @estructura_bp.route('/editar', methods=['GET', 'POST'])

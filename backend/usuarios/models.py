@@ -1,5 +1,6 @@
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager
 from django.db import models
+from django.utils.functional import cached_property
 from core.fields import LegacyUTCDateTimeField
 
 
@@ -47,6 +48,24 @@ class Usuario(AbstractBaseUser):
     @property
     def is_active(self):
         return self.activo
+
+    @cached_property
+    def effective_roles(self):
+        # Un rol adicional nunca otorga administración de Sistemas.
+        additional = [membership.rol.nombre for membership in self.roles_adicionales.all()
+                      if membership.rol.activo and membership.rol.nombre != "administrador"]
+        return frozenset([self.rol.nombre, *additional])
+
+
+class UsuarioRol(models.Model):
+    usuario = models.ForeignKey(Usuario, on_delete=models.DO_NOTHING, related_name="roles_adicionales")
+    rol = models.ForeignKey(Rol, on_delete=models.DO_NOTHING)
+    creado_en = LegacyUTCDateTimeField()
+
+    class Meta:
+        managed = False
+        db_table = 'rrhh"."usuarios_roles'
+        unique_together = (("usuario", "rol"),)
 
 
 class PermisoUsuario(models.Model):

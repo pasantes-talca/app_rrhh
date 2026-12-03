@@ -53,15 +53,44 @@ class ProfileTests(OfflineTestCase):
         self.assertEqual(source.numero_legajo, "SOURCE")
         self.assertEqual(self.owner.usuario, "persona")
 
-    def test_source_only_account_can_edit_user_not_source_employee(self):
+    def test_source_only_account_can_edit_personal_profile_not_source_employee(self):
         source = Empleado.objects.create(nombre="Fuente", apellido="Prueba", telefono="original")
         self.owner.empleado_id = None
         self.owner.empleado2_id = source.pk
         self.owner.save()
-        self.assertEqual(self.update(display_name="Nombre visible", phone="ignored", email="source@example.invalid").status_code, 200)
+        self.assertEqual(self.update(display_name="Nombre visible", phone="editado", email="source@example.invalid", birth_date="1990-05-12", address="Nuevo domicilio", gender="Femenino", postal_code="5500", driver_license="B1").status_code, 200)
         source.refresh_from_db()
         self.assertEqual(source.telefono, "original")
-        self.assertEqual(self.profile()["phone"], "original")
+        self.assertEqual(self.profile()["phone"], "editado")
+        self.assertEqual(self.profile()["birth_date"], "1990-05-12")
+        self.assertEqual(self.profile()["address"], "Nuevo domicilio")
+        self.assertEqual(self.profile()["postal_code"], "5500")
+        self.assertEqual(self.profile()["driver_license"], "B1")
+        self.assertIsNone(self.profile()["employee_id"])
+
+    def test_personal_override_is_private_and_does_not_create_employee(self):
+        from .models import PerfilPersonal
+        self.owner.empleado_id = None
+        self.owner.save()
+        self.assertEqual(self.update(phone="personal-only", document_number="12345678", employee_number="NEW").status_code, 200)
+        self.assertEqual(Empleado.objects.count(), 0)
+        from licencias.models import EmpleadoLegacy
+        self.assertEqual(EmpleadoLegacy.objects.count(), 2)
+        self.assertEqual(PerfilPersonal.objects.count(), 1)
+        self.login(self.other)
+        self.assertNotEqual(self.profile()["phone"], "personal-only")
+
+    def test_editing_legajo_never_changes_login(self):
+        self.assertEqual(self.update(employee_number="CORRECTED").status_code, 200)
+        self.owner.refresh_from_db()
+        self.assertEqual(self.owner.usuario, "persona")
+
+    def test_source_only_profile_can_clear_personal_values(self):
+        self.owner.empleado_id = None
+        self.owner.save()
+        self.assertEqual(self.update(phone="123").status_code, 200)
+        self.assertEqual(self.update(phone=None).status_code, 200)
+        self.assertIsNone(self.profile()["phone"])
 
     def test_cannot_assign_role_user_or_employee_via_profile(self):
         for field, value in (("role", "administrador"), ("employee_id", self.other_employee.pk), ("usuario", "otra")):

@@ -3,6 +3,7 @@ from collections import defaultdict
 from datetime import date, timedelta
 
 from ausentismo.models import Ausencia, AusentismoEmpleado
+from core.company_scope import source_records
 
 
 MESES = ('', 'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -31,8 +32,8 @@ def periodo(anio, mes):
     return desde, hasta
 
 
-def empleados_dimension(desde, hasta, planta=''):
-    consulta = AusentismoEmpleado.objects.all()
+def empleados_dimension(desde, hasta, planta='', request=None):
+    consulta = source_records(AusentismoEmpleado.objects.all(), request)
     if planta:
         consulta = consulta.filter(planta=planta)
     return [e for e in consulta.all()
@@ -52,8 +53,9 @@ def capacidad_habil(empleados, desde, hasta):
     return total, por_area
 
 
-def ausencias_periodo(desde, hasta, planta=''):
+def ausencias_periodo(desde, hasta, planta='', request=None):
     consulta = Ausencia.objects.select_related("tipo").filter(fecha_inicio__lte=hasta, fecha_fin__gte=desde)
+    consulta = source_records(consulta, request)
     if planta:
         consulta = consulta.filter(planta_origen=planta)
     return consulta.order_by("fecha_inicio", "id")
@@ -63,9 +65,9 @@ def dias_evento(evento, desde, hasta):
     return dias_habiles(max(evento.fecha_inicio, desde), min(evento.fecha_fin, hasta))
 
 
-def _resumen_base(desde, hasta, planta=''):
-    empleados = empleados_dimension(desde, hasta, planta)
-    eventos = ausencias_periodo(desde, hasta, planta)
+def _resumen_base(desde, hasta, planta='', request=None):
+    empleados = empleados_dimension(desde, hasta, planta, request)
+    eventos = ausencias_periodo(desde, hasta, planta, request)
     capacidad, capacidad_area = capacidad_habil(empleados, desde, hasta)
     filas = [(evento, dias_evento(evento, desde, hasta)) for evento in eventos]
     filas = [(evento, dias) for evento, dias in filas if dias > 0]
@@ -75,9 +77,9 @@ def _resumen_base(desde, hasta, planta=''):
     return empleados, filas, capacidad_area, total_dias, personas, tasa
 
 
-def resumen_ausentismo(anio, mes=0, planta=''):
+def resumen_ausentismo(anio, mes=0, planta='', request=None):
     desde, hasta = periodo(anio, mes)
-    empleados, filas, capacidad_area, total_dias, personas, tasa = _resumen_base(desde, hasta, planta)
+    empleados, filas, capacidad_area, total_dias, personas, tasa = _resumen_base(desde, hasta, planta, request)
     categorias = defaultdict(int)
     personas_dias = defaultdict(int)
     personas_nombres = {}
@@ -108,7 +110,7 @@ def resumen_ausentismo(anio, mes=0, planta=''):
     anterior_hasta = desde - timedelta(days=1)
     duracion = (hasta - desde).days
     anterior_desde = anterior_hasta - timedelta(days=duracion)
-    _, _, _, dias_anteriores, _, _ = _resumen_base(anterior_desde, anterior_hasta, planta)
+    _, _, _, dias_anteriores, _, _ = _resumen_base(anterior_desde, anterior_hasta, planta, request)
     variacion = ((total_dias - dias_anteriores) / dias_anteriores * 100) if dias_anteriores else None
 
     areas_tasa = {area: (dias / capacidad_area.get(area, 0) * 100 if capacidad_area.get(area) else 0)
@@ -130,11 +132,11 @@ def resumen_ausentismo(anio, mes=0, planta=''):
     }
 
 
-def resumen_tendencia(anio, planta=''):
+def resumen_tendencia(anio, planta='', request=None):
     meses_dias, meses_tasa = [], []
     heatmap = []
     for mes in range(1, 13):
-        resumen = resumen_ausentismo(anio, mes, planta)
+        resumen = resumen_ausentismo(anio, mes, planta, request)
         meses_dias.append(resumen['dias_habiles'])
         meses_tasa.append(round(resumen['tasa'], 2))
         heatmap.append(resumen['semana']['values'])
@@ -142,10 +144,10 @@ def resumen_tendencia(anio, planta=''):
             'tasas': meses_tasa, 'heatmap': heatmap, 'dias_semana': list(DIAS_CORTOS)}
 
 
-def resumen_vacaciones(anio, mes=0, planta=''):
+def resumen_vacaciones(anio, mes=0, planta='', request=None):
     desde, hasta = periodo(anio, mes)
-    empleados = empleados_dimension(desde, hasta, planta)
-    eventos = [e for e in ausencias_periodo(desde, hasta, planta) if e.tipo_id == 2]
+    empleados = empleados_dimension(desde, hasta, planta, request)
+    eventos = [e for e in ausencias_periodo(desde, hasta, planta, request) if e.tipo_id == 2]
     personas = {e.legajo_origen for e in eventos}
     areas_personas = defaultdict(set)
     dotacion_area = defaultdict(int)

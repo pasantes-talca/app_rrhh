@@ -1,3 +1,4 @@
+from usuarios.roles import has_role
 from django.db import transaction
 from django.db.models import Q
 from django.http import FileResponse
@@ -7,6 +8,7 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from core.access import require
 from core.audit import record
+from core.company_scope import operational
 from licencias.models import EmpleadoLegacy
 from .models import Sancion
 from .serializers import SanctionSerializer
@@ -54,15 +56,16 @@ def listar(request):
     if request.method == "POST":
         return save(request)
     require(request.user, "sanciones", roles=MANAGEMENT)
-    rows = Sancion.objects.select_related("empleado")
+    base = operational(Sancion.objects.all(), request)
+    rows = base.select_related("empleado")
     query = request.query_params.get("q", "").strip()
     if query:
         rows = rows.filter(Q(empleado__nombre_apellido__icontains=query) | Q(empleado__legajo__icontains=query) | Q(empleado__dni__icontains=query) | Q(motivo__icontains=query))
     for key, field in (("kind", "tipo"), ("state", "estado")):
         if request.query_params.get(key):
             rows = rows.filter(**{field: request.query_params[key]})
-    return Response({"total": Sancion.objects.count(), "drafts": Sancion.objects.filter(estado="Borrador").count(),
-        "notified": Sancion.objects.filter(estado="Notificada").count(), "suspensions": Sancion.objects.filter(tipo="Suspensión").count(),
+    return Response({"total": base.count(), "drafts": base.filter(estado="Borrador").count(),
+        "notified": base.filter(estado="Notificada").count(), "suspensions": base.filter(tipo="Suspensión").count(),
         "items": [view(row) for row in rows.order_by("-fecha", "-creado_en")]})
 
 
@@ -75,16 +78,18 @@ def editar(request, item_id):
 def empleados(request):
     require(request.user, "sanciones", roles=MANAGEMENT)
     return Response([{"id": row.pk, "display_name": row.nombre_apellido, "employee_number": row.legajo}
-        for row in EmpleadoLegacy.objects.filter(estado="Activo").order_by("nombre_apellido")])
+        for row in operational(EmpleadoLegacy.objects.filter(estado="Activo"), request, "pk").order_by("nombre_apellido")])
 
 
 @api_view(["GET"])
 def activas(request):
     require(request.user, "sanciones")
     rows = Sancion.objects.select_related("empleado").filter(estado="Notificada").filter(Q(fecha_hasta__isnull=True) | Q(fecha_hasta__gte=timezone.localdate()))
-    internal = request.user.rol.nombre in MANAGEMENT
+    internal = has_role(request.user, *MANAGEMENT)
     if not internal:
         rows = rows.filter(empleado_id=request.user.empleado_id) if request.user.empleado_id else rows.none()
+    else:
+        rows = operational(rows, request)
     return Response([view(row, internal) for row in rows.order_by("fecha_hasta", "-notificado_en")])
 
 

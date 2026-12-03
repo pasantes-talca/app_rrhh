@@ -22,7 +22,10 @@ from .services import admin, close_user_sessions, config_int, editable, user_vie
 
 
 def target(request, user_id):
-    user = get_object_or_404(Usuario.objects.select_for_update(of=("self",)).select_related("rol"), pk=user_id)
+    # Sin JOIN ni OF: Django cualifica db_table con rrhh, pero PostgreSQL
+    # no admite un nombre esquema.tabla en FOR UPDATE OF. El rol se lee aparte
+    # y se conserva el bloqueo exclusivo de la cuenta dentro de la transacción.
+    user = get_object_or_404(Usuario.objects.select_for_update(), pk=user_id)
     if not editable(user, request.user):
         raise PermissionDenied("La cuenta está protegida.")
     return user
@@ -53,7 +56,7 @@ def empleados(request):
 def usuarios(request, user_id=None):
     admin(request.user)
     if request.method == "GET":
-        rows = Usuario.objects.select_related("rol").order_by("usuario")
+        rows = Usuario.objects.select_related("rol").prefetch_related("roles_adicionales__rol").order_by("usuario")
         query = request.query_params.get("q", "").strip()
         if query:
             rows = rows.filter(Q(usuario__icontains=query) | Q(nombre_mostrar__icontains=query) | Q(correo__icontains=query))
@@ -214,7 +217,7 @@ def sesiones(request):
 def cerrar_sesion(request, session_id):
     admin(request.user)
     with transaction.atomic():
-        item = get_object_or_404(SesionUsuario.objects.select_for_update(of=("self",)).select_related("usuario__rol"), pk=session_id)
+        item = get_object_or_404(SesionUsuario.objects.select_for_update(), pk=session_id)
         if not editable(item.usuario, request.user):
             raise PermissionDenied("Sesión protegida.")
         item.cerrada_en, item.cerrada_por, item.motivo_cierre = timezone.now(), request.user.pk, "Cierre administrativo"

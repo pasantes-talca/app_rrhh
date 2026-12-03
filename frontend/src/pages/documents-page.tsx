@@ -1,3 +1,4 @@
+import { hasRole } from "../lib/roles";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Archive, Download, FileText, FolderOpen, Pencil, Send, ShieldCheck, Upload, X } from "lucide-react";
 import { useState } from "react";
@@ -8,7 +9,7 @@ import { getCurrentUser, getDocumentFolders, getDocuments, getDocumentTypes, get
 export function DocumentsPage() {
   const client = useQueryClient();
   const session = useQuery({ queryKey: ["session"], queryFn: getCurrentUser, retry: false });
-  const canManage = ["administrador", "recursos_humanos"].includes(session.data?.role ?? "");
+  const canManage = hasRole(session.data, "administrador", "recursos_humanos");
   const types = useQuery({ queryKey: ["document-types"], queryFn: getDocumentTypes });
   const employees = useQuery({ queryKey: ["document-employees"], queryFn: getDocumentEmployees, enabled: canManage });
   const folders = useQuery({ queryKey: ["document-folders"], queryFn: getDocumentFolders, enabled: canManage });

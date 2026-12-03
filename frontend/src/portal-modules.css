@@ -1,4 +1,48 @@
 /* Lenguaje visual compartido del portal original; no cambia flujos ni permisos. */
+/* Limitar sólo el contenido de listas: títulos, avisos y controles quedan fuera. */
+.original-dashboard .activity-list,
+.original-dashboard .checklist-list,
+.original-dashboard .employee-sanctions-list,
+.card-scroll-body {
+  min-height: 0;
+  max-height: min(420px, 60vh);
+  max-height: min(420px, 60dvh);
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--muted, #8a8181) transparent;
+}
+.original-dashboard .activity-list:focus-visible,
+.original-dashboard .checklist-list:focus-visible,
+.original-dashboard .employee-sanctions-list:focus-visible,
+.card-scroll-body:focus-visible {
+  outline: 2px solid var(--primary, #e51b23);
+  outline-offset: -2px;
+}
+.original-dashboard .people-dates-panel {
+  display: flex;
+  flex-direction: column;
+  height: min(580px, 80vh);
+  height: min(580px, 80dvh);
+}
+.original-dashboard .people-dates-panel > .card-header,
+.original-dashboard .people-dates-panel > .data-warning {
+  flex-shrink: 0;
+}
+.original-dashboard .people-dates-panel > .activity-list {
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: none;
+}
+.original-portal .company-filter { margin: 0 0 24px; padding: 14px 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.original-portal .company-filter label { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; font-size: 13px; font-weight: 650; }
+.original-portal .company-filter label > span { flex: 1; min-width: 150px; }
+.original-portal .company-filter svg { color: #e51b23; flex-shrink: 0; }
+.original-portal .company-filter select { width: min(100%, 280px); min-height: 42px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: inherit; font: inherit; }
+.original-portal .company-filter p { margin: 10px 0 0; color: #e51b23; font-size: 13px; }
+@media (max-width: 575px) { .original-portal .company-filter select { width: 100%; font-size: 16px; } }
 .portal-module { --module-accent: #e51b23; --module-tint: #fff0ef; }
 .portal-module > section { max-width: 100%; }
 .portal-module h1 { margin: 0; font-family: Montserrat,Inter,system-ui,sans-serif; font-size: 26px; line-height: 1.25; font-weight: 800; letter-spacing: -.035em; }
@@ -79,3 +123,11 @@
   .portal-module th,.portal-module td { padding: 12px; }
 }
 @media(prefers-reduced-motion:reduce) { .portal-module * { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+.original-dashboard .anniversary-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #16a085;
+  flex: 0 0 auto;
+}

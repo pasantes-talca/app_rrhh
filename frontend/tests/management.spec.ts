@@ -97,6 +97,13 @@ test("administración consulta sus secciones y crea una cuenta sin conceder admi
   await page.getByRole("button", { name: "Guardar", exact: true }).click();
   await page.getByLabel("Buscar usuarios", { exact: true }).fill("synthetic-created");
   await expect(page.getByText("@synthetic-created · empleado · Activo")).toBeVisible();
+  await page.getByRole("button", { name: "Restablecer contraseña", exact: true }).click();
+  await expect(page.getByLabel("Nueva contraseña temporal")).toBeFocused();
+  await page.getByLabel("Nueva contraseña temporal").fill("Synthetic!RESET");
+  page.once("dialog", dialog => { void dialog.accept(); });
+  await page.getByRole("button", { name: "Restablecer", exact: true }).click();
+  await expect(page.getByText("Contraseña restablecida y sesiones cerradas.")).toBeVisible();
+  await expect(page.getByLabel("Nueva contraseña temporal")).toBeEmpty();
   const response = await page.request.get("/api/v1/administration/audit.csv");
   expect(response.ok()).toBeTruthy();
   expect((await response.text()).includes("crear_usuario")).toBeTruthy();

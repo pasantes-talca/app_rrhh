@@ -1,3 +1,4 @@
+from usuarios.roles import has_role
 from copy import deepcopy
 from uuid import uuid4
 
@@ -13,7 +14,7 @@ from .services import ORGANIGRAMA, validate_chart, chart_pdf
 
 
 def _can_edit(user):
-    return user.rol.nombre in {"administrador", "gerencia"}
+    return has_role(user, "administrador", "gerencia", "recursos_humanos")
 
 
 def _load():

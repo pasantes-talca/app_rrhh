@@ -1,3 +1,4 @@
+import { hasRole } from "../lib/roles";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, FileCheck2, Fingerprint, LockKeyhole, Upload } from "lucide-react";
 import { useRef, useState } from "react";
@@ -9,7 +10,7 @@ import { getPasskeyStatus, signReceipt } from "../api/passkeys";
 export function ReceiptsPage() {
   const client = useQueryClient();
   const session = useQuery({ queryKey: ["session"], queryFn: getCurrentUser, retry: false });
-  const canManage = session.data ? ["administrador", "recursos_humanos"].includes(session.data.role) : false;
+  const canManage = hasRole(session.data, "administrador", "recursos_humanos");
   const result = useQuery({ queryKey: ["receipts"], queryFn: getReceipts });
   const status = useQuery({ queryKey: ["passkey-status"], queryFn: getPasskeyStatus, retry: false });
   const employees = useQuery({ queryKey: ["receipt-employees"], queryFn: getDocumentEmployees, enabled: canManage });

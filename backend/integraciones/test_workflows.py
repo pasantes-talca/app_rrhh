@@ -1,5 +1,5 @@
 from io import StringIO
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 from django.core.management import call_command, CommandError
 from django.db import transaction
 from django.utils import timezone
@@ -10,10 +10,46 @@ from .accounts import ensure_accounts
 from .planner import build_sync_plan
 from .services import synchronize, apply_snapshot
 from .trilay_source import _normalize, EXCLUDED_SOURCE_USER_IDS, USERNAME_OVERRIDES
-from .trilay_repository import upsert
+from .trilay_repository import fetch_trilay, upsert
 
 
 class IntegrationTests(OfflineTestCase):
+    def test_worker_retries_transient_errors_without_logging_provider_details(self):
+        output, errors = StringIO(), StringIO()
+        with self.settings(OFFLINE_TESTING=False), patch("integraciones.management.commands.sync_trilay.env") as env, patch(
+            "integraciones.management.commands.sync_trilay.synchronize",
+            side_effect=[OSError("private-credential-not-to-log"), {"consultados": 1}],
+        ) as sync, patch("integraciones.management.commands.sync_trilay.connections.close_all"), patch(
+            "integraciones.management.commands.sync_trilay.Command.wait", side_effect=[None, KeyboardInterrupt],
+        ):
+            env.bool.return_value = True
+            env.int.return_value = 3600
+            env.return_value = "synthetic-config"
+            with self.assertRaises(KeyboardInterrupt):
+                call_command("sync_trilay", "--worker", stdout=output, stderr=errors)
+        self.assertEqual(sync.call_count, 2)
+        self.assertIn("Se reintentará", errors.getvalue())
+        self.assertNotIn("private-credential", errors.getvalue())
+
+    def test_source_uses_connection_timeout_and_never_selects_passwords(self):
+        cursor = MagicMock(spec_set=["execute", "description", "__iter__"])
+        cursor.description = [("idUsuario",), ("codUsuario",)]
+        cursor.__iter__.return_value = iter([(51, "synthetic")])
+        source = MagicMock(spec_set=["cursor", "timeout", "close"])
+        source.cursor.return_value = cursor
+        config = dict(DRIVER="synthetic", HOST="offline", PORT="1433", DATABASE="erp",
+                      USER="synthetic", PASSWORD="not-real", ENCRYPT="yes", TRUST_CERTIFICATE="no")
+        with patch("pyodbc.connect", return_value=source):
+            rows = fetch_trilay(config)
+        self.assertEqual(source.timeout, 60)
+        source.close.assert_called_once()
+        sql = cursor.execute.call_args.args[0]
+        self.assertIn("FROM [dbo].[Usuario]", sql)
+        self.assertNotIn("*", sql)
+        self.assertNotIn("password", sql.lower())
+        self.assertNotIn("clave", sql.lower())
+        self.assertEqual(rows[0]["cod_usuario"], "synthetic")
+
     def test_normalization_and_exclusions_preserve_original_contract(self):
         result = _normalize({"idUsuario": 50, "nombre": " Persona  Prueba ", "fechaingreso": "01/01/2020"})
         self.assertEqual(result["nombre"], "Persona Prueba")
@@ -77,7 +113,7 @@ class IntegrationTests(OfflineTestCase):
         with patch("integraciones.trilay_repository.connection") as database:
             upsert(row)
         sql, parameters = database.cursor.return_value.__enter__.return_value.execute.call_args.args
-        self.assertIn('INSERT INTO "rrhh"."empleados2"', sql)
+        self.assertIn('INSERT INTO "rrhh"."empleados_trilay"', sql)
         self.assertIn('ON CONFLICT ("id_usuario")', sql)
         for forbidden in ('"supervisor"', '"sueldo"', '"banco"', '"contrato"', '"sector"', '"password_hash"'):
             self.assertNotIn(forbidden, sql)

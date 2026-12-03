@@ -96,7 +96,7 @@ class Usuario(db.Model, UserMixin):
     
     id = db.Column(db.Integer, primary_key=True)
     empleado_id = db.Column(db.Integer, db.ForeignKey('rrhh.empleados.id'))
-    empleado2_id = db.Column(db.BigInteger, db.ForeignKey('rrhh.empleados2.id'))
+    empleado2_id = db.Column(db.BigInteger, db.ForeignKey('rrhh.empleados_trilay.id'))
     rol_id = db.Column(db.Integer, db.ForeignKey('rrhh.roles.id'), nullable=False)
     usuario = db.Column(db.String(100), unique=True, nullable=False)
     nombre_mostrar = db.Column(db.String(150))
@@ -178,8 +178,8 @@ class EmpleadoSupervisor(db.Model):
     )
 
     id = db.Column(db.BigInteger, primary_key=True)
-    empleado2_id = db.Column(db.BigInteger, db.ForeignKey('rrhh.empleados2.id', ondelete='CASCADE'), nullable=False, index=True)
-    supervisor_empleado2_id = db.Column(db.BigInteger, db.ForeignKey('rrhh.empleados2.id', ondelete='CASCADE'), nullable=False, index=True)
+    empleado2_id = db.Column(db.BigInteger, db.ForeignKey('rrhh.empleados_trilay.id', ondelete='CASCADE'), nullable=False, index=True)
+    supervisor_empleado2_id = db.Column(db.BigInteger, db.ForeignKey('rrhh.empleados_trilay.id', ondelete='CASCADE'), nullable=False, index=True)
     es_principal = db.Column(db.Boolean, nullable=False, default=False)
     activo = db.Column(db.Boolean, nullable=False, default=True)
     fecha_desde = db.Column(db.Date, nullable=False, default=datetime.utcnow)
@@ -462,7 +462,7 @@ class SesionUsuario(db.Model):
 
 class Empleado2(db.Model):
     """Replica limpia de Trilay; no reemplaza ni modifica rrhh.empleados."""
-    __tablename__ = 'empleados2'
+    __tablename__ = 'empleados_trilay'
     __table_args__ = {'schema': 'rrhh'}
     id = db.Column(db.BigInteger, primary_key=True)
     id_usuario = db.Column(db.Integer, unique=True, nullable=True, index=True)
@@ -577,7 +577,7 @@ class AusentismoEmpleado(db.Model):
     __table_args__ = {'schema': 'rrhh'}
 
     id = db.Column(db.BigInteger, primary_key=True)
-    empleado2_id = db.Column(db.BigInteger, db.ForeignKey('rrhh.empleados2.id', ondelete='SET NULL'), index=True)
+    empleado2_id = db.Column(db.BigInteger, db.ForeignKey('rrhh.empleados_trilay.id', ondelete='SET NULL'), index=True)
     legajo = db.Column(db.String(100), nullable=False, unique=True, index=True)
     nombre = db.Column(db.String(350), nullable=False)
     area = db.Column(db.String(150))
@@ -602,7 +602,7 @@ class Ausencia(db.Model):
     )
 
     id = db.Column(db.BigInteger, primary_key=True)
-    empleado2_id = db.Column(db.BigInteger, db.ForeignKey('rrhh.empleados2.id', ondelete='RESTRICT'), nullable=True, index=True)
+    empleado2_id = db.Column(db.BigInteger, db.ForeignKey('rrhh.empleados_trilay.id', ondelete='RESTRICT'), nullable=True, index=True)
     tipo_codigo = db.Column(db.Integer, db.ForeignKey('rrhh.tipos_ausencia.codigo', ondelete='RESTRICT'), nullable=False, index=True)
     fecha_inicio = db.Column(db.Date, nullable=False, index=True)
     fecha_fin = db.Column(db.Date, nullable=False, index=True)

@@ -29,6 +29,251 @@ El arranque principal utiliza React y Django REST Framework. Flask se conserva
 únicamente como alternativa explícita de reversión. La base operativa sigue siendo
 PostgreSQL y Trilay sigue siendo una fuente SQL Server de solo lectura.
 
+## Empleados y sincronización — revisión 02/12/2026
+
+### Empresas y perfiles combinados
+
+RRHH y Gerencia disponen de un selector **Empresa de los empleados** en las
+pantallas de datos de personal. También está disponible para Administración.
+Permite consultar Oeste, Consultora, PCM, OELSA o todas las empresas. La selección
+se guarda en la sesión firmada y se aplica en el backend a listados, totales,
+calendario de vacaciones, indicadores y exportación de horas extra; no filtra
+solamente la tabla que ya está cargada en el navegador. El organigrama continúa
+siendo corporativo y los permisos de cada rol y propietario siguen vigentes.
+
+Se agrupan variantes como `Oeste`/`OESTE` sin fusionar ni modificar el catálogo.
+Las fichas sin empresa conocida solo se incluyen al consultar todas. Para datos
+de Trilay se prioriza la empresa de la ficha operativa vinculada; sin vínculo,
+se utiliza el valor explícito de empresa, nunca semejanza de nombres o legajos.
+PCM/OELSA pueden mostrar cero resultados hasta completar las asignaciones reales.
+El Excel final recibido sigue pendiente de resolver sus duplicados y conflictos;
+esta mejora no lo importa ni inventa empresas para sus empleados.
+
+`rrhh.usuarios_roles` agrega roles complementarios conservando `usuarios.rol_id`.
+La migración aditiva está en
+`backend/usuarios/migrations/20261202_roles_adicionales.sql`. Se respaldó la base
+antes de aplicarla. `lliguori` conserva Gerencia como rol principal y tiene RRHH
+como adicional. Las APIs y la navegación utilizan la unión de roles, manteniendo
+las restricciones individuales. Un rol adicional no puede otorgar Administración
+de Sistemas. No se cambió ninguna contraseña por esta asignación.
+
+Para revertir la asignación, retirar únicamente la membresía adicional autorizada;
+conservar la tabla y su historial, sin borrar usuarios ni modificar su rol principal.
+El respaldo previo se conserva de forma privada en
+`.test-artifacts/company-roles-backup-*`, excluido de Git. No se cambió SQL Server.
+
+- `rrhh.empleados` es la ficha operativa y la fuente del directorio y sus fichas.
+  RRHH (incluido el rol adicional) y Administración pueden usar **Empleados →
+  Agregar empleado**. Gerencia sin RRHH conserva la consulta. Nombre y apellido
+  y DNI son obligatorios; se validan DNI, CUIL y legajo únicos y catálogos activos.
+  El alta es transaccional y auditada: no modifica Trilay, no crea cuentas de
+  acceso ni altera registros anteriores. No necesita una migración SQL nueva.
+  Las empresas del directorio se filtran por `empleados.empresa_id`.
+  El 03/12/2026 se cargaron las 310 filas y 69 columnas de `Empleados final.xlsx`,
+  con los tres legajos duplicados corregidos según autorización. Se conservaron
+  los IDs internos comprobados por DNI; `id_empleado` guarda la numeración del
+  archivo. Las 20 cuentas excluidas se conservaron, desvinculadas de las fichas
+  retiradas. Hay un respaldo privado previo y verificación completa del archivo.
+- `rrhh.empleados_trilay` es la tabla antes llamada `empleados2`. El cambio de
+  nombre conserva la misma tabla, IDs y relaciones. `rrhh.empleados2` queda como
+  vista de compatibilidad, no como otra copia de empleados. No borrar esta vista
+  hasta comprobar que no quedan consumidores del nombre anterior.
+- Origen: SQL Server, base `erp`, tabla `dbo.Usuario`. El conector selecciona una
+  lista explícita de campos y nunca consulta ni importa contraseñas del ERP.
+- Los registros históricos fuera de la instantánea no se eliminan. Se conservan
+  las exclusiones previas autorizadas y los vínculos de vacaciones/documentos.
+- Las cuentas siguen en `rrhh.usuarios`: se utiliza `codUsuario` de Trilay, con
+  la excepción local autorizada `gbonora`. No se generan usuarios por semejanza de
+  nombres ni se cambian roles existentes. Los campos internos `empleado2_id`
+  conservan su nombre por compatibilidad; apuntan a la tabla renombrada.
+- La contraseña temporal para altas se configura únicamente en el `.env` privado
+  mediante `TRILAY_NEW_USER_PASSWORD`. Se guarda con Argon2id, sal individual y
+  cambio obligatorio. El restablecimiento masivo autorizado fue una operación
+  puntual: el worker nunca vuelve a cambiar contraseñas existentes.
+
+El respaldo completo previo al cambio y restablecimiento quedó en una carpeta
+privada dentro de `.test-artifacts/trilay-cleanup-backup-*`, excluida de Git.
+Conservarlo fuera de repositorios públicos y no borrarlo durante la limpieza.
+
+La migración SQL está en
+`backend/empleados/migrations/20261202_empleados_trilay.sql`. Fue aplicada en la
+base configurada; no repetir sobre otras bases sin respaldo y comprobación previa.
+Es un cambio de nombre, no una recreación de la tabla. Para revertir, detener el
+worker y coordinar con Sistemas la retirada de la vista de compatibilidad y el
+renombrado inverso, junto con el código anterior; no restaurar todo el respaldo
+sobre una base en uso ni eliminar filas para volver atrás.
+
+### Mantener las altas de Trilay actualizadas en el servidor
+
+Actualizar el código y el `.env` privado del servidor. Desde `backend`, en una
+terminal PowerShell adicional que debe permanecer abierta:
+
+```powershell
+.\.venv\Scripts\python.exe manage.py sync_trilay --apply --worker
+```
+
+Con `TRILAY_SYNC_ENABLED=true`, ejecuta al arrancar y luego cada 3600 segundos
+como mínimo. Reintenta después de errores sin publicar credenciales ni modificar
+SQL Server. No ejecutar simultáneamente un worker Flask antiguo. El renombrado
+conserva consultas antiguas, pero los upserts con `ON CONFLICT` requieren el código
+actualizado y la tabla física nueva. Para servicio permanente o inicio con Windows,
+configurar ese mismo comando en el servidor con Sistemas. Esta sesión no instaló
+ni activó tareas o servicios en el servidor; iniciar el frontend/backend no inicia
+automáticamente la sincronización.
+
+El worker también crea una ficha en `rrhh.empleados` para cada ID de Trilay
+**nuevo en la réplica**. No vuelve a cargar los registros históricos excluidos
+del Excel ni sobrescribe fichas existentes, bajas o correcciones de RRHH. El DNI
+se comprueba sin puntos/separadores. Si ya existe, no duplica la persona; si
+faltan nombre/DNI o hay un conflicto de legajo/CUIL, informa cantidades en
+`fichas_para_revision` y no inventa datos. Esos casos requieren revisión de RRHH;
+corregir posteriormente una ficha ya existente en la réplica no dispara un alta.
+Las empresas, puestos y supervisores no se deducen de códigos de jerarquía.
+La cuenta nueva se vincula a su ficha creada y conserva la contraseña inicial
+configurada y el cambio obligatorio; nunca se copia una contraseña de Trilay.
+Toda la instantánea se publica en una transacción. La simulación sin `--apply`
+no escribe en ninguna tabla. Reiniciar el worker con el código actualizado para
+habilitar este paso; no requiere DDL adicional.
+
+## Normalización de empleados y limpieza de pruebas — revisión 02/12/2026
+
+La ficha operativa `rrhh.empleados` ya referencia empresas, sectores, puestos,
+jornadas y supervisor mediante claves foráneas. Separar columnas en muchas
+tablas 1 a 1, por sí solo, no mejora la normalización. La réplica
+`empleados_trilay` conserva el contrato del origen y no se debe transformar en
+la ficha editable ni reestructurar junto con ella.
+
+Para incorporar los campos adicionales del Excel, la propuesta **todavía no
+aplicada** es conservar `empleados.id` y sus vínculos, y crear relaciones para
+contactos de emergencia (1 a N), cuentas bancarias (1 a N, acceso restringido),
+y, si se requiere conservar cambios, historial laboral (1 a N). Los datos de
+salud deben tener permisos específicos. La separación por confidencialidad es
+una decisión adicional a la normalización; una tabla separada no restringe por
+sí sola el acceso. Se deben resolver primero las identidades y legajos
+conflictivos del Excel y aprobar el mapeo de campos. No se ejecutó DDL por esta
+revisión ni se importó el Excel pendiente.
+
+La limpieza debe distinguir solicitudes de prueba de históricos de vacaciones
+importados y saldos calculados. No utilizar `TRUNCATE ... CASCADE`, ni borrar
+usuarios, empleados, ausentismos, credenciales passkey, catálogos, feriados o
+auditoría por considerarlos sobrantes. Antes de ejecutar: confirmar el alcance,
+detener temporalmente escrituras/worker, generar y verificar un respaldo privado
+de PostgreSQL y de los archivos afectados, comprobar dependencias y ejecutar
+la eliminación delimitada en una transacción. Conservar las evidencias firmadas
+en el respaldo privado y verificar los registros protegidos después. Las
+notificaciones relacionadas deben limpiarse por referencia, no borrar avisos
+ajenos indiscriminadamente.
+
+El usuario confirmó la limpieza de pruebas el 02/12/2026 y pidió conservar los
+históricos y saldos de vacaciones. Se aplicó en la base configurada con respaldo
+completo verificado y bloqueo transaccional de los conjuntos afectados: documentos,
+recibos y sus constancias/desafíos vinculados, noticias, solicitudes de licencia,
+sanciones, checklist y avisos que referenciaban los registros eliminados. No se
+reiniciaron secuencias ni se modificaron tablas o contraseñas. Se verificaron por
+conteo y huella los conjuntos protegidos y se agregó un evento de auditoría.
+El respaldo y su manifiesto están en `.test-artifacts/test-data-cleanup-backup-*`,
+con permisos privados y excluidos de Git. Se copiaron los archivos disponibles
+en esta PC, pero no se borró ningún original físico local o remoto. Los archivos
+del servidor que no estuvieran disponibles en esta PC requieren conservarse en
+su ubicación: el dump de PostgreSQL no incluye su contenido binario. Para
+recuperar, restaurar primero en una base aislada y coordinar la recuperación
+selectiva con Sistemas; no sobrescribir la base en uso con todo el respaldo.
+
+Para empleados, un recibo sin constancia de passkey verificada no habilita
+vista ni descarga, tampoco por la ruta genérica de Documentos. Una conformidad
+manual histórica no sustituye la firma. RRHH conserva el acceso de gestión a
+los recibos de terceros, pero no puede abrir su propio recibo pendiente. La
+copia firmada incluye el nombre capturado al firmar, abajo a la derecha,
+fecha UTC y referencia de constancia, sin sobrescribir el PDF original. WebAuthn
+exige verificación del usuario; el dispositivo decide si usa Face ID, huella o
+código. No se guarda biometría ni se afirma que esto sea una firma digital
+certificada. Las pruebas automatizadas usan autenticadores sintéticos, no
+validan un dispositivo físico ni el despliegue HTTPS del servidor.
+
+### Edición del perfil personal — 03/12/2026
+
+Los campos personales de Mi perfil son editables también cuando la cuenta no
+tiene una ficha operativa vinculada. En ese caso se guardan exclusivamente para
+el usuario autenticado en `rrhh.perfiles_personales`; no se modifica SQL Server,
+la réplica, otra persona ni se crea una ficha fuera de la nómina autorizada.
+La vinculación con una ficha de empleados requiere comprobación de RRHH.
+Si ya existe vínculo, los cambios actualizan la ficha propia como antes.
+Cambiar el legajo no renombra la cuenta de acceso. Roles, permisos, vínculo a
+otra persona y baja/alta no se editan desde este formulario.
+
+El almacenamiento requiere `backend/perfil/migrations/20261203_perfiles_personales.sql`.
+Fue aplicado a la base configurada con respaldo previo; para otro destino,
+respaldar y aplicar antes de desplegar este código. No contiene cambios a datos
+existentes ni credenciales. Los valores personales no se incluyen en auditoría.
+
+### Baja y reactivación de empleados — 03/12/2026
+
+RRHH (incluido como rol adicional) y Administración pueden abrir una ficha en
+**Empleados → Estado laboral** y usar **Dar de baja** o **Dar de alta nuevamente**,
+con confirmación. Se aplica el permiso individual `empleados.editar`, el filtro
+de empresa y el control de rol en backend. No se permite la propia baja desde
+esta acción ni afectar cuentas protegidas/administradoras. El estado también
+se muestra en el directorio; no se borran fichas, contraseñas, roles ni historial.
+
+`empleados.estado = 'Baja'` bloquea a todas las cuentas vinculadas mediante
+`usuarios.empleado_id`, independientemente de su rol. El login sólo informa la
+baja después de validar credenciales; la sesión anterior se revoca y cada
+petición autenticada vuelve a comprobar la condición laboral. React muestra el
+aviso de acceso bloqueado y retira los módulos; comprueba la sesión cada 30 s y
+también reacciona al rechazo de cualquier petición. No permite cambios de estado
+desde Mi perfil. No se considera la verificación visual un sustituto del control
+de backend. Las cuentas sin vínculo operativo deben regularizarse: no se asignan
+identidades automáticamente por similitud ni por coincidencia de IDs con Trilay.
+
+Reactivar pone la ficha en Activo y permite un nuevo login, pero no recupera
+sesiones revocadas ni modifica una cuenta desactivada por Sistemas. El worker de
+Trilay no debe sobrescribir esta baja de la ficha operativa. No requiere DDL
+nuevo; en esta implementación se probaron exclusivamente personas sintéticas,
+sin dar de baja o reactivar empleados reales. Las comprobaciones corresponden
+al arranque nativo Django/React; el rollback Flask no debe exponerse como una
+vía alternativa a este control sin validar su autorización y seguridad.
+
+### Cumpleaños personales y aniversarios laborales — 03/12/2026
+
+Las tarjetas de listas del inicio (cumpleaños, aniversarios, actividad, checklist
+y sanciones) limitan el cuerpo a 420 px o 60 % del alto de la pantalla, lo que
+sea menor. Si el contenido excede ese espacio, se desplaza dentro de la tarjeta;
+encabezados y avisos permanecen fuera de la zona desplazable. Se admite rueda,
+gesto táctil y teclado con foco visible. La utilidad `card-scroll-body` permite
+reutilizar el comportamiento en nuevos cuerpos de tarjetas, sin recortar
+formularios o aplicar límites indiscriminados a todos los contenedores.
+Las dos tarjetas de cumpleaños/aniversarios comparten una altura total de
+580 px o 80 % de la pantalla, lo que sea menor. Sus listas ocupan el espacio
+restante con flex, aunque una tarjeta tenga más avisos que la otra; la barra
+interna llega al borde inferior sin dejar una franja vacía.
+
+El saludo del inicio usa el primer nombre de `empleados_trilay.nombre` cuando
+está disponible. Si ese campo contiene apellidos o está desordenado, una
+preferencia confirmada en `configuracion_sistema`, clave
+`saludo_nombre_usuario_<id_usuario>`, tiene prioridad sin modificar la identidad
+ni el origen. No se adivina el nombre desde una ficha de nombre completo;
+sin nombre estructurado o preferencia se utiliza la cuenta. El selector de
+empresa del inicio se presenta debajo del saludo; los demás módulos mantienen
+su filtro en la cabecera. Los accesos Empleados/Subir documento fueron retirados
+sólo del saludo de gestión, no del menú ni de sus pantallas.
+
+El inicio y el calendario distinguen cumpleaños (`empleados.fecha_nacimiento`)
+de aniversarios laborales (`empleados.fecha_ingreso`). Los cumpleaños muestran
+día/mes y “Cumple X años”, calculado con el año de nacimiento al próximo
+cumpleaños; los aniversarios muestran “Cumple X años en la empresa”, calculado
+con la fecha de ingreso, nunca con la edad de la persona. Ambos consideran empleados
+activos y respetan el filtro de empresa y la ventana de próximos 30 días. No se
+usa la fecha de ingreso como reemplazo de un nacimiento faltante.
+
+Las fechas de nacimiento futuras, iguales/posteriores al ingreso o exactamente
+01/01/1900 se señalan para revisión y no generan cumpleaños ni felicitaciones.
+Esto es un filtro de publicación, no una corrección de los registros: no se
+intercambian fechas ni se calcula un nacimiento supuesto. RRHH/Administración
+ven los contadores de faltantes y revisión. Los aniversarios comienzan con el
+primer año cumplido; un ingreso futuro o el primer día de trabajo no es un
+aniversario. Se conserva la convención previa del 28/02 en años no bisiestos
+para las fechas 29/02. La revisión no ejecutó escrituras en la BD corporativa.
+
 ## Estado real de la migración — 30/11/2026
 
 ### Presentación — revisión 01/12/2026
@@ -287,10 +532,12 @@ nativo. Si falta y se necesita un alta, se revierte la transacción completa. La
 cuentas nuevas quedan obligadas a cambiarla. Las cuentas ya vinculadas no cambian
 de clave y las colisiones de usuario se informan por cantidad, sin tomar otra cuenta.
 
-Si falla el comando, se detiene de forma segura; el operador debe revisar la
-configuración y reiniciarlo. No publica errores del proveedor con credenciales.
-La prueba de SQL Server real, el upsert y los bloqueos PostgreSQL siguen pendientes
-de QA. La simulación no constituye esa certificación.
+La ejecución puntual falla de forma segura si hay un error. En modo worker,
+registra un mensaje sin datos sensibles y reintenta en el siguiente intervalo.
+Se verificó la lectura real del origen y se ejecutó la sincronización real contra
+la tabla renombrada el 02/12/2026, sin modificar SQL Server ni la ficha operativa.
+Las nuevas altas y los rechazos se cubren además con fixtures sintéticos. Esta
+comprobación no configura por sí sola un servicio periódico en el servidor.
 
 La plantilla original `formatosugerido.xlsx` fue recuperada del commit `63cc522`
 en `backend/legacy-flask/static/excel_templates/formatosugerido.xlsx`. Se comprobó
@@ -538,7 +785,7 @@ migraciones ya presentes en la base.
 
 ### Organigrama editable y PDF
 
-En el portal Flask, Gerencia y Administración disponen de **Estructura organizacional →
+En React/Django y en el portal Flask de respaldo, RRHH, Gerencia y Administración disponen de **Estructura organizacional →
 Editar estructura** y **Descargar PDF**. El editor permite modificar dirección, operaciones,
 áreas, responsables, equipos e integrantes. El PDF incluye el organigrama completo,
 independientemente de la búsqueda y las tarjetas cerradas. Las demás cuentas conservan
@@ -554,7 +801,7 @@ La migración agrega únicamente `rrhh.organigrama_versiones`, con contenido JSO
 a la versión anterior, autor y fecha UTC. No cambia tablas existentes ni importa datos.
 Cada publicación agrega una versión; no sobrescribe el historial. La versión anterior única
 evita que dos publicaciones simultáneas pisen cambios. El formulario exige CSRF y el backend
-verifica el rol; empleados, supervisores y RRHH no obtienen permisos de edición por esta mejora.
+verifica el rol; empleados y supervisores conservan únicamente permisos de consulta.
 Los nombres publicados se validan como texto, sin HTML ejecutable.
 
 Esta edición corresponde al organigrama visible. No modifica empleados2, asignaciones de

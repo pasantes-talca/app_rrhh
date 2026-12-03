@@ -1,21 +1,22 @@
 """Los permisos individuales restringen el rol; nunca amplían su alcance."""
 from rest_framework.exceptions import PermissionDenied
+from usuarios.roles import role_names
 
 MODULES = ("dashboard", "empleados", "licencias", "horas_extra", "sanciones", "noticias", "documentos", "estructura", "notificaciones", "ausentismo", "vacaciones", "indicadores")
 ACTIONS = ("consultar", "crear", "editar", "anular", "exportar", "configurar")
 
 
 def require(user, module, action="consultar", roles=None):
-    role = user.rol.nombre
-    if role == "administrador":
+    assigned = role_names(user)
+    if "administrador" in assigned:
         return
-    if roles is not None and role not in roles:
+    if roles is not None and not assigned.intersection(roles):
         raise PermissionDenied()
-    if module == "ausentismo" and role in {"gerencia", "recursos_humanos"} and action == "consultar":
+    if module == "ausentismo" and assigned.intersection({"gerencia", "recursos_humanos"}) and action == "consultar":
         return
-    if module == "indicadores" and role == "gerencia" and action == "consultar":
+    if module == "indicadores" and "gerencia" in assigned and action == "consultar":
         return
-    if module == "estructura" and role == "gerencia" and action in {"consultar", "editar", "exportar"}:
+    if module == "estructura" and assigned.intersection({"gerencia", "recursos_humanos"}) and action in {"consultar", "editar", "exportar"}:
         return
     if not hasattr(user, "permisos_asignados"):
         raise PermissionDenied()

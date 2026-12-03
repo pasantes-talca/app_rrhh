@@ -1,16 +1,18 @@
+from usuarios.roles import has_role
 from django.db import connection
 from django.http import FileResponse
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 from notificaciones.models import Notificacion
 from usuarios.models import Usuario
+from usuarios.roles import users_with_roles
 from .files import Conflict, original_bytes
 from .models import Firma
 from .pdf import signed_copy
 
 
 def management(user):
-    return user.rol.nombre in {"administrador", "recursos_humanos"}
+    return has_role(user, "administrador", "recursos_humanos")
 
 
 def table_exists(name):
@@ -33,7 +35,7 @@ def notify(users, title, message, reference_type, reference_id):
 
 
 def notify_hr(actor, title, message, reference_type, reference_id):
-    notify(Usuario.objects.filter(activo=True, rol__nombre__in=["recursos_humanos", "administrador"]).exclude(pk=actor.pk),
+    notify(users_with_roles(Usuario.objects.filter(activo=True), "recursos_humanos", "administrador").exclude(pk=actor.pk),
            title, message, reference_type, reference_id)
 
 

@@ -9,7 +9,7 @@ test("muestra las secciones del inicio original", () => {
   client.setQueryData(["dashboard", now.getFullYear(), now.getMonth() + 1], {
     name: "Persona", management: true, birthday_today: false,
     counts: {active_employees: 1, pending_licenses: 0, pending_overtime: 0, received_documents: 0, pending_receipts: 0},
-    birthdays: [], upcoming_events: [], calendar_events: [], recent_licenses: [], recent_overtime: [], recent_documents: [], missing_birth_dates: 0,
+    birthdays: [], work_anniversaries: [], upcoming_events: [], calendar_events: [], recent_licenses: [], recent_overtime: [], recent_documents: [], missing_birth_dates: 0, review_birth_dates: 0, missing_start_dates: 0,
   });
   render(<MemoryRouter><QueryClientProvider client={client}><DashboardPage /></QueryClientProvider></MemoryRouter>);
   expect(screen.getByRole("heading", { name: "Novedades" })).toBeInTheDocument();
@@ -18,5 +18,6 @@ test("muestra las secciones del inicio original", () => {
   expect(screen.getByRole("heading", { name: "Mi checklist" })).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Accesos rápidos" })).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Documentos recibidos" })).toBeInTheDocument();
+  expect(document.querySelector(".dashboard-welcome a")).toBeNull();
 });
 

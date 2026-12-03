@@ -1,10 +1,11 @@
 from empleados.models import Empleado
 from licencias.models import EmpleadoLegacy
 from rest_framework.exceptions import ValidationError
+from django.utils import timezone
 from usuarios.models import Usuario
-from .models import Empresa, Sector, Puesto, Jornada
+from .models import Empresa, Sector, Puesto, Jornada, PerfilPersonal
 
-# API -> ficha operativa / origen Trilay. Nunca se escribe en empleados2.
+# API -> ficha operativa / origen Trilay. Nunca se escribe en empleados_trilay.
 FIELDS = {
     "phone": ("telefono", "telefono"), "birth_date": ("fecha_nacimiento", "fecha_nacimiento"),
     "gender": ("genero", "sexo"), "address": ("domicilio", "domicilio"),
@@ -31,6 +32,10 @@ def profile_view(user, employee=None, source=None):
     value.update({key: getattr(employee, fields[0]) if employee else getattr(source, fields[1]) if source else None
                   for key, fields in FIELDS.items()})
     value.update({key: getattr(employee, field) if employee else None for key, field in WORK_FIELDS.items()})
+    if employee is None:
+        personal = PerfilPersonal.objects.filter(usuario_id=user.pk).first()
+        if personal:
+            value.update({key: val for key, val in personal.datos.items() if key in FIELDS})
     return value
 
 
@@ -39,6 +44,8 @@ def apply_profile(user, employee, data):
     if email and Usuario.objects.filter(correo=email).exclude(pk=user.pk).exists():
         return "email_already_used"
     if employee:
+        if "employee_state" in data and data["employee_state"] != employee.estado:
+            raise ValidationError({"employee_state": "La baja o reactivación debe gestionarla RRHH desde Empleados."})
         for key in ("document_number", "employee_number"):
             if not data.get(key):
                 raise ValidationError({key: "Este dato es obligatorio."})
@@ -46,8 +53,6 @@ def apply_profile(user, employee, data):
             value = data.get(key)
             if value and EmpleadoLegacy.objects.filter(**{FIELDS[key][0]: value}).exclude(pk=employee.pk).exists():
                 return "employee_identity_already_used"
-        if not user.empleado2_id and Usuario.objects.filter(usuario=data["employee_number"]).exclude(pk=user.pk).exists():
-            return "username_already_used"
         for key, model in (("company_id", Empresa), ("sector_id", Sector), ("position_id", Puesto), ("schedule_id", Jornada)):
             if data.get(key) and not model.objects.filter(pk=data[key], activo=True).exists():
                 raise ValidationError({key: "Seleccioná una opción válida."})
@@ -62,8 +67,13 @@ def apply_profile(user, employee, data):
         for key, field in WORK_FIELDS.items():
             if key in data:
                 setattr(employee, field, data[key])
-        if not user.empleado2_id:
-            user.usuario = data["employee_number"]
         employee.save()
+    else:
+        # La ficha del Excel no se crea ni se vincula por una afirmacion del
+        # usuario. Estos cambios pertenecen solo a su propio perfil personal.
+        personal, _ = PerfilPersonal.objects.get_or_create(usuario_id=user.pk, defaults={"datos": {}, "actualizado_en": timezone.now()})
+        personal.datos = {**personal.datos, **{key: value for key, value in data.items() if key in FIELDS}}
+        personal.actualizado_en = timezone.now()
+        personal.save(update_fields=["datos", "actualizado_en"])
     user.save(update_fields=["nombre_mostrar", "correo", "usuario"])
     return None

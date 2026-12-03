@@ -1,5 +1,5 @@
-from calendar import monthrange
-from datetime import date, timedelta
+from usuarios.roles import has_role
+from datetime import timedelta
 
 from django.utils import timezone
 from licencias.models import EmpleadoLegacy, SolicitudLicencia
@@ -9,22 +9,12 @@ from noticias.models import Feriado
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from core.validation import query_int
+from core.company_scope import operational
+from .people_dates import birth_needs_review, next_occurrence, people_dates
+from .greeting import greeting_name
 
 
 MANAGEMENT_ROLES = {"administrador", "recursos_humanos"}
-
-
-def _next_birthday(born, today):
-    try:
-        candidate = born.replace(year=today.year)
-    except ValueError:
-        candidate = date(today.year, 2, 28)
-    if candidate < today:
-        try:
-            candidate = born.replace(year=today.year + 1)
-        except ValueError:
-            candidate = date(today.year + 1, 2, 28)
-    return candidate
 
 
 @api_view(["GET"])
@@ -32,9 +22,9 @@ def resumen(request):
     today = timezone.localdate()
     year = query_int(request, "year", today.year, 2000, 2200)
     month = query_int(request, "month", today.month, 1, 12)
-    management = request.user.rol.nombre in MANAGEMENT_ROLES
+    management = has_role(request.user, *MANAGEMENT_ROLES)
     employee_id = request.user.empleado_id
-    name = (request.user.nombre_mostrar or request.user.usuario or "Usuario").split()[0].title()
+    name = greeting_name(request.user)
 
     licenses = SolicitudLicencia.objects.filter(estado="Pendiente")
     overtime = HoraExtra.objects.filter(estado="Pendiente")
@@ -51,23 +41,18 @@ def resumen(request):
     # Misma bandeja del inicio original: solo envíos de empleados a RR. HH.
     if management:
         documents = documents.filter(cargador__rol__nombre="empleado")
-    counts = {"active_employees": EmpleadoLegacy.objects.filter(estado="Activo").count() if management else None,
+        licenses = operational(licenses, request)
+        overtime = operational(overtime, request)
+        documents = operational(documents, request)
+        receipts = operational(receipts, request)
+    counts = {"active_employees": operational(EmpleadoLegacy.objects.filter(estado="Activo"), request, "pk").count() if management else None,
         "pending_licenses": licenses.count(), "pending_overtime": overtime.count(),
         "received_documents": documents.count(), "pending_receipts": receipts.count()}
-    people = EmpleadoLegacy.objects.filter(estado="Activo", fecha_nacimiento__isnull=False).values_list("nombre_apellido", "fecha_nacimiento")
+    people = operational(EmpleadoLegacy.objects.filter(estado="Activo"), request, "pk").values_list("pk", "nombre_apellido", "fecha_nacimiento", "fecha_ingreso")
     important_dates = Feriado.objects.filter(fecha__range=(today, today + timedelta(days=120))).order_by("fecha").values_list("fecha", "descripcion")
 
-    birthdays = []
-    calendar_events = []
-    for employee_name, born in people:
-        upcoming = _next_birthday(born, today)
-        days = (upcoming - today).days
-        if days <= 30:
-            birthdays.append({"employee_name": employee_name, "date": upcoming, "days": days, "age": upcoming.year - born.year})
-        if born.month == month:
-            day = min(born.day, monthrange(year, month)[1])
-            calendar_events.append({"date": date(year, month, day), "title": employee_name, "kind": "birthday"})
-    birthdays.sort(key=lambda item: (item["days"], item["employee_name"].casefold()))
+    dates = people_dates(people, today, year, month)
+    calendar_events = dates["calendar_events"]
 
     upcoming_events = []
     for event_date, title in important_dates:
@@ -78,8 +63,10 @@ def resumen(request):
 
     birthday_today = False
     if employee_id:
-        born = EmpleadoLegacy.objects.filter(pk=employee_id).values_list("fecha_nacimiento", flat=True).first()
-        birthday_today = bool(born and (born.month, born.day) == (today.month, today.day))
+        personal_dates = EmpleadoLegacy.objects.filter(pk=employee_id).values_list("fecha_nacimiento", "fecha_ingreso").first()
+        if personal_dates:
+            born, started = personal_dates
+            birthday_today = bool(born and not birth_needs_review(born, started, today) and next_occurrence(born, today) == today)
 
     recent_licenses = [{"id": item.pk, "name": item.empleado.nombre_apellido,
         "detail": f"{item.tipo_licencia.nombre} · {item.fecha_desde:%d/%m/%Y}", "status": item.estado}
@@ -96,7 +83,8 @@ def resumen(request):
         "management": management,
         "birthday_today": birthday_today,
         "counts": counts,
-        "birthdays": birthdays,
+        "birthdays": dates["birthdays"],
+        "work_anniversaries": dates["work_anniversaries"],
         "upcoming_events": upcoming_events[:5],
         "calendar_events": sorted(calendar_events, key=lambda item: item["date"]),
         "year": year,
@@ -104,5 +92,7 @@ def resumen(request):
         "recent_licenses": recent_licenses,
         "recent_overtime": recent_overtime,
         "recent_documents": recent_documents,
-        "missing_birth_dates": EmpleadoLegacy.objects.filter(estado="Activo", fecha_nacimiento__isnull=True).count() if management else 0,
+        "missing_birth_dates": dates["missing_birth_dates"] if management else 0,
+        "review_birth_dates": dates["review_birth_dates"] if management else 0,
+        "missing_start_dates": dates["missing_start_dates"] if management else 0,
     })

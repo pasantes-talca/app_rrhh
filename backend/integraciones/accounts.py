@@ -7,7 +7,8 @@ from usuarios.passwords import hash_password
 from .trilay_source import USERNAME_OVERRIDES, _text
 
 
-def ensure_accounts(initial_password):
+def ensure_accounts(initial_password, *, operational_links=None):
+    operational_links = operational_links or {}
     role = Rol.objects.get(nombre="empleado")
     identities = {}
     for source, local in (("numero_documento", "dni"), ("cuil", "cuil"), ("numero_legajo", "legajo")):
@@ -41,7 +42,7 @@ def ensure_accounts(initial_password):
             if not initial_password or not 8 <= len(initial_password) <= 128:
                 raise ValueError("Se requiere TRILAY_NEW_USER_PASSWORD para las cuentas nuevas; no se aplicaron cambios.")
             user = Usuario.objects.create(usuario=username, nombre_mostrar=f'{employee.nombre or ""} {employee.apellido or ""}'.strip() or username,
-                empleado2_id=employee.pk, rol=role, password=hash_password(initial_password), activo=True,
+                empleado2_id=employee.pk, empleado_id=operational_links.get(employee.id_usuario), rol=role, password=hash_password(initial_password), activo=True,
                 cuenta_protegida=False, debe_cambiar_password=True, creado_en=timezone.now())
             result["cuentas_creadas"] += 1
         else:
@@ -55,8 +56,10 @@ def ensure_accounts(initial_password):
                 result["usuarios_actualizados"] += 1
             if not user.nombre_mostrar:
                 user.nombre_mostrar = f'{employee.nombre or ""} {employee.apellido or ""}'.strip() or username
+            if user.empleado_id is None and employee.id_usuario in operational_links:
+                user.empleado_id = operational_links[employee.id_usuario]
             # No resetear contraseñas ni cambiar roles/estado/supervisor existentes.
-            user.save(update_fields=["usuario", "empleado2_id", "nombre_mostrar"])
+            user.save(update_fields=["usuario", "empleado2_id", "empleado_id", "nombre_mostrar"])
         usernames[username.lower()] = user.pk
         linked[employee.pk] = user
     return result

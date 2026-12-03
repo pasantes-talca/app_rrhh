@@ -1,3 +1,4 @@
+import { hasRole } from "../lib/roles";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarCheck2, Check, Download, Plus, X } from "lucide-react";
 import { useState } from "react";
@@ -14,7 +15,7 @@ export function LicensesPage() {
   const session = useQuery({queryKey:["session"],queryFn:getCurrentUser,retry:false});
   const result = useQuery({queryKey:["licenses"],queryFn:getLeaves});
   const types = useQuery({queryKey:["license-types"],queryFn:getLeaveTypes});
-  const canManage = ["administrador","recursos_humanos"].includes(session.data?.role ?? "");
+  const canManage = hasRole(session.data, "administrador", "recursos_humanos");
   const [open,setOpen] = useState(false);
   const [typeId,setTypeId] = useState(0);
   const [from,setFrom] = useState("");

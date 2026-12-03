@@ -2,7 +2,7 @@
 import argparse
 import os
 import sys
-from datetime import date
+from datetime import date, timedelta
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -25,7 +25,8 @@ from reportlab.pdfgen import canvas
 from werkzeug.security import generate_password_hash
 from licencias.models import EmpleadoLegacy
 from empleados.models import Empleado
-from usuarios.models import Rol, Usuario
+from usuarios.models import Rol, Usuario, UsuarioRol
+from perfil.models import Empresa
 from documentos.models import TipoDocumento, Documento, Recibo
 from documentos.files import save_document
 
@@ -59,7 +60,18 @@ def main():
         employee_role = Rol.objects.create(nombre="empleado")
         hr_role = Rol.objects.create(nombre="recursos_humanos")
         admin_role = Rol.objects.create(nombre="administrador")
+        manager_role = Rol.objects.create(nombre="gerencia")
+        west = Empresa.objects.create(nombre="Oeste")
+        consulting = Empresa.objects.create(nombre="Consultora")
         employee = EmpleadoLegacy.objects.create(nombre_apellido="Persona Sintética", dni="SYNTHETIC-1", legajo="SYNTHETIC-1", estado="Activo")
+        employee.empresa_id = west.pk
+        personal_day = timezone.localdate() + timedelta(days=5)
+        work_day = timezone.localdate() + timedelta(days=10)
+        employee.fecha_nacimiento = date(1988, personal_day.month, personal_day.day)
+        employee.fecha_ingreso = date(2018, work_day.month, min(work_day.day, 28))
+        employee.save(update_fields=["empresa_id", "fecha_nacimiento", "fecha_ingreso"])
+        EmpleadoLegacy.objects.create(nombre_apellido="Otra Persona Sintética", dni="SYNTHETIC-2", legajo="SYNTHETIC-2", estado="Activo", empresa_id=consulting.pk)
+        Empleado.objects.create(id_usuario=2, cod_usuario="synthetic-other", numero_legajo="SYNTHETIC-2", nombre="Otra Persona", apellido="Sintética", nombre_completo="Otra Persona Sintética", empresa=str(consulting.pk))
         source_employee = Empleado.objects.create(id_usuario=1, cod_usuario="synthetic",
             numero_legajo="SYNTHETIC-1", nombre="Persona", apellido="Sintética",
             nombre_completo="Persona Sintética", fecha_ingreso=date(2019, 1, 1), presente_en_origen=True)
@@ -67,6 +79,9 @@ def main():
             Usuario.objects.create(usuario=username, rol=role, empleado_id=employee_id,
                 empleado2_id=source_employee.pk if username == "synthetic" else None, nombre_mostrar="Persona Sintética",
                 password=generate_password_hash("Synthetic!2026"), activo=True, creado_en=now)
+        dual = Usuario.objects.create(usuario="synthetic-dual", rol=manager_role, nombre_mostrar="Persona Sintética",
+            password=generate_password_hash("Synthetic!2026"), activo=True, creado_en=now)
+        UsuarioRol.objects.create(usuario=dual, rol=hr_role, creado_en=now)
         hr = Usuario.objects.get(usuario="synthetic-hr")
         kind = TipoDocumento.objects.create(nombre="Recibo de sueldo", creado_en=now)
         output = BytesIO()
