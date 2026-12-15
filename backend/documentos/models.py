@@ -98,3 +98,22 @@ class Firma(models.Model):
     class Meta:
         managed = False
         db_table = 'rrhh"."recibo_firmas'
+
+
+class ConfirmacionNominal(models.Model):
+    recibo = models.OneToOneField(Recibo, db_column="recibo_id", on_delete=models.DO_NOTHING)
+    usuario = models.ForeignKey("usuarios.Usuario", db_column="usuario_id", on_delete=models.DO_NOTHING)
+    referencia = models.CharField(max_length=64, unique=True)
+    document_hash = models.CharField(max_length=64)
+    respuesta = models.CharField(max_length=20)
+    observacion = models.TextField(null=True)
+    evidencia = models.JSONField()
+    firmado_en = LegacyUTCDateTimeField()
+
+    @property
+    def desafio_id(self):
+        return self.referencia
+
+    class Meta:
+        managed = False
+        db_table = 'rrhh"."recibo_confirmaciones_nominales'

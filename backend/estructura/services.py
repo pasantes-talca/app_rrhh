@@ -1,6 +1,4 @@
-"""Reglas y PDF independientes de Flask; misma estructura y validaciones originales."""
-from io import BytesIO
-from xml.sax.saxutils import escape
+"""Organigramas versionados: formato legado compatible y ramas jerárquicas."""
 
 ORGANIGRAMA = {
     'direccion': {'cargo': 'Gerente General', 'nombre': 'Sol Alonso'},
@@ -57,7 +55,25 @@ def validate_chart(value):
     if not isinstance(areas, list) or not 1 <= len(areas) <= 40:
         raise ValueError('El organigrama debe tener entre 1 y 40 áreas.')
     chart['areas'] = []
-    total_people = 0
+    limits = {'people':0,'teams':0}
+
+    def clean_team(team,depth=1):
+        if depth>8:
+            raise ValueError('Se admiten hasta 8 niveles de ramificación por área.')
+        if not isinstance(team,(list,tuple)) or len(team) not in (2,3) or not isinstance(team[1],list) or len(team[1])>300:
+            raise ValueError('Revisá los integrantes del equipo (máximo 300).')
+        limits['teams']+=1
+        members=[_text(person,'Integrante') for person in team[1]]
+        limits['people']+=len(members)
+        if limits['people']>2000 or limits['teams']>400:
+            raise ValueError('El organigrama admite hasta 2000 integrantes y 400 ramas.')
+        result=[_text(team[0],'Equipo'),members]
+        if len(team)==3:
+            if not isinstance(team[2],list) or len(team[2])>40:
+                raise ValueError('Cada rama admite hasta 40 subramas.')
+            if team[2]:
+                result.append([clean_team(child,depth+1) for child in team[2]])
+        return result
     for area in areas:
         if not isinstance(area, dict):
             raise ValueError('Hay un área inválida.')
@@ -67,15 +83,7 @@ def validate_chart(value):
         teams = area.get('equipos')
         if not isinstance(teams, list) or len(teams) > 40:
             raise ValueError('Cada área admite hasta 40 equipos.')
-        clean_teams = []
-        for team in teams:
-            if not isinstance(team, (list, tuple)) or len(team) != 2 or not isinstance(team[1], list) or len(team[1]) > 300:
-                raise ValueError('Revisá los integrantes del equipo (máximo 300).')
-            members = [_text(person, 'Integrante') for person in team[1]]
-            total_people += len(members)
-            if total_people > 2000:
-                raise ValueError('El organigrama admite hasta 2000 integrantes.')
-            clean_teams.append([_text(team[0], 'Equipo'), members])
+        clean_teams = [clean_team(team) for team in teams]
         chart['areas'].append({
             'nombre': _text(area.get('nombre'), 'Área'),
             'responsable': [_text(responsible[0], 'Cargo'), _text(responsible[1], 'Responsable')],
@@ -84,55 +92,6 @@ def validate_chart(value):
         })
     return chart
 
-def chart_pdf(chart, updated_at=None):
-    from reportlab.lib import colors
-    from reportlab.lib.enums import TA_CENTER
-    from reportlab.lib.pagesizes import A4
-    from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
-    from reportlab.platypus import KeepTogether, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
-
-    buffer = BytesIO()
-    styles = getSampleStyleSheet()
-    styles.add(ParagraphStyle('TalcaTitle', parent=styles['Title'], textColor=colors.HexColor('#d71920'), fontSize=21))
-    styles.add(ParagraphStyle('TalcaLeader', parent=styles['Normal'], alignment=TA_CENTER, spaceAfter=8, leading=15))
-    styles.add(ParagraphStyle('TalcaBody', parent=styles['BodyText'], fontSize=10, leading=14))
-    content = [Paragraph('TALCA · Estructura organizacional', styles['TalcaTitle']), Spacer(1, 12)]
-    if updated_at:
-        content.append(Paragraph('Versión publicada: ' + updated_at.strftime('%d/%m/%Y %H:%M UTC'), styles['Normal']))
-        content.append(Spacer(1, 10))
-    for key in ('direccion', 'operaciones'):
-        leader = chart[key]
-        content.append(Paragraph(f"{escape(leader['cargo'])}<br/><b>{escape(leader['nombre'])}</b>", styles['TalcaLeader']))
-    content.append(Spacer(1, 10))
-    for area in chart['areas']:
-        heading = Paragraph(escape(area['nombre']), styles['Heading2'])
-        responsible = Paragraph(f"<b>{escape(area['responsable'][0])}</b><br/>{escape(area['responsable'][1])}", styles['TalcaBody'])
-        content.append(KeepTogether([heading, responsible, Spacer(1, 8)]))
-        for title, members in area['equipos']:
-            content.append(Paragraph(escape(title), styles['Heading3']))
-            if members:
-                rows = [[Paragraph(escape(name), styles['TalcaBody'])] for name in members]
-                table = Table(rows, colWidths=[487], hAlign='LEFT')
-                table.setStyle(TableStyle([
-                    ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#fcf7f5')),
-                    ('LEFTPADDING', (0, 0), (-1, -1), 10),
-                    ('TOPPADDING', (0, 0), (-1, -1), 4),
-                    ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
-                ]))
-                content.append(table)
-            else:
-                content.append(Paragraph('Sin integrantes informados.', styles['TalcaBody']))
-            content.append(Spacer(1, 6))
-        content.append(Spacer(1, 12))
-
-    def footer(canvas, document):
-        canvas.setFont('Helvetica', 8)
-        canvas.setFillColor(colors.HexColor('#71696b'))
-        canvas.drawString(42, 25, 'TALCA · Uso interno · Organigrama completo')
-        canvas.drawRightString(A4[0] - 42, 25, f'Página {document.page}')
-
-    document = SimpleDocTemplate(buffer, pagesize=A4, rightMargin=42, leftMargin=42, topMargin=36, bottomMargin=42)
-    document.build(content, onFirstPage=footer, onLaterPages=footer)
-    buffer.seek(0)
-    return buffer
-
+def chart_pdf(chart, updated_at=None, site_label=None):
+    from .diagram import chart_diagram_pdf
+    return chart_diagram_pdf(chart,updated_at,site_label)

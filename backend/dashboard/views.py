@@ -1,5 +1,6 @@
 from usuarios.roles import has_role
 from datetime import timedelta
+from django.conf import settings
 
 from django.utils import timezone
 from licencias.models import EmpleadoLegacy, SolicitudLicencia
@@ -9,12 +10,14 @@ from noticias.models import Feriado
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from core.validation import query_int
-from core.company_scope import operational
+from core.company_scope import operational, assigned_employees
 from .people_dates import birth_needs_review, next_occurrence, people_dates
 from .greeting import greeting_name
+from perfil.models import Empresa
+from core.company_scope import names_query
 
 
-MANAGEMENT_ROLES = {"administrador", "recursos_humanos"}
+MANAGEMENT_ROLES = {"administrador", "recursos_humanos", "gerencia"}
 
 
 @api_view(["GET"])
@@ -29,7 +32,8 @@ def resumen(request):
     licenses = SolicitudLicencia.objects.filter(estado="Pendiente")
     overtime = HoraExtra.objects.filter(estado="Pendiente")
     documents = Documento.objects.filter(estado="Activo")
-    receipts = Recibo.objects.filter(estado="Pendiente")
+    receipts = Recibo.objects.filter(estado="Pendiente") if settings.PAYROLL_RECEIPTS_ENABLED else Recibo.objects.none()
+    core_companies = Empresa.objects.filter(names_query("nombre", ("oeste", "oelsa"))).values("pk")
     if not management:
         if employee_id:
             licenses = licenses.filter(empleado_id=employee_id)
@@ -40,15 +44,20 @@ def resumen(request):
             licenses, overtime, documents, receipts = licenses.none(), overtime.none(), documents.none(), receipts.none()
     # Misma bandeja del inicio original: solo envíos de empleados a RR. HH.
     if management:
+        licenses = licenses.filter(empleado__empresa_id__in=core_companies)
+        overtime = overtime.filter(empleado__empresa_id__in=core_companies)
+        documents = documents.filter(empleado__empresa_id__in=core_companies)
+        receipts = receipts.filter(empleado__empresa_id__in=core_companies)
         documents = documents.filter(cargador__rol__nombre="empleado")
         licenses = operational(licenses, request)
         overtime = operational(overtime, request)
         documents = operational(documents, request)
         receipts = operational(receipts, request)
-    counts = {"active_employees": operational(EmpleadoLegacy.objects.filter(estado="Activo"), request, "pk").count() if management else None,
+    core_people = EmpleadoLegacy.objects.filter(estado="Activo", empresa_id__in=core_companies)
+    counts = {"active_employees": assigned_employees(request).filter(estado="Activo").count() if management else None,
         "pending_licenses": licenses.count(), "pending_overtime": overtime.count(),
         "received_documents": documents.count(), "pending_receipts": receipts.count()}
-    people = operational(EmpleadoLegacy.objects.filter(estado="Activo"), request, "pk").values_list("pk", "nombre_apellido", "fecha_nacimiento", "fecha_ingreso")
+    people = operational(core_people, request, "pk").values_list("pk", "nombre_apellido", "fecha_nacimiento", "fecha_ingreso")
     important_dates = Feriado.objects.filter(fecha__range=(today, today + timedelta(days=120))).order_by("fecha").values_list("fecha", "descripcion")
 
     dates = people_dates(people, today, year, month)

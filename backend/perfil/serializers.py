@@ -1,4 +1,17 @@
 from rest_framework import serializers
+from .columns import EDITABLE_EXTRA
+
+
+class EmployeeDataSerializer(serializers.Serializer):
+    def get_fields(self):
+        return {key: (serializers.DateField(allow_null=True, required=False) if field['type'] == 'date'
+                      else serializers.CharField(max_length=10000, trim_whitespace=False, allow_blank=True, allow_null=True, required=False))
+                for key, field in EDITABLE_EXTRA.items()}
+
+    def to_internal_value(self, data):
+        if not isinstance(data, dict) or set(data) - set(EDITABLE_EXTRA):
+            raise serializers.ValidationError('La ficha contiene columnas no editables.')
+        return super().to_internal_value(data)
 
 
 class PerfilSerializer(serializers.Serializer):
@@ -22,6 +35,7 @@ class PerfilSerializer(serializers.Serializer):
     workday_hours = serializers.DecimalField(max_digits=4, decimal_places=2, min_value=0, max_value=24, allow_null=True, required=False)
     start_date = serializers.DateField(allow_null=True, required=False)
     employee_state = serializers.ChoiceField(choices=["Activo", "Inactivo", "Baja", "Licencia", "Suspendido"], allow_null=True, required=False)
+    employee_data = EmployeeDataSerializer(required=False)
 
     def to_internal_value(self, data):
         if set(data) - set(self.fields):

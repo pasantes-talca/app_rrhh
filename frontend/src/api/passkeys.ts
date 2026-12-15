@@ -1,8 +1,13 @@
 import { z } from "zod";
 import { request } from "./rrhh";
 
-const statusSchema = z.object({ enabled: z.boolean(), schema_ready: z.boolean(), ready: z.boolean(),
-  registered: z.boolean(), origin: z.string(), rp_id: z.string() });
+const statusSchema = z.object({ released: z.boolean().optional(), enabled: z.boolean(), schema_ready: z.boolean(), ready: z.boolean(),
+  registered: z.boolean(), origin: z.string(), rp_id: z.string(), mode: z.enum(["name", "passkey"]).optional() });
+
+export async function confirmReceiptName(id: number, fullName: string, consent: boolean, responseValue: string, observation: string) {
+  const response = await request(`/api/v1/documents/receipts/${String(id)}/confirm-name`, {method: "POST", body: JSON.stringify({full_name: fullName, consent, response: responseValue, observation})});
+  if (!response.ok) throw new Error("No se pudo confirmar. Verificá tu nombre completo, consentimiento y observación; recargá si el recibo ya fue confirmado.");
+}
 export type PasskeyStatus = z.infer<typeof statusSchema>;
 const envelope = z.object({ challenge_id: z.string(), publicKey: z.unknown() });
 const descriptor = z.object({ type: z.literal("public-key"), id: z.string(),

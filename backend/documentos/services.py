@@ -7,8 +7,9 @@ from notificaciones.models import Notificacion
 from usuarios.models import Usuario
 from usuarios.roles import users_with_roles
 from .files import Conflict, original_bytes
-from .models import Firma
+from .models import Firma, ConfirmacionNominal
 from .pdf import signed_copy
+from .release import require_receipts_enabled
 
 
 def management(user):
@@ -16,7 +17,7 @@ def management(user):
 
 
 def table_exists(name):
-    if name not in {"recibo_credenciales", "recibo_desafios", "recibo_firmas"}:
+    if name not in {"recibo_credenciales", "recibo_desafios", "recibo_firmas", "recibo_confirmaciones_nominales"}:
         raise ValueError("Unsupported table")
     with connection.cursor() as cursor:
         cursor.execute("SELECT to_regclass(%s)", ["rrhh." + name])
@@ -24,7 +25,10 @@ def table_exists(name):
 
 
 def signature_for(receipt):
-    return Firma.objects.filter(recibo_id=receipt.pk).first() if table_exists("recibo_firmas") else None
+    signature = Firma.objects.filter(recibo_id=receipt.pk).first() if table_exists("recibo_firmas") else None
+    if not signature and table_exists("recibo_confirmaciones_nominales"):
+        signature = ConfirmacionNominal.objects.filter(recibo_id=receipt.pk).first()
+    return signature
 
 
 def notify(users, title, message, reference_type, reference_id):
@@ -66,6 +70,7 @@ def receipt_view(item, user, signed=False):
 
 
 def receipt_file(receipt, user, attachment=False):
+    require_receipts_enabled()
     owner = bool(user.empleado_id and user.empleado_id == receipt.empleado_id)
     if not owner and not management(user):
         raise PermissionDenied()
@@ -73,7 +78,7 @@ def receipt_file(receipt, user, attachment=False):
     data = original_bytes(receipt) if signature or management(user) and not owner else None
     if not signature:
         if owner or not management(user):
-            raise PermissionDenied("Firmá el recibo con tu passkey antes de ver el PDF.")
+            raise PermissionDenied("Confirmá el recibo antes de ver el PDF.")
         from io import BytesIO
         output = BytesIO(data)
         name = f"recibo-{receipt.periodo}.pdf"
@@ -86,7 +91,8 @@ def receipt_file(receipt, user, attachment=False):
         from pypdf.errors import PyPdfError
         try:
             output = signed_copy(data, metadata["signer_name"], signature.firmado_en,
-                                 signature.respuesta, signature.desafio_id)
+                                 signature.respuesta, signature.desafio_id,
+                                 method="name" if isinstance(signature, ConfirmacionNominal) else "passkey")
         except (ValueError, OSError, PyPdfError) as error:
             raise Conflict("No se pudo generar la copia firmada. Contactá a RR. HH.") from error
         name = f"recibo-{receipt.periodo}-firmado.pdf"

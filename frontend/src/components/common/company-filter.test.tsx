@@ -5,31 +5,77 @@ import { request } from "../../api/rrhh";
 import { CompanyFilter } from "./company-filter";
 
 vi.mock("../../api/rrhh", () => ({ request: vi.fn() }));
-const companies = [{ value: "oeste", label: "Oeste" }, { value: "consultora", label: "Consultora" }, { value: "pcm", label: "PCM" }, { value: "oelsa", label: "OELSA" }];
+const companies = [{ value: "1", label: "Oeste" }, { value: "2", label: "Oelsas" }, { value: "3", label: "Consultora Officient" }, { value: "4", label: "Consultora Bakim" }, {value:"5",label:"PCM"}];
 beforeEach(() => { vi.clearAllMocks(); });
 afterEach(() => { cleanup(); });
 function show() {
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}><CompanyFilter/></QueryClientProvider>);
 }
-test("muestra las cuatro empresas y permite volver a todas", async () => {
+
+test('combina IDs de empresas con plazas reales y conserva cada selección', async () => {
+  let selected: string[] = [];
+  let selectedPlazas: string[] = [];
+  const plazas = [{value:'mendoza',label:'Mendoza'},{value:'salta',label:'Salta'},{value:'neuquén',label:'Neuquén'}];
   vi.mocked(request).mockImplementation((_path, init) => {
-    const body = typeof init?.body === "string" ? JSON.parse(init.body) as { company: string } : { company: "" };
-    return Promise.resolve(Response.json({ selected: body.company, companies }));
+    if (typeof init?.body === 'string') {
+      const body = JSON.parse(init.body) as {companies?:string[];plazas?:string[]};
+      if (body.companies) selected = body.companies;
+      if (body.plazas !== undefined) selectedPlazas = body.plazas;
+    }
+    return Promise.resolve(Response.json({selected,companies,selected_plazas:selectedPlazas,plazas}));
   });
   show();
-  await screen.findByRole("option", { name: "OELSA" });
-  const select = screen.getByLabelText("Filtrar por empresa");
-  fireEvent.change(select, { target: { value: "oeste" } });
-  await waitFor(() => { expect(select).toHaveValue("oeste"); });
-  expect(request).toHaveBeenCalledWith("/api/v1/company-scope", { method: "POST", body: JSON.stringify({ company: "oeste" }) });
-  fireEvent.change(select, { target: { value: "" } });
-  await waitFor(() => { expect(select).toHaveValue(""); });
+  await waitFor(() => { expect(screen.getByLabelText('Filtrar por empresas')).toHaveTextContent('Todas las empresas'); });
+  fireEvent.click(screen.getByLabelText('Filtrar por empresas'));
+  const west = screen.getByRole('checkbox',{name:'Oeste'});
+  fireEvent.click(west);
+  await waitFor(() => { expect(west).toBeChecked(); expect(west).toBeEnabled(); });
+  fireEvent.click(screen.getByLabelText('Filtrar por plazas'));
+  const salta = screen.getByRole('checkbox',{name:'Salta'});
+  fireEvent.click(salta);
+  await waitFor(() => { expect(salta).toBeChecked(); expect(salta).toBeEnabled(); expect(west).toBeChecked(); });
+  expect(request).toHaveBeenLastCalledWith('/api/v1/company-scope',{method:'POST',body:JSON.stringify({plazas:['salta']})});
+  const mendoza = screen.getByRole('checkbox',{name:'Mendoza'});
+  fireEvent.click(mendoza);
+  await waitFor(() => { expect(mendoza).toBeChecked(); expect(mendoza).toBeEnabled(); expect(salta).toBeChecked(); });
+  expect(request).toHaveBeenLastCalledWith('/api/v1/company-scope',{method:'POST',body:JSON.stringify({plazas:['salta','mendoza']})});
+  expect(screen.getByRole('checkbox',{name:'Neuquén'})).toBeVisible();
+  expect(screen.queryByRole('checkbox',{name:'Cuyo'})).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'Quitar filtro de plazas'}));
+  await waitFor(() => { expect(salta).not.toBeChecked(); expect(mendoza).not.toBeChecked(); expect(west).toBeChecked(); });
+});
+test("permite seleccionar varias empresas de la nómina, desmarcar y quitar filtro", async () => {
+  vi.mocked(request).mockImplementation((_path, init) => {
+    const body = typeof init?.body === "string" ? JSON.parse(init.body) as { companies: string[] } : { companies: [] };
+    return Promise.resolve(Response.json({ selected: body.companies, companies }));
+  });
+  show();
+  await waitFor(() => { expect(screen.getByLabelText("Filtrar por empresas")).toHaveTextContent("Todas las empresas"); });
+  fireEvent.click(screen.getByLabelText("Filtrar por empresas"));
+  const west = await screen.findByRole("checkbox", { name: "Oeste" });
+  expect(screen.getAllByRole('checkbox')).toHaveLength(5);
+  expect(screen.getByRole('checkbox', { name: 'PCM' })).toBeVisible();
+  fireEvent.click(west);
+  await waitFor(() => { expect(west).toBeChecked(); expect(west).toBeEnabled(); });
+  const bakim = screen.getByRole('checkbox', { name: 'Consultora Bakim' });
+  fireEvent.click(bakim);
+  await waitFor(() => { expect(bakim).toBeChecked(); expect(west).toBeChecked(); expect(bakim).toBeEnabled(); });
+  expect(request).toHaveBeenLastCalledWith("/api/v1/company-scope", { method: "POST", body: JSON.stringify({ companies: ['1', '4'] }) });
+  fireEvent.click(west);
+  await waitFor(() => { expect(west).not.toBeChecked(); expect(bakim).toBeChecked(); expect(bakim).toBeEnabled(); });
+  fireEvent.click(screen.getByRole('button', { name: 'Seleccionar todas' }));
+  await waitFor(() => { expect(west).toBeChecked(); expect(west).toBeEnabled(); });
+  expect(screen.getAllByRole('checkbox').every(item => (item as HTMLInputElement).checked)).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Quitar filtro' }));
+  await waitFor(() => { expect(west).not.toBeChecked(); expect(bakim).not.toBeChecked(); });
 });
 test("si el servidor rechaza el cambio mantiene la selección anterior y muestra error", async () => {
-  vi.mocked(request).mockResolvedValueOnce(Response.json({ selected: "oeste", companies })).mockResolvedValueOnce(new Response(null, { status: 403 }));
+  vi.mocked(request).mockResolvedValueOnce(Response.json({ selected: ["1"], companies })).mockResolvedValueOnce(new Response(null, { status: 403 }));
   show();
-  await screen.findByRole("option", { name: "OELSA" });
-  fireEvent.change(screen.getByLabelText("Filtrar por empresa"), { target: { value: "pcm" } });
+  fireEvent.click(screen.getByLabelText('Filtrar por empresas'));
+  const bakim = await screen.findByRole('checkbox', { name: 'Consultora Bakim' });
+  fireEvent.click(bakim);
   expect(await screen.findByRole("alert")).toHaveTextContent("No fue posible cambiar");
-  expect(screen.getByLabelText("Filtrar por empresa")).toHaveValue("oeste");
+  expect(screen.getByRole('checkbox', { name: 'Oeste' })).toBeChecked();
+  expect(bakim).not.toBeChecked();
 });

@@ -1,38 +1,100 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Building2 } from "lucide-react";
+import { Building2, Check, CheckCheck, ChevronDown, LoaderCircle, MapPin, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { request } from "../../api/rrhh";
 
-const schema = z.object({ selected: z.string(), companies: z.array(z.object({ value: z.string(), label: z.string() })) });
+const schema = z.object({ selected: z.array(z.string()), companies: z.array(z.object({ value: z.string(), label: z.string() })),
+  selected_plaza: z.string().default(""), plazas: z.array(z.object({value:z.string(),label:z.string()})).default([]),
+  selected_plazas: z.array(z.string()).default([]),
+});
+type Selection = { companies?: string[]; plazas?: string[] };
 async function load() {
-  const response = await request("/api/v1/company-scope");
+  const response = await request("/api/v1/company-scope?filter_version=plazas");
   if (!response.ok) throw new Error("No fue posible cargar el filtro de empresas.");
   return schema.parse(await response.json());
 }
-async function select(company: string) {
-  const response = await request("/api/v1/company-scope", { method: "POST", body: JSON.stringify({ company }) });
-  if (!response.ok) throw new Error("No fue posible cambiar la empresa seleccionada.");
+async function select(selection: Selection) {
+  const response = await request("/api/v1/company-scope", { method: "POST", body: JSON.stringify(selection) });
+  if (!response.ok) throw new Error("No fue posible cambiar los filtros seleccionados.");
   return schema.parse(await response.json());
 }
 
 export function CompanyFilter() {
   const client = useQueryClient();
+  const [draft, setDraft] = useState<string[] | null>(null);
+  const [draftPlazas, setDraftPlazas] = useState<string[] | null>(null);
+  const dropdown = useRef<HTMLDetailsElement>(null);
+  const regionDropdown = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const outside = (event: PointerEvent) => { for (const ref of [dropdown, regionDropdown]) if (ref.current && !ref.current.contains(event.target as Node)) ref.current.open = false; };
+    const escape = (event: KeyboardEvent) => { for (const ref of [dropdown, regionDropdown]) if (event.key === "Escape" && ref.current?.open) { ref.current.open = false; ref.current.querySelector("summary")?.focus(); } };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape); };
+  }, []);
   const query = useQuery({ queryKey: ["company-scope"], queryFn: load });
-  const change = useMutation({ mutationFn: select, onMutate: async () => {
+  const change = useMutation({ mutationFn: select, onMutate: async values => {
+    if (values.companies) setDraft(values.companies);
+    if (values.plazas !== undefined) setDraftPlazas(values.plazas);
     // Evitar que respuestas de la empresa anterior repueblen las consultas.
     await client.cancelQueries({ predicate: item => item.queryKey[0] !== "session" });
   }, onSuccess: async value => {
     client.setQueryData(["company-scope"], value);
+    setDraft(null);
+    setDraftPlazas(null);
     await client.resetQueries({ predicate: item => !["company-scope", "session"].includes(String(item.queryKey[0])) });
-  } });
+  }, onError: () => { setDraft(null); setDraftPlazas(null); } });
+  const companies = query.data?.companies ?? [];
+  const selected = draft ?? query.data?.selected ?? [];
+  const selectedPlazas = draftPlazas ?? query.data?.selected_plazas ?? [];
+  const plazas = query.data?.plazas ?? [];
+  const chooseCompanies = (companies: string[]) => { change.mutate({ companies }); };
+  const disabled = !query.data || change.isPending;
+  const labels = companies.filter(company => selected.includes(company.value)).map(company => company.label);
+  const title = selected.length === 0 ? (companies.length === 1 ? companies[0]?.label ?? "Todas las empresas" : "Todas las empresas") : labels.join(", ");
+  const shortTitle = selected.length > 1 ? `${selected.length.toString()} empresas seleccionadas` : title;
+  const initials: Record<string, string> = { oeste: "O", oelsa: "OE", consultora_officient: "OF", consultora_bakim: "BA" };
   return <div className="company-filter" aria-busy={change.isPending}>
-    <label><Building2 size={17}/><span>Empresa de los empleados</span>
-      <select aria-label="Filtrar por empresa" value={query.data?.selected ?? ""} disabled={!query.data || change.isPending}
-        onChange={event => { change.mutate(event.target.value); }}>
-        <option value="">Todas las empresas</option>
-        {query.data?.companies.map(company => <option key={company.value} value={company.value}>{company.label}</option>)}
-      </select>
-    </label>
+    <div className="company-filter-row"><span className="company-filter-caption"><span className="company-filter-symbol"><Building2 size={18}/></span><span><strong>Empresa de los empleados</strong><small>Personalizá la información que querés ver</small></span></span>
+      <div className="company-filter-controls"><details ref={dropdown} className="company-multiselect">
+        <summary aria-label="Filtrar por empresas" title={title}>
+          <SlidersHorizontal size={16}/><span className="company-filter-value">{query.isLoading ? "Cargando empresas…" : shortTitle}</span>
+          {selected.length > 0 && <span className="company-filter-count" aria-hidden="true">{selected.length}</span>}
+          {change.isPending ? <LoaderCircle size={16} className="company-filter-spinner"/> : <ChevronDown size={16} className="company-filter-chevron"/>}
+        </summary>
+        <div className="company-multiselect-menu" role="group" aria-label="Empresas de los empleados">
+          <header className="company-multiselect-heading"><strong>Filtrar por empresa</strong><span>Elegí una o varias empresas asignadas a los empleados.</span></header>
+          <div className="company-multiselect-actions">
+            <button type="button" disabled={disabled} onClick={() => { chooseCompanies(companies.map(company => company.value)); }}><CheckCheck size={14}/>Seleccionar todas</button>
+            <button type="button" disabled={disabled || selected.length === 0} onClick={() => { chooseCompanies([]); }}><RotateCcw size={13}/>Quitar filtro</button>
+          </div>
+          <div className="company-multiselect-options">{companies.map(company => <label key={company.value} className="company-multiselect-option" data-selected={selected.includes(company.value)}>
+            <input type="checkbox" checked={selected.includes(company.value)} disabled={disabled}
+              onChange={event => { chooseCompanies(event.target.checked ? [...selected, company.value] : selected.filter(value => value !== company.value)); }}/>
+            <span className="company-option-avatar" aria-hidden="true">{initials[company.value] ?? company.label.slice(0, 2).toUpperCase()}</span>
+            <span className="company-option-name">{company.label}</span>
+            <span className="company-option-check" aria-hidden="true"><Check size={13}/></span>
+          </label>)}</div>
+          {query.isLoading && <small role="status">Cargando empresas…</small>}
+          <footer className="company-multiselect-footer"><span aria-live="polite">{selected.length > 0 ? `${selected.length.toString()} de ${companies.length.toString()} seleccionadas` : "Sin filtro de empresa"}<small>Los cambios se aplican al seleccionar.</small></span><button type="button" onClick={() => { if (dropdown.current) dropdown.current.open = false; }}>Listo</button></footer>
+        </div>
+      </details>
+      <details ref={regionDropdown} className="company-multiselect region-multiselect">
+        <summary aria-label="Filtrar por plazas"><MapPin size={16}/><span className="company-filter-value">{selectedPlazas.length === 0 ? "Todas las plazas" : plazas.filter(plaza => selectedPlazas.includes(plaza.value)).map(plaza => plaza.label).join(", ")}</span><ChevronDown size={16}/></summary>
+        <div className="company-multiselect-menu" role="group" aria-label="Plazas de los empleados">
+          <header className="company-multiselect-heading"><strong>Filtrar por plaza</strong><span>Elegí una o varias plazas laborales registradas en las fichas.</span></header>
+          <div className="company-multiselect-actions"><button type="button" aria-label="Seleccionar todas las plazas" disabled={disabled} onClick={() => { change.mutate({plazas: plazas.map(plaza => plaza.value)}); }}><CheckCheck size={14}/>Seleccionar todas</button><button type="button" aria-label="Quitar filtro de plazas" disabled={disabled || selectedPlazas.length === 0} onClick={() => { change.mutate({plazas: []}); }}><RotateCcw size={13}/>Quitar filtro</button></div>
+          <div className="company-multiselect-options">{plazas.map(plaza => <label key={plaza.value} className="company-multiselect-option" data-selected={selectedPlazas.includes(plaza.value)}>
+            <input type="checkbox" checked={selectedPlazas.includes(plaza.value)} disabled={disabled} onChange={event => { change.mutate({plazas: event.target.checked ? [...selectedPlazas, plaza.value] : selectedPlazas.filter(value => value !== plaza.value)}); }}/>
+            <span className="company-option-avatar"><MapPin size={16}/></span><span className="company-option-name">{plaza.label}</span><span className="company-option-check" aria-hidden="true"><Check size={13}/></span>
+          </label>)}</div>
+          <footer className="company-multiselect-footer"><span>Los cambios se aplican al seleccionar.</span><button type="button" aria-label="Listo, plazas" onClick={() => { if (regionDropdown.current) regionDropdown.current.open = false; }}>Listo</button></footer>
+        </div>
+      </details></div>
+    </div>
+    {selected.length > 1 && <div className="company-filter-tags" aria-label="Empresas seleccionadas">{labels.map(label => <span key={label}>{label}</span>)}</div>}
+    {selectedPlazas.length > 0 && <div className="company-filter-tags" aria-label="Plazas seleccionadas">{plazas.filter(plaza => selectedPlazas.includes(plaza.value)).map(plaza => <span key={plaza.value}><MapPin size={11}/>{plaza.label}</span>)}</div>}
     {(query.isError || change.isError) && <p role="alert">{change.error?.message ?? query.error?.message}</p>}
   </div>;
 }

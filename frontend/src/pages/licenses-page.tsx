@@ -1,3 +1,5 @@
+import { SectionCompanyFilter } from "../components/common/section-company-filter";
+import { useNotificationFocus } from "../components/common/notification-focus";
 import { hasRole } from "../lib/roles";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarCheck2, Check, Download, Plus, X } from "lucide-react";
@@ -14,6 +16,7 @@ export function LicensesPage() {
   const client = useQueryClient();
   const session = useQuery({queryKey:["session"],queryFn:getCurrentUser,retry:false});
   const result = useQuery({queryKey:["licenses"],queryFn:getLeaves});
+  const focus=useNotificationFocus(result.data);
   const types = useQuery({queryKey:["license-types"],queryFn:getLeaveTypes});
   const canManage = hasRole(session.data, "administrador", "recursos_humanos");
   const [open,setOpen] = useState(false);
@@ -30,7 +33,8 @@ export function LicensesPage() {
   const decide = (input: Omit<Decision,"observation">) => {const observation=window.prompt("Observación (opcional)");if(observation!==null)resolve.mutate({...input,observation});};
   const updateDates = (start:string,end:string) => {if(start&&end){const amount=Math.floor((new Date(end+"T12:00:00").getTime()-new Date(start+"T12:00:00").getTime())/86400000)+1;if(amount>0)setDays(String(amount));}};
   return <section className="mx-auto max-w-7xl space-y-6">
-    <SectionHeading eyebrow="SOLICITUDES Y SEGUIMIENTO" title={canManage?"Gestión de licencias":"Mis licencias"} description="Consultá las solicitudes, sus fechas y el estado de aprobación." actions={session.data?.employee_id ? <Button onClick={()=>{setOpen(true);}}><Plus className="size-4"/>Solicitar licencia</Button> : undefined}/>
+    <SectionHeading eyebrow="SOLICITUDES Y SEGUIMIENTO" title={canManage?"Gestión de licencias":"Mis licencias"} description="Primero revisa tu supervisor y, si aprueba, pasa a RRHH. La resolución final se notifica a ambos." actions={session.data?.employee_id ? <Button onClick={()=>{setOpen(true);}}><Plus className="size-4"/>Solicitar licencia</Button> : undefined}/>
+    <SectionCompanyFilter/>{focus.notice}
     {open && <article className="rounded-2xl border bg-white p-6 shadow-sm"><header className="mb-5 flex justify-between"><h2>Nueva solicitud</h2><Button variant="ghost" aria-label="Cerrar solicitud" onClick={()=>{setOpen(false);}}><X className="size-4"/></Button></header>
       <form className="grid gap-4 md:grid-cols-2" onSubmit={event=>{event.preventDefault();create.mutate();}}>
         <label>Tipo<select required value={typeId} onChange={event=>{setTypeId(Number(event.target.value));}} className="mt-2 w-full"><option value={0}>Seleccionar</option>{types.data?.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
@@ -45,12 +49,12 @@ export function LicensesPage() {
     </article>}
     {result.isError && <p role="alert">{result.error.message}</p>}{resolve.isError && <p role="alert">{resolve.error.message}</p>}
     <article className="overflow-hidden rounded-2xl border bg-white shadow-sm">
-      {result.isPending ? <p role="status" className="p-8">Cargando solicitudes…</p> : result.data?.length===0 ? <EmptyState icon={<CalendarCheck2/>} title="No hay solicitudes registradas" description="Las solicitudes de licencia y su seguimiento aparecerán aquí."/> : <div className="overflow-x-auto"><table className="text-left"><thead><tr><th>Fecha solicitud</th>{canManage&&<th>Empleado</th>}<th>Tipo</th><th>Desde</th><th>Hasta</th><th>Días</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>{result.data?.map(item=>{
+      {result.isPending ? <p role="status" className="p-8">Cargando solicitudes…</p> : result.data?.length===0 ? <EmptyState icon={<CalendarCheck2/>} title="No hay solicitudes registradas" description="Las solicitudes de licencia y su seguimiento aparecerán aquí."/> : <div className="overflow-x-auto"><table className="text-left"><thead><tr><th>Fecha solicitud</th>{canManage&&<th>Empleado</th>}<th>Tipo</th><th>Desde</th><th>Hasta</th><th>Días</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>{focus.rows?.map(item=>{
         const own=item.employee_id===session.data?.employee_id;
-        const supervisorAction=!own&&!canManage&&item.status==="Pendiente"&&item.supervisor_status==="Pendiente";
-        const hrAction=canManage&&item.status==="Pendiente"&&["Aprobada","No requerido","Sin asignar"].includes(item.supervisor_status);
+        const supervisorAction=item.can_supervisor_resolve ?? (!own&&!canManage&&item.status==="Pendiente"&&item.supervisor_status==="Pendiente");
+        const hrAction=item.can_hr_resolve ?? (!own&&canManage&&item.status==="Pendiente"&&item.supervisor_status==="Aprobada");
         const state=item.status==="Pendiente"&&item.supervisor_status==="Pendiente"?"Supervisor pendiente":item.status==="Pendiente"&&item.supervisor_status==="Aprobada"?"Pendiente RR. HH.":item.supervisor_status==="Sin asignar"?"Sin supervisor":item.status;
-        return <tr key={item.id}><td className="whitespace-nowrap">{dateLabel(item.created_at)}</td>{canManage&&<td className="font-semibold">{item.employee_name}</td>}<td><strong>{item.type_name}</strong>{!canManage&&!own&&<small className="block text-neutral-500">{item.employee_name}</small>}</td><td className="whitespace-nowrap">{dateLabel(item.date_from)}</td><td className="whitespace-nowrap">{dateLabel(item.date_to)}</td><td>{item.days??0}</td><td><span className={`module-status ${item.status==="Aprobada"?"approved":item.status==="Rechazada"?"rejected":"pending"}`}>{state}</span></td><td><div className="flex flex-wrap gap-2">{item.has_attachment&&<Button variant="outline" asChild><a href={`/api/v1/licenses/${String(item.id)}/attachment`}><Download className="size-4"/>Adjunto</a></Button>}{(supervisorAction||hrAction)&&<><Button disabled={resolve.isPending} onClick={()=>{decide({id:item.id,stage:hrAction?"hr":"supervisor",decision:"Aprobada"});}}><Check className="size-4"/>Aprobar</Button><Button variant="outline" disabled={resolve.isPending} onClick={()=>{decide({id:item.id,stage:hrAction?"hr":"supervisor",decision:"Rechazada"});}}><X className="size-4"/>Rechazar</Button></>}</div></td></tr>;
+        return <tr key={item.id} data-notification-record={item.id}><td className="whitespace-nowrap">{dateLabel(item.created_at)}</td>{canManage&&<td className="font-semibold">{item.employee_name}</td>}<td><strong>{item.type_name}</strong>{!canManage&&!own&&<small className="block text-neutral-500">{item.employee_name}</small>}</td><td className="whitespace-nowrap">{dateLabel(item.date_from)}</td><td className="whitespace-nowrap">{dateLabel(item.date_to)}</td><td>{item.days??0}</td><td><span className={`module-status ${item.status==="Aprobada"?"approved":item.status==="Rechazada"?"rejected":"pending"}`}>{state}</span></td><td><div className="flex flex-wrap gap-2">{item.has_attachment&&<Button variant="outline" asChild><a href={`/api/v1/licenses/${String(item.id)}/attachment`}><Download className="size-4"/>Adjunto</a></Button>}{(supervisorAction||hrAction)&&<><Button disabled={resolve.isPending} onClick={()=>{decide({id:item.id,stage:hrAction?"hr":"supervisor",decision:"Aprobada"});}}><Check className="size-4"/>Aprobar</Button><Button variant="outline" disabled={resolve.isPending} onClick={()=>{decide({id:item.id,stage:hrAction?"hr":"supervisor",decision:"Rechazada"});}}><X className="size-4"/>Rechazar</Button></>}</div></td></tr>;
       })}</tbody></table></div>}
     </article>
   </section>;

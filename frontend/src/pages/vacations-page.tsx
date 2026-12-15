@@ -1,41 +1,107 @@
+import { useSearchParams } from "react-router-dom";
+import { useNotificationFocus } from "../components/common/notification-focus";
+import { CompanyFilter } from "../components/common/company-filter";
 import { hasRole } from "../lib/roles";
-import { useQuery } from "@tanstack/react-query";
-import { CalendarDays, ChevronLeft, ChevronRight, Palmtree } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CalendarDays, ChevronLeft, ChevronRight, Palmtree, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button } from "../components/ui/button";
-import { getCurrentUser, getVacationCalendar, getVacationSummary } from "../api/rrhh";
+import { getCurrentUser, getVacationCalendar, getVacationSummary, getVacationPeople, getVacationRequests, requestVacation, resolveVacation } from "../api/rrhh";
 
 const months = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
 const weekdays = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
-
 function monthDays(year: number, month: number): Array<Date | null> {
   const first = new Date(year, month - 1, 1);
-  const padding = (first.getDay() + 6) % 7;
-  const count = new Date(year, month, 0).getDate();
-  return [...Array<Date | null>(padding).fill(null), ...Array.from({ length: count }, (_, index) => new Date(year, month - 1, index + 1))];
+  return [...Array<Date | null>((first.getDay() + 6) % 7).fill(null), ...Array.from({ length: new Date(year, month, 0).getDate() }, (_, i) => new Date(year, month - 1, i + 1))];
 }
+const dateLabel = (value: string) => new Date(value.slice(0, 10) + "T12:00:00").toLocaleDateString("es-AR");
 
 export function VacationsPage() {
+  const client = useQueryClient();
   const session = useQuery({ queryKey: ["session"], queryFn: getCurrentUser });
+  const canManage = hasRole(session.data, "administrador", "recursos_humanos", "gerencia");
+  const canFilterCompany = !session.data?.must_change_password && hasRole(session.data, "gerencia");
+  const canApprove = hasRole(session.data, "administrador", "recursos_humanos") || (session.data?.permissions.includes("vacaciones.editar") ?? false);
+  const [params]=useSearchParams();
+  const [view, setView] = useState<"mine" | "all">(params.get("vista")==="gestion"?"all":"mine");
+  const scope = canManage ? view : "mine";
   const today = new Date();
-  const [cursor, setCursor] = useState({ year: today.getFullYear(), month: today.getMonth() + 1 });
-  const summary = useQuery({ queryKey: ["vacation-summary", cursor.year], queryFn: () => getVacationSummary(cursor.year), enabled: Boolean(session.data?.employee2_id) });
-  const calendar = useQuery({ queryKey: ["vacation-calendar", cursor.year, cursor.month], queryFn: () => getVacationCalendar(cursor.year, cursor.month) });
+  const [cursor, setCursor] = useState({ year: Math.min(9999,Math.max(1,Number(params.get("year"))||today.getFullYear())), month: Math.min(12,Math.max(1,Number(params.get("month"))||today.getMonth()+1)) });
+  const [employeeId, setEmployeeId] = useState(0);
+  const selectedId = scope === "all" && employeeId ? employeeId : undefined;
+  const [open, setOpen] = useState(false);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [reason, setReason] = useState("");
+  const [attachment, setAttachment] = useState<File>();
+  const people = useQuery({ queryKey: ["vacation-people"], queryFn: getVacationPeople, enabled: scope === "all" });
+  const summary = useQuery({
+    queryKey: ["vacation-summary", cursor.year, scope, selectedId],
+    queryFn: () => getVacationSummary(cursor.year, selectedId),
+    enabled: Boolean(session.data && (scope === "all" ? selectedId : session.data.employee_id || session.data.employee2_id)),
+  });
+  const calendar = useQuery({ queryKey: ["vacation-calendar", cursor.year, cursor.month, scope], queryFn: () => getVacationCalendar(cursor.year, cursor.month, scope), enabled: Boolean(session.data && (scope === "all" || session.data.employee_id || session.data.employee2_id)) });
+  const requests = useQuery({ queryKey: ["vacation-requests", scope, selectedId], queryFn: () => getVacationRequests(scope, selectedId), enabled: Boolean(session.data) });
+  const focus=useNotificationFocus(requests.data);
+  const refresh = () => {
+    for (const key of ["vacation-summary", "vacation-calendar", "vacation-requests", "licenses", "dashboard"]) void client.invalidateQueries({ queryKey: [key] });
+  };
+  const create = useMutation({
+    mutationFn: () => requestVacation(from, to, reason, attachment),
+    onSuccess: () => { setOpen(false); setReason(""); setAttachment(undefined); setView("mine"); setCursor({ year: Number(from.slice(0, 4)), month: Number(from.slice(5, 7)) }); refresh(); },
+  });
+  const resolve = useMutation({ mutationFn: ({ id, decision, observation }: { id: number; decision: "Aprobada" | "Rechazada"; observation: string }) => resolveVacation(id, decision, observation), onSuccess: refresh });
+  const decide = (id: number, decision: "Aprobada" | "Rechazada") => {
+    const observation = window.prompt("Observación (opcional)");
+    if (observation !== null) resolve.mutate({ id, decision, observation });
+  };
   const days = useMemo(() => monthDays(cursor.year, cursor.month), [cursor]);
   const move = (delta: number) => { const next = new Date(cursor.year, cursor.month - 1 + delta, 1); setCursor({ year: next.getFullYear(), month: next.getMonth() + 1 }); };
-  return (
-    <section className="mx-auto max-w-6xl space-y-7">
-      <div><p className="mb-2 text-xs font-black uppercase tracking-[.2em] text-talca-500">Vacaciones</p><h1 className="text-3xl font-black">{hasRole(session.data, "administrador", "recursos_humanos", "gerencia") ? "Vacaciones" : "Mis vacaciones"}</h1><p className="mt-2 text-neutral-500">Saldo, solicitudes e historial vacacional.</p></div>
-      {calendar.isError && <p role="alert" className="text-talca-600">{calendar.error.message}</p>}
-      {summary.isError ? <p role="alert" className="rounded-2xl bg-talca-50 p-5 text-talca-600">{summary.error.message}</p> : summary.data && <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {[{ label: "Días correspondientes", value: summary.data.entitled_days ?? "—" }, { label: "Saldo actual", value: summary.data.current_balance }, { label: "Días reservados", value: summary.data.reserved_days }, { label: "Disponibles para solicitar", value: summary.data.available_to_request }].map((item) => <article key={item.label} className="rounded-2xl border border-neutral-200 bg-white p-5 shadow-sm"><Palmtree className="mb-4 size-6 text-talca-500"/><p className="text-sm text-neutral-500">{item.label}</p><p className="mt-1 text-3xl font-black">{item.value}</p></article>)}
-      </div>}
-      <article className="rounded-2xl border border-neutral-200 bg-white shadow-sm">
-        <header className="flex items-center justify-between border-b border-neutral-200 p-5"><div><h2 className="flex items-center gap-2 font-black"><CalendarDays className="size-5 text-talca-500"/>Calendario</h2><p className="mt-1 text-sm text-neutral-500">{calendar.data?.management_view ? "Vista general de empleados" : "Tus vacaciones registradas"}</p></div><div className="flex items-center gap-2"><Button variant="outline" aria-label="Mes anterior" onClick={() => { move(-1); }}><ChevronLeft className="size-4"/></Button><span className="min-w-32 text-center font-bold">{months[cursor.month - 1]} {cursor.year}</span><Button variant="outline" aria-label="Mes siguiente" onClick={() => { move(1); }}><ChevronRight className="size-4"/></Button></div></header>
-        <div className="grid grid-cols-7 border-b border-neutral-200 bg-neutral-50">{weekdays.map((day) => <div key={day} className="p-3 text-center text-xs font-bold uppercase text-neutral-500">{day}</div>)}</div>
-        <div className="grid grid-cols-7">{days.map((day, index) => { const iso = day ? day.toLocaleDateString("en-CA") : ""; const events = calendar.data?.events.filter((event) => iso >= event.date_from && iso <= event.date_to) ?? []; return <div key={day?.toISOString() ?? "empty-" + index.toString()} className="min-h-28 border-b border-r border-neutral-100 p-2"><span className="text-sm font-semibold text-neutral-500">{day?.getDate()}</span>{events.slice(0, 3).map((event) => <div key={event.key} title={event.employee_name} className="mt-1 truncate rounded-md bg-sky-100 px-2 py-1 text-xs font-semibold text-sky-800">{event.employee_name}</div>)}</div>; })}</div>
-      </article>
-    </section>
-  );
+  const requestedDays = from && to ? Math.floor((new Date(to + "T12:00:00").getTime() - new Date(from + "T12:00:00").getTime()) / 86400000) + 1 : 0;
+  return <section className="mx-auto max-w-6xl space-y-6">
+    <header className="flex flex-wrap items-center justify-between gap-4">
+      <div><p className="mb-2 text-xs font-black uppercase tracking-[.2em] text-talca-500">Vacaciones</p><h1 className="text-3xl font-black">{scope === "all" ? "Gestión de vacaciones" : "Mis vacaciones"}</h1><p className="mt-2 text-neutral-500">Saldo, solicitudes e historial vacacional.</p></div>
+      {session.data?.employee_id && <Button onClick={() => { setView("mine"); setOpen(true); }}><Plus className="size-4"/>Solicitar mis vacaciones</Button>}
+    </header>
+    {canManage && <nav aria-label="Vistas de vacaciones" className="flex flex-wrap gap-2 rounded-2xl border bg-white p-2">
+      <Button variant={scope === "mine" ? "default" : "outline"} aria-pressed={scope === "mine"} onClick={() => { setView("mine"); setOpen(false); }}>Mis vacaciones</Button>
+      <Button variant={scope === "all" ? "default" : "outline"} aria-pressed={scope === "all"} onClick={() => { setView("all"); setOpen(false); }}>Gestión del personal</Button>
+    </nav>}
+    {scope === "all" && canFilterCompany && <CompanyFilter/>}
+    {focus.notice}
+    {scope === "all" && <article className="rounded-2xl border bg-white p-5 shadow-sm"><label className="block text-sm font-semibold">Consultar saldo de un empleado<select className="mt-2 w-full" value={employeeId} onChange={event => { setEmployeeId(Number(event.target.value)); }}><option value={0}>Todos: seleccionar una persona para ver su saldo</option>{people.data?.map(person => <option key={person.id} value={person.id}>{person.name}{person.employee_number ? " · " + person.employee_number : ""}</option>)}</select></label><p className="mt-2 text-sm text-neutral-500">El calendario muestra el equipo. La selección filtra el saldo y las solicitudes; se respeta el filtro de empresa.</p>{people.isError && <p role="alert">{people.error.message}</p>}</article>}
+    {scope === "mine" && session.data && !session.data.employee_id && <p role="status" className="rounded-xl border p-4">RRHH debe vincular tu cuenta con tu ficha de empleado para solicitar vacaciones. Si tenés saldo histórico vinculado, podés consultarlo aquí.</p>}
+    {open && <article className="rounded-2xl border bg-white p-6 shadow-sm"><h2 className="mb-4 font-black">Solicitar mis vacaciones</h2><form className="grid gap-4 sm:grid-cols-2" onSubmit={event => { event.preventDefault(); create.mutate(); }}>
+      <label>Desde<input required type="date" className="mt-2 w-full" value={from} onChange={event => { setFrom(event.target.value); }}/></label>
+      <label>Hasta<input required type="date" min={from} className="mt-2 w-full" value={to} onChange={event => { setTo(event.target.value); }}/></label>
+      <p className="text-sm text-neutral-500 sm:col-span-2">{requestedDays > 0 ? String(requestedDays) + " días corridos solicitados. El saldo se valida al enviar." : "Seleccioná las fechas del período dentro del mismo año."}</p>
+      <label className="sm:col-span-2">Motivo u observación<textarea rows={3} maxLength={2000} className="mt-2 w-full" value={reason} onChange={event => { setReason(event.target.value); }}/></label>
+      <label className="sm:col-span-2">Adjunto, si corresponde<input type="file" accept="application/pdf,.doc,.docx,image/jpeg,image/png" className="mt-2 block w-full rounded-xl border p-3" onChange={event=>{setAttachment(event.target.files?.[0]);}}/><small>PDF, Word o imagen. Máximo 10 MB.</small></label>
+      {create.isError && <p role="alert" className="text-talca-600 sm:col-span-2">{create.error.message}</p>}
+      <div className="flex flex-wrap gap-2 sm:col-span-2"><Button disabled={create.isPending || requestedDays <= 0}>Enviar solicitud</Button><Button type="button" variant="outline" onClick={() => { setOpen(false); }}>Cancelar</Button></div>
+    </form></article>}
+    {summary.isError && <p role="alert" className="rounded-xl border p-4 text-talca-600">{summary.error.message}</p>}
+    {summary.data && (scope === "mine" || selectedId) && <section aria-label="Saldo de vacaciones" className="space-y-3">
+      <h2 className="font-black">Saldo de {summary.data.employee_name} · {cursor.year}</h2>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {[{ label: "Días correspondientes", value: summary.data.entitled_days ?? "Sin determinar" }, { label: "Saldo actual", value: summary.data.current_balance }, { label: "Días reservados", value: summary.data.reserved_days }, { label: "Disponibles para solicitar", value: summary.data.available_to_request }].map(item => <article key={item.label} className="rounded-2xl border bg-white p-5 shadow-sm"><Palmtree className="mb-3 size-6 text-talca-500"/><p className="text-sm text-neutral-500">{item.label}</p><p className="mt-1 text-3xl font-black">{item.value}</p></article>)}
+      </div><p className="text-xs text-neutral-500">Origen del saldo: {summary.data.source}. Las solicitudes pendientes reservan días; las aprobadas se descuentan sin duplicar movimientos históricos.</p>
+    </section>}
+    <article className="overflow-hidden rounded-2xl border bg-white shadow-sm">
+      <h2 className="border-b p-5 font-black">{scope === "all" ? "Solicitudes del personal" : "Mis solicitudes"}</h2>
+      {requests.isError && <p role="alert" className="p-4 text-talca-600">{requests.error.message}</p>}
+      {resolve.isError && <p role="alert" className="p-4 text-talca-600">{resolve.error.message}</p>}
+      {requests.isPending ? <p className="p-6">Cargando solicitudes…</p> : !requests.data?.length ? <p className="p-6 text-neutral-500">No hay solicitudes de vacaciones registradas.</p> : <div className="max-h-96 overflow-auto"><table className="w-full text-left"><thead><tr>{scope === "all" && <th>Empleado</th>}<th>Desde</th><th>Hasta</th><th>Días</th><th>Estado</th><th>Gestión</th></tr></thead><tbody>{focus.rows?.map(item => <tr key={item.id} data-notification-record={item.id}>
+        {scope === "all" && <td className="font-bold">{item.employee_name}</td>}<td className="whitespace-nowrap">{dateLabel(item.date_from)}</td><td className="whitespace-nowrap">{dateLabel(item.date_to)}</td><td>{item.days}</td><td>{item.status}{item.status === "Pendiente" && item.supervisor_status === "Pendiente" && <small className="block">Pendiente de supervisión</small>}</td>
+        <td>{item.has_attachment && <Button variant="outline" asChild><a href={"/api/v1/vacations/requests/"+String(item.id)+"/attachment"}>Adjunto</a></Button>}{canApprove && scope === "all" && item.status === "Pendiente" && item.employee_id !== session.data?.employee_id ? <div className="flex flex-wrap gap-2"><Button disabled={resolve.isPending || item.supervisor_status === "Pendiente"} onClick={() => { decide(item.id, "Aprobada"); }}>Aprobar</Button><Button variant="outline" disabled={resolve.isPending} onClick={() => { decide(item.id, "Rechazada"); }}>Rechazar</Button></div> : <span className="text-sm text-neutral-500">{item.status === "Pendiente" ? "En revisión" : "Resuelta"}</span>}</td>
+      </tr>)}</tbody></table></div>}
+    </article>
+    {calendar.isError && <p role="alert" className="text-talca-600">{calendar.error.message}</p>}
+    <article className="overflow-hidden rounded-2xl border bg-white shadow-sm">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b p-5"><div><h2 className="flex items-center gap-2 font-black"><CalendarDays className="size-5 text-talca-500"/>Calendario</h2><p className="mt-1 text-sm text-neutral-500">{scope === "all" ? "Vista general de empleados" : "Tus vacaciones registradas"}</p></div><div className="flex items-center gap-2"><Button variant="outline" aria-label="Mes anterior" onClick={() => { move(-1); }}><ChevronLeft className="size-4"/></Button><span className="min-w-28 text-center text-sm font-bold">{months[cursor.month - 1]} {cursor.year}</span><Button variant="outline" aria-label="Mes siguiente" onClick={() => { move(1); }}><ChevronRight className="size-4"/></Button></div></header>
+      <div className="grid grid-cols-7 border-b bg-neutral-50">{weekdays.map(day => <div key={day} className="p-2 text-center text-xs font-bold text-neutral-500">{day}</div>)}</div>
+      <div className="grid grid-cols-7">{days.map((day, index) => { const iso = day ? String(day.getFullYear()) + "-" + String(day.getMonth() + 1).padStart(2, "0") + "-" + String(day.getDate()).padStart(2, "0") : ""; const events = day ? calendar.data?.events.filter(event => iso >= event.date_from && iso <= event.date_to) ?? [] : []; return <div key={day?.toISOString() ?? "empty-" + String(index)} className="min-h-24 min-w-0 border-b border-r p-1 sm:p-2"><span className="text-sm text-neutral-500">{day?.getDate()}</span>{events.slice(0, 3).map(event => <div key={event.key} title={event.employee_name + " · " + event.status} className="mt-1 truncate rounded-md bg-sky-100 px-1 py-1 text-xs text-sky-800">{event.employee_name}</div>)}{events.length > 3 && <small className="text-xs">+{events.length - 3} más</small>}</div>; })}</div>
+    </article>
+  </section>;
 }
 

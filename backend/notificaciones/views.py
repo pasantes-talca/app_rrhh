@@ -4,10 +4,34 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 
 from .models import Notificacion, TareaChecklist
+from .destinations import destination
+from usuarios.roles import has_role
+from core.access import require
+from rest_framework.exceptions import PermissionDenied
+from django.db.models import Q
+from perfil.notifications import profile_notice_employee_ids
 
 
-def _notification(item):
-    return {"id": item.id, "title": item.titulo, "message": item.mensaje, "kind": item.tipo, "read": item.leida, "created_at": item.creado_en}
+def _visible(user):
+    rows = Notificacion.objects.filter(usuario_id=user.id)
+    try:
+        if not has_role(user, 'recursos_humanos'):
+            raise PermissionDenied()
+        require(user, 'empleados', roles={'recursos_humanos'})
+    except PermissionDenied:
+        rows = rows.exclude(tipo='cambio_perfil_rrhh')
+    else:
+        scope = profile_notice_employee_ids(user)
+        if scope is not None:
+            rows = rows.exclude(Q(tipo='cambio_perfil_rrhh') & (
+                ~Q(referencia_id__in=scope) | Q(referencia_id__isnull=True)))
+    return rows
+
+
+def _notification(item,user):
+    target=destination(item,user)
+    return {"id": item.id, "title": item.titulo, "message": item.mensaje, "kind": item.tipo, "read": item.leida, "created_at": item.creado_en,
+            "target_url":target['url'] if target else None,"target_label":target['label'] if target else None}
 
 
 def _task(item):
@@ -20,19 +44,19 @@ class TaskInput(serializers.Serializer):
 
 @api_view(["GET"])
 def listar(request):
-    rows = Notificacion.objects.filter(usuario_id=request.user.id).order_by("-creado_en")[:100]
-    return Response([_notification(row) for row in rows])
+    rows = _visible(request.user).order_by("-creado_en", "-pk")[:100]
+    return Response([_notification(row,request.user) for row in rows])
 
 
 @api_view(["POST"])
 def marcar_leida(request, notification_id):
-    updated = Notificacion.objects.filter(pk=notification_id, usuario_id=request.user.id).update(leida=True, leida_en=timezone.now())
+    updated = _visible(request.user).filter(pk=notification_id).update(leida=True, leida_en=timezone.now())
     return Response(status=status.HTTP_204_NO_CONTENT if updated else status.HTTP_404_NOT_FOUND)
 
 
 @api_view(["POST"])
 def marcar_todas(request):
-    Notificacion.objects.filter(usuario_id=request.user.id, leida=False).update(leida=True, leida_en=timezone.now())
+    _visible(request.user).filter(leida=False).update(leida=True, leida_en=timezone.now())
     return Response(status=status.HTTP_204_NO_CONTENT)
 
 

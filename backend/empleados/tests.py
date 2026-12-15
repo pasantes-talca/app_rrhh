@@ -17,6 +17,7 @@ class OperationalEmployeesTests(OfflineTestCase):
         self.payload = {"nombre_apellido": "Alta Sintética", "dni": "SYNTH-NEW", "legajo": "NEW-3", "empresa_id": self.company.pk}
 
     def test_directory_and_detail_read_operational_not_replica(self):
+        EmpleadoLegacy.objects.filter(pk__in=[self.employee.pk,self.other_employee.pk]).update(empresa_id=self.company.pk)
         source = Empleado.objects.create(id_usuario=901, nombre="Nombre solo Trilay", cod_usuario="synthetic-source")
         result = self.client.get("/api/v1/employees").json()
         self.assertEqual(result["total"], 2)

@@ -4,6 +4,8 @@ from uuid import uuid4
 
 from django.conf import settings
 from django.db import transaction
+from core.audit import record
+from django.shortcuts import get_object_or_404
 from django.http import FileResponse
 from django.utils import timezone
 from rest_framework import status
@@ -17,16 +19,14 @@ from usuarios.roles import users_with_roles
 
 from .models import EmpleadoSupervisor, SolicitudLicencia, TipoLicencia
 from .serializers import CrearLicenciaSerializer, ResolucionLicenciaSerializer, SolicitudLicenciaSerializer, TipoLicenciaSerializer
+from .supervision import supervised_employee_ids, supervisor_users, supervisor_assigned, resolution_recipients
 
 MANAGEMENT_ROLES = {"administrador", "recursos_humanos"}
 ALLOWED_CONTENT_TYPES = {"application/pdf", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "image/jpeg", "image/png"}
 
 
 def _supervised_employee_ids(user):
-    if not user.empleado2_id:
-        return set()
-    source_ids = EmpleadoSupervisor.objects.filter(supervisor_empleado2_id=user.empleado2_id, activo=True).values_list("empleado2_id", flat=True)
-    return set(Usuario.objects.filter(empleado2_id__in=source_ids, empleado_id__isnull=False).values_list("empleado_id", flat=True))
+    return supervised_employee_ids(user)
 
 
 def _notify(users, title, message, reference, reference_type):
@@ -72,7 +72,7 @@ def listar(request):
         queryset = queryset.filter(empleado_id__in=allowed) if allowed else queryset.none()
     else:
         queryset = operational(queryset, request)
-    return Response(SolicitudLicenciaSerializer(queryset, many=True).data)
+    return Response(SolicitudLicenciaSerializer(queryset, many=True, context={"request":request}).data)
 
 
 @api_view(["POST"])
@@ -84,6 +84,10 @@ def crear(request):
     leave_type = TipoLicencia.objects.filter(pk=serializer.validated_data["type_id"], activo=True).first()
     if not leave_type:
         return Response({"detail": "invalid_leave_type"}, status=status.HTTP_400_BAD_REQUEST)
+    from vacaciones.services import is_vacation
+    if is_vacation(leave_type.nombre):
+        from vacaciones.views import create_vacation
+        return create_vacation(request,leave_type)
     attachment = request.FILES.get("attachment")
     if leave_type.requiere_adjunto and not attachment:
         return Response({"detail": "attachment_required"}, status=status.HTTP_422_UNPROCESSABLE_ENTITY)
@@ -93,50 +97,53 @@ def crear(request):
         if error:
             code = status.HTTP_413_REQUEST_ENTITY_TOO_LARGE if error == "file_too_large" else status.HTTP_415_UNSUPPORTED_MEDIA_TYPE
             return Response({"detail": error}, status=code)
-    supervisors = EmpleadoSupervisor.objects.filter(empleado2_id=request.user.empleado2_id, activo=True) if request.user.empleado2_id else EmpleadoSupervisor.objects.none()
-    vacation = "vacacion" in leave_type.nombre.lower().replace("ó", "o")
-    supervisor_status = "Pendiente" if vacation and supervisors.exists() else ("Sin asignar" if vacation else "No requerido")
-    with transaction.atomic():
-        item = SolicitudLicencia.objects.create(
-            empleado_id=request.user.empleado_id, tipo_licencia=leave_type,
-            fecha_desde=serializer.validated_data["date_from"], fecha_hasta=serializer.validated_data["date_to"],
-            cantidad_dias=serializer.validated_data["days"], motivo=serializer.validated_data.get("reason"),
-            archivo_adjunto=attachment_path, estado="Pendiente", estado_supervisor=supervisor_status, creado_en=timezone.now(),
-        )
-        if supervisor_status == "Pendiente":
-            targets = supervisors.values_list("supervisor_empleado2_id", flat=True)
-            recipients = Usuario.objects.filter(empleado2_id__in=targets, activo=True)
-            reference_type = "license_supervisor"
-        else:
-            recipients = users_with_roles(Usuario.objects.filter(activo=True), "recursos_humanos")
-            reference_type = "license_no_supervisor" if supervisor_status == "Sin asignar" else "license_hr"
-        _notify(recipients, "Nueva solicitud de licencia", f"{item.empleado.nombre_apellido} solicitó {leave_type.nombre}.", item.id, reference_type)
+    supervisors = supervisor_users(request.user.empleado_id)
+    supervisor_status = "Pendiente" if supervisor_assigned(request.user.empleado_id) else "Sin asignar"
+    try:
+        with transaction.atomic():
+            item = SolicitudLicencia.objects.create(
+                empleado_id=request.user.empleado_id, tipo_licencia=leave_type,
+                fecha_desde=serializer.validated_data["date_from"], fecha_hasta=serializer.validated_data["date_to"],
+                cantidad_dias=serializer.validated_data["days"], motivo=serializer.validated_data.get("reason"),
+                archivo_adjunto=attachment_path, estado="Pendiente", estado_supervisor=supervisor_status, creado_en=timezone.now(),
+            )
+            recipients = supervisors if supervisor_status == "Pendiente" else users_with_roles(Usuario.objects.filter(activo=True), "recursos_humanos")
+            _notify(recipients.exclude(pk=request.user.pk), "Nueva solicitud de licencia" if supervisor_status == "Pendiente" else "Licencia sin supervisor asignado",
+                    f"{item.empleado.nombre_apellido} solicitó {leave_type.nombre}." + (" RRHH debe asignar un supervisor antes de resolverla." if supervisor_status == "Sin asignar" else ""),
+                    item.id, "license_supervisor" if supervisor_status == "Pendiente" else "license_no_supervisor")
+            if supervisor_status == 'Pendiente' and not supervisors.exists():
+                _notify(users_with_roles(Usuario.objects.filter(activo=True),'recursos_humanos'), 'Licencia: revisar acceso del supervisor',
+                        'Hay supervisor asignado, pero no tiene una cuenta activa para recibir la solicitud. Revisá la vinculación; no se omite su aprobación.', item.pk,'license_no_supervisor')
+            record(request,"licencias","solicitar",item.pk,201)
+    except Exception:
+        if attachment_path:
+            Path(attachment_path).unlink(missing_ok=True)
+        raise
     item = SolicitudLicencia.objects.select_related("empleado", "tipo_licencia").get(pk=item.pk)
-    return Response(SolicitudLicenciaSerializer(item).data, status=status.HTTP_201_CREATED)
+    return Response(SolicitudLicenciaSerializer(item,context={"request":request}).data, status=status.HTTP_201_CREATED)
 
 
 @api_view(["POST"])
 def resolver_supervisor(request, leave_id):
     payload = ResolucionLicenciaSerializer(data=request.data)
     payload.is_valid(raise_exception=True)
-    item = SolicitudLicencia.objects.select_related("empleado", "tipo_licencia").filter(pk=leave_id).first()
-    if not item:
-        return Response({"detail": "license_not_found"}, status=status.HTTP_404_NOT_FOUND)
-    if item.empleado_id not in _supervised_employee_ids(request.user) or item.estado != "Pendiente" or item.estado_supervisor != "Pendiente":
-        return Response({"detail": "license_not_available_for_supervisor"}, status=status.HTTP_403_FORBIDDEN)
-    item.estado_supervisor = payload.validated_data["decision"]
-    item.supervisor_resuelto_por = request.user.id
-    item.fecha_resolucion_supervisor = timezone.now()
-    item.observacion_supervisor = payload.validated_data.get("observation")
-    owner = Usuario.objects.filter(empleado_id=item.empleado_id, activo=True).first()
-    if item.estado_supervisor == "Rechazada":
-        item.estado, item.fecha_resolucion = "Rechazada", timezone.now()
-        if owner: _notify([owner], "Actualización de vacaciones", "Tu solicitud fue rechazada por supervisión.", item.id, "license_supervisor_result")
-    else:
-        _notify(users_with_roles(Usuario.objects.filter(activo=True), "recursos_humanos"), "Vacaciones aprobadas por supervisión", f"{item.empleado.nombre_apellido} tiene una solicitud pendiente.", item.id, "license_hr")
-        if owner: _notify([owner], "Actualización de vacaciones", "Tu supervisor aprobó la solicitud. Ahora será revisada por RR. HH.", item.id, "license_supervisor_result")
-    item.save()
-    return Response(SolicitudLicenciaSerializer(item).data)
+    with transaction.atomic():
+        item = get_object_or_404(SolicitudLicencia.objects.select_for_update(),pk=leave_id)
+        if item.empleado_id == request.user.empleado_id or item.empleado_id not in supervised_employee_ids(request.user) or item.estado != "Pendiente" or item.estado_supervisor not in {"Pendiente","Sin asignar","No requerido"}:
+            return Response({"detail": "license_not_available_for_supervisor"}, status=403)
+        item.estado_supervisor = payload.validated_data["decision"]
+        item.supervisor_resuelto_por = request.user.id
+        item.fecha_resolucion_supervisor = timezone.now()
+        item.observacion_supervisor = payload.validated_data.get("observation")
+        if item.estado_supervisor == "Rechazada":
+            item.estado, item.fecha_resolucion = "Rechazada", timezone.now()
+            _notify(resolution_recipients(item.empleado_id), "Licencia rechazada por supervisión", f"La solicitud de {item.empleado.nombre_apellido} fue rechazada por supervisión.", item.id, "license_supervisor_result")
+        else:
+            _notify(users_with_roles(Usuario.objects.filter(activo=True), "recursos_humanos"), "Licencia aprobada por supervisión", f"{item.empleado.nombre_apellido} tiene una solicitud pendiente de revisión por RRHH.", item.id, "license_hr")
+            _notify(Usuario.objects.filter(empleado_id=item.empleado_id,activo=True), "Actualización de licencia", "Tu supervisor aprobó la solicitud. Ahora será revisada por RRHH.", item.id, "license_supervisor_result")
+        item.save()
+        record(request,"licencias","resolver_supervisor",item.pk)
+    return Response(SolicitudLicenciaSerializer(item,context={"request":request}).data)
 
 
 @api_view(["POST"])
@@ -148,15 +155,24 @@ def resolver_rrhh(request, leave_id):
     item = SolicitudLicencia.objects.select_related("empleado", "tipo_licencia").filter(pk=leave_id).first()
     if not item:
         return Response({"detail": "license_not_found"}, status=status.HTTP_404_NOT_FOUND)
-    if item.estado != "Pendiente" or item.estado_supervisor not in {"Aprobada", "No requerido", "Sin asignar"}:
-        return Response({"detail": "license_not_ready_for_hr"}, status=status.HTTP_409_CONFLICT)
-    item.estado = payload.validated_data["decision"]
-    item.observacion_rrhh = payload.validated_data.get("observation")
-    item.aprobado_por, item.fecha_resolucion = request.user.id, timezone.now()
-    item.save()
-    owner = Usuario.objects.filter(empleado_id=item.empleado_id, activo=True).first()
-    if owner: _notify([owner], f"Licencia {item.estado.lower()}", f"Tu solicitud fue {item.estado.lower()} por RR. HH.", item.id, "license")
-    return Response(SolicitudLicenciaSerializer(item).data)
+    from vacaciones.services import is_vacation
+    if is_vacation(item.tipo_licencia.nombre):
+        from vacaciones.views import resolve_vacation
+        return resolve_vacation(request,leave_id)
+    get_object_or_404(operational(SolicitudLicencia.objects.all(),request),pk=leave_id)
+    if item.empleado_id == request.user.empleado_id:
+        return Response({"detail":"No podés resolver tu propia licencia."},status=403)
+    with transaction.atomic():
+        item = get_object_or_404(SolicitudLicencia.objects.select_for_update(),pk=leave_id)
+        if item.estado != "Pendiente" or item.estado_supervisor != "Aprobada":
+            return Response({"detail": "Primero debe aprobar la solicitud su supervisor."}, status=409)
+        item.estado = payload.validated_data["decision"]
+        item.observacion_rrhh = payload.validated_data.get("observation")
+        item.aprobado_por, item.fecha_resolucion = request.user.id, timezone.now()
+        item.save()
+        _notify(resolution_recipients(item.empleado_id), f"Licencia {item.estado.lower()}", f"La solicitud de {item.empleado.nombre_apellido} fue {item.estado.lower()} por RRHH.", item.id, "license")
+        record(request,"licencias","resolver_rrhh",item.pk)
+    return Response(SolicitudLicenciaSerializer(item,context={"request":request}).data)
 
 
 @api_view(["GET"])

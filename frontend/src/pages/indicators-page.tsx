@@ -1,7 +1,8 @@
+import { SectionCompanyFilter } from "../components/common/section-company-filter";
 import { useQuery } from "@tanstack/react-query";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useState } from "react";
-import { getAbsenceIndicators } from "../api/rrhh";
+import { getAbsenceIndicators, getOvertimeIndicators } from "../api/rrhh";
 import { getIndicatorTrend, getVacationIndicators } from "../api/indicators";
 
 type Series = { labels: string[]; values: number[] };
@@ -26,23 +27,27 @@ export function IndicatorsPage() {
   const [year, setYear] = useState(now.getFullYear());
   const [month, setMonth] = useState(now.getMonth() + 1);
   const [plant, setPlant] = useState("");
-  const [view, setView] = useState<"absence" | "trend" | "vacations">("absence");
+  const [view, setView] = useState<"absence" | "trend" | "vacations" | "overtime">("absence");
   const absence = useQuery({ queryKey: ["absence-indicators", year, month, plant], queryFn: () => getAbsenceIndicators(year, month, plant), enabled: view === "absence" });
   const trend = useQuery({ queryKey: ["indicator-trend", year, plant], queryFn: () => getIndicatorTrend(year, plant), enabled: view === "trend" });
   const vacations = useQuery({ queryKey: ["vacation-indicators", year, month, plant], queryFn: () => getVacationIndicators(year, month, plant), enabled: view === "vacations" });
-  const current = view === "absence" ? absence : view === "trend" ? trend : vacations;
+  const overtime = useQuery({queryKey:["overtime-indicators", year, month],queryFn:() => getOvertimeIndicators(year,month),enabled:view === "overtime"});
+  const current = view === "absence" ? absence : view === "trend" ? trend : view === "overtime" ? overtime : vacations;
   const data = absence.data;
   const vacation = vacations.data;
   return <section className="mx-auto max-w-7xl space-y-6">
     <header><p className="text-xs font-black uppercase tracking-widest text-talca-500">Gestión</p><h1 className="mt-2 text-3xl font-black">Indicadores</h1><p className="mt-2 text-neutral-500">Información consolidada de Recursos Humanos.</p></header>
-    <div className="flex flex-wrap gap-2" role="group" aria-label="Vista de indicadores">{([["absence", "Ausentismo"], ["trend", "Tendencia"], ["vacations", "Vacaciones"]] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={view === key} onClick={() => { setView(key); }} className={"rounded-xl border px-4 py-3 font-semibold " + (view === key ? "bg-talca-500 text-white" : "bg-white")}>{label}</button>)}</div>
+    <SectionCompanyFilter/>
+    <div className="flex flex-wrap gap-2" role="group" aria-label="Vista de indicadores">{([["absence", "Ausentismo"], ["overtime", "Horas extra"], ["vacations", "Vacaciones"]] as const).map(([key, label]) => <button key={key} type="button" aria-pressed={view === key || key === "absence" && view === "trend"} onClick={() => { setView(key); }} className={"rounded-xl border px-4 py-3 font-semibold " + (view === key || key === "absence" && view === "trend" ? "bg-talca-500 text-white" : "bg-white")}>{label}</button>)}</div>
+    {(view === "absence" || view === "trend") && <div className="flex gap-3" role="group" aria-label="Detalle de ausentismo"><button type="button" className="rounded-xl border bg-white px-4 py-2 text-sm" aria-pressed={view === "absence"} onClick={()=>{setView("absence");}}>Resumen del período</button><button type="button" className="rounded-xl border bg-white px-4 py-2 text-sm" aria-pressed={view === "trend"} onClick={()=>{setView("trend");}}>Tendencia anual</button></div>}
     <div className="grid gap-3 rounded-2xl border bg-white p-4 sm:grid-cols-3">
       <label className="text-sm font-semibold">Año<input aria-label="Año" type="number" min={2000} max={2200} value={year} onChange={e => { const value = Number(e.target.value); if (value >= 2000 && value <= 2200) setYear(value); }} className="mt-2 w-full rounded-xl border p-3"/></label>
       <label className="text-sm font-semibold">Mes<select aria-label="Mes" disabled={view === "trend"} value={month} onChange={e => { setMonth(Number(e.target.value)); }} className="mt-2 w-full rounded-xl border bg-white p-3"><option value={0}>Todo el año</option>{Array.from({ length: 12 }, (_, index) => <option key={index} value={index + 1}>{new Date(2026, index, 1).toLocaleDateString("es-AR", {month:"long"})}</option>)}</select></label>
-      <label className="text-sm font-semibold">Planta<input aria-label="Planta" value={plant} maxLength={150} placeholder="Todas las plantas" onChange={e => { setPlant(e.target.value); }} className="mt-2 w-full rounded-xl border p-3"/></label>
+      <label className="text-sm font-semibold">Planta<input aria-label="Planta" disabled={view === "overtime"} value={plant} maxLength={150} placeholder={view === "overtime" ? "Usar los filtros de empresa y región" : "Todas las plantas"} onChange={e => { setPlant(e.target.value); }} className="mt-2 w-full rounded-xl border p-3"/></label>
     </div>
     {current.isLoading && <p role="status">Cargando indicadores…</p>}
     {current.isError && <p role="alert" className="rounded-xl bg-talca-50 p-4 text-talca-600">{current.error.message}</p>}
+    {view === "overtime" && overtime.data && <><Metrics items={[["Horas registradas", overtime.data.hours], ["Personas", overtime.data.employees], ["Registros", overtime.data.records]]}/><p role="status" className="rounded-xl border p-4 text-sm">{overtime.data.notice}</p><div className="grid gap-5 lg:grid-cols-2"><Chart title="Horas por región" series={{labels:Object.keys(overtime.data.by_region).map(key => key === "cuyo" ? "Cuyo" : key === "salta" ? "Salta" : "Sin región"),values:Object.values(overtime.data.by_region)}}/><Chart title="Horas por sector" horizontal series={{labels:Object.keys(overtime.data.by_sector),values:Object.values(overtime.data.by_sector)}}/></div></>}
     {view === "absence" && data && <>
       <Metrics items={[["Empleados activos", data.active_employees], ["Con ausencias", data.absent_employees], ["Días hábiles", data.absent_workdays], ["Tasa de ausentismo", data.rate.toFixed(2) + "%"], ["Injustificadas", data.unjustified_days], ["Promedio por persona", data.average_per_absent_employee.toFixed(1)]]}/>
       <div className="grid gap-5 lg:grid-cols-2"><Chart title="Ausencias por categoría" series={data.categories}/><Chart title="Empleados con más días de ausencia" series={data.people} horizontal/><Chart title="Tasa de ausentismo por área (%)" series={data.areas} horizontal/><Chart title="Ausencias por día de la semana" series={data.weekdays}/></div>

@@ -23,9 +23,9 @@ from django.utils import timezone
 from django.core.files.uploadedfile import SimpleUploadedFile
 from reportlab.pdfgen import canvas
 from werkzeug.security import generate_password_hash
-from licencias.models import EmpleadoLegacy
+from licencias.models import EmpleadoLegacy, TipoLicencia
 from empleados.models import Empleado
-from usuarios.models import Rol, Usuario, UsuarioRol
+from usuarios.models import Rol, Usuario, UsuarioRol, PermisoUsuario
 from perfil.models import Empresa
 from documentos.models import TipoDocumento, Documento, Recibo
 from documentos.files import save_document
@@ -62,16 +62,18 @@ def main():
         admin_role = Rol.objects.create(nombre="administrador")
         manager_role = Rol.objects.create(nombre="gerencia")
         west = Empresa.objects.create(nombre="Oeste")
-        consulting = Empresa.objects.create(nombre="Consultora")
+        consulting = Empresa.objects.create(nombre="Consultora Officient")
+        oelsas = Empresa.objects.create(nombre="Oelsas")
         employee = EmpleadoLegacy.objects.create(nombre_apellido="Persona Sintética", dni="SYNTHETIC-1", legajo="SYNTHETIC-1", estado="Activo")
         employee.empresa_id = west.pk
+        employee.plaza = 'Mendoza'
         personal_day = timezone.localdate() + timedelta(days=5)
         work_day = timezone.localdate() + timedelta(days=10)
         employee.fecha_nacimiento = date(1988, personal_day.month, personal_day.day)
         employee.fecha_ingreso = date(2018, work_day.month, min(work_day.day, 28))
-        employee.save(update_fields=["empresa_id", "fecha_nacimiento", "fecha_ingreso"])
-        EmpleadoLegacy.objects.create(nombre_apellido="Otra Persona Sintética", dni="SYNTHETIC-2", legajo="SYNTHETIC-2", estado="Activo", empresa_id=consulting.pk)
-        Empleado.objects.create(id_usuario=2, cod_usuario="synthetic-other", numero_legajo="SYNTHETIC-2", nombre="Otra Persona", apellido="Sintética", nombre_completo="Otra Persona Sintética", empresa=str(consulting.pk))
+        employee.save(update_fields=["empresa_id", "fecha_nacimiento", "fecha_ingreso", "plaza"])
+        EmpleadoLegacy.objects.create(nombre_apellido="Otra Persona Sintética", dni="SYNTHETIC-2", legajo="SYNTHETIC-2", estado="Activo", empresa_id=oelsas.pk, plaza='Salta')
+        Empleado.objects.create(id_usuario=2, cod_usuario="synthetic-other", numero_legajo="SYNTHETIC-2", nombre="Otra Persona", apellido="Sintética", nombre_completo="Otra Persona Sintética", empresa=str(oelsas.pk))
         source_employee = Empleado.objects.create(id_usuario=1, cod_usuario="synthetic",
             numero_legajo="SYNTHETIC-1", nombre="Persona", apellido="Sintética",
             nombre_completo="Persona Sintética", fecha_ingreso=date(2019, 1, 1), presente_en_origen=True)
@@ -82,8 +84,31 @@ def main():
         dual = Usuario.objects.create(usuario="synthetic-dual", rol=manager_role, nombre_mostrar="Persona Sintética",
             password=generate_password_hash("Synthetic!2026"), activo=True, creado_en=now)
         UsuarioRol.objects.create(usuario=dual, rol=hr_role, creado_en=now)
+        # Lista nominal histórica: ahora permite Oeste + Oelsas, sin cuentas reales.
+        settings.WEST_ONLY_MANAGEMENT_USERS = [*settings.WEST_ONLY_MANAGEMENT_USERS, "synthetic-west-only"]
+        west_only = Usuario.objects.create(usuario="synthetic-west-only",rol=manager_role,nombre_mostrar="Gerencia Oeste Sintética",
+            password=generate_password_hash("Synthetic!2026"),activo=True,creado_en=now)
+        UsuarioRol.objects.create(usuario=west_only,rol=hr_role,creado_en=now)
+        TipoLicencia.objects.create(nombre="Vacaciones",activo=True,requiere_adjunto=False)
+        TipoLicencia.objects.create(nombre="Licencia sintética",activo=True,requiere_adjunto=False)
+        managed_employee=EmpleadoLegacy.objects.get(dni="SYNTHETIC-2")
+        managed_employee.fecha_ingreso=date(2015,1,1)
+        managed_employee.save(update_fields=["fecha_ingreso"])
+        manager = Usuario.objects.create(usuario="synthetic-manager",rol=manager_role,empleado_id=managed_employee.pk,
+            empleado2_id=Empleado.objects.get(id_usuario=2).pk,nombre_mostrar="Gerente Sintético",activo=True,
+            password=generate_password_hash("Synthetic!2026"),creado_en=now)
+        # Autorización sintética explícita de RRHH, no una habilitación de producción.
+        from core.access import MODULES
+        for module in MODULES:
+            PermisoUsuario.objects.create(usuario=manager, modulo=module, accion="consultar", permitido=True, actualizado_en=now)
+        for action in ("crear", "editar", "exportar"):
+            PermisoUsuario.objects.create(usuario=manager, modulo="vacaciones", accion=action, permitido=True, actualizado_en=now)
+        # Aprobación de licencias habilitada expresamente sólo para esta cuenta sintética.
+        PermisoUsuario.objects.create(usuario=manager,modulo='licencias',accion='editar',permitido=True,actualizado_en=now)
+        PermisoUsuario.objects.create(usuario=manager,modulo='notificaciones',accion='crear',permitido=True,actualizado_en=now)
         hr = Usuario.objects.get(usuario="synthetic-hr")
         kind = TipoDocumento.objects.create(nombre="Recibo de sueldo", creado_en=now)
+        TipoDocumento.objects.create(nombre="Constancia sintética",creado_en=now)
         output = BytesIO()
         pdf = canvas.Canvas(output, invariant=1)
         pdf.drawString(50, 700, "Synthetic offline receipt - no real employee data")

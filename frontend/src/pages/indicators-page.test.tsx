@@ -1,11 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { getAbsenceIndicators } from "../api/rrhh";
+import { getAbsenceIndicators, getOvertimeIndicators } from "../api/rrhh";
 import { getIndicatorTrend, getVacationIndicators } from "../api/indicators";
 import { IndicatorsPage } from "./indicators-page";
 
-vi.mock("../api/rrhh", () => ({ getAbsenceIndicators: vi.fn() }));
+vi.mock("../api/rrhh", () => ({ getAbsenceIndicators: vi.fn(), getOvertimeIndicators: vi.fn() }));
 vi.mock("../api/indicators", () => ({ getIndicatorTrend: vi.fn(), getVacationIndicators: vi.fn() }));
 // El layout de gráficos se verifica visualmente; aquí se comprueba el flujo de datos.
 vi.mock("recharts", () => ({
@@ -34,6 +34,7 @@ afterEach(() => { cleanup(); });
 
 test("presenta los cuatro gráficos y el detalle de ausentismo", async () => {
   show();
+  expect(within(screen.getByRole('group',{name:'Vista de indicadores'})).getAllByRole('button').map(button=>button.textContent)).toEqual(['Ausentismo','Horas extra','Vacaciones']);
   expect(await screen.findByRole("heading", { name: "Ausencias por categoría" })).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Empleados con más días de ausencia" })).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Tasa de ausentismo por área (%)" })).toBeInTheDocument();
@@ -43,7 +44,7 @@ test("presenta los cuatro gráficos y el detalle de ausentismo", async () => {
 
 test("consulta tendencia y vacaciones desde sus pestañas", async () => {
   show();
-  fireEvent.click(screen.getByRole("button", { name: "Tendencia" }));
+  fireEvent.click(screen.getByRole("button", { name: "Tendencia anual" }));
   expect(await screen.findByRole("heading", { name: "Tasa de ausentismo mensual (%)" })).toBeInTheDocument();
   expect(screen.getByLabelText("Mes")).toBeDisabled();
   fireEvent.click(screen.getByRole("button", { name: "Vacaciones" }));
@@ -63,4 +64,14 @@ test("no oculta un error de permisos bajo gráficos vacíos", async () => {
   vi.mocked(getAbsenceIndicators).mockRejectedValue(new Error("No tenés permiso para consultar indicadores"));
   show();
   expect(await screen.findByRole("alert")).toHaveTextContent("No tenés permiso");
+});
+
+test("horas extra muestra cantidades regionales sin inventar importes", async () => {
+  vi.mocked(getOvertimeIndicators).mockResolvedValue({year:2026,month:12,hours:5,employees:2,records:3,by_region:{cuyo:2,salta:3},by_sector:{Producción:5},amount:null,notice:"Importe pendiente de validar con RRHH."});
+  show();
+  fireEvent.click(screen.getByRole("button",{name:"Horas extra"}));
+  expect(await screen.findByRole("heading",{name:"Horas por región"})).toBeInTheDocument();
+  expect(screen.getByRole("heading",{name:"Horas por sector"})).toBeInTheDocument();
+  expect(screen.getByRole("status")).toHaveTextContent("Importe pendiente");
+  expect(screen.getByLabelText("Planta")).toBeDisabled();
 });

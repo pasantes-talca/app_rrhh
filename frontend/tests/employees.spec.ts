@@ -1,17 +1,20 @@
 import { expect, test } from "@playwright/test";
 
-test("RRHH da de alta una ficha operativa desde el celular y conserva los datos al recargar", async ({ page }) => {
+test("RRHH con Gerencia da de alta una ficha fuera del filtro y conserva los datos al recargar", async ({ page }) => {
   const errors: string[] = [];
   page.on("response", response => { if (response.status() >= 500) errors.push(response.url()); });
   await page.goto("/login");
-  await page.getByLabel("Usuario", { exact: true }).fill("synthetic-hr");
+  await page.getByLabel("Usuario", { exact: true }).fill("synthetic-dual");
   await page.getByLabel("Contraseña", { exact: true }).fill("Synthetic!2026");
   await page.getByRole("button", { name: "Ingresar", exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/empleados");
   // Un alta puede pertenecer a otra empresa que la selección de consulta actual.
-  await page.getByLabel("Filtrar por empresa").selectOption("pcm");
-  await expect(page.getByText("No encontramos empleados", { exact: true })).toBeVisible();
+  await page.getByLabel("Filtrar por empresas").click();
+  await page.getByRole('checkbox', {name:'Oelsas'}).check();
+  await expect(page.getByRole('link', {name:'Otra Persona Sintética',exact:true})).toBeVisible();
+  await expect(page.getByRole('link', {name:'Persona Sintética',exact:true})).toHaveCount(0);
+  await page.getByLabel("Filtrar por empresas").click();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "Agregar empleado", exact: true }).click();
   await page.getByLabel("Nombre y apellido", { exact: false }).fill("Alta Sintética de RRHH");
@@ -31,7 +34,10 @@ test("RRHH da de alta una ficha operativa desde el celular y conserva los datos 
   await expect(page.getByRole("heading", { name: "Alta Sintética de RRHH", exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBeFalsy();
   await page.goto("/empleados");
-  await page.getByLabel("Filtrar por empresa").selectOption("oeste");
+  await page.getByLabel("Filtrar por empresas").click();
+  await page.getByRole('button', {name:'Quitar filtro', exact:true}).click();
+  await expect(page.getByRole('checkbox', {name:'Oeste',exact:true})).toBeEnabled();
+  await page.getByRole('checkbox', {name:'Oeste',exact:true}).check();
   await expect(page.getByRole("link", { name: "Alta Sintética de RRHH", exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });

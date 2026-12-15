@@ -15,7 +15,7 @@ from usuarios.roles import users_with_roles
 from .models import HoraExtra
 from .serializers import ClearSerializer, DecisionSerializer, DeleteSerializer, ManualSerializer
 from .services import notify, view
-from .reports import export_workbook, import_report
+from .reports import export_archive, import_report
 
 MANAGEMENT = {"administrador", "recursos_humanos"}
 
@@ -114,6 +114,6 @@ def exportar(request):
     records = [row for row in rows if not row.cargador or row.cargador.rol.nombre != "empleado" or row.estado == "Aprobado"]
     if not records:
         return Response({"detail": "No hay registros para exportar."}, status=404)
-    response = FileResponse(export_workbook(records), as_attachment=True, filename=f"HorasExtra_{timezone.localdate():%Y%m%d}.xlsx")
+    response = FileResponse(export_archive(records), as_attachment=True, filename=f"HorasExtra_{timezone.localdate():%Y%m%d}.zip", content_type="application/zip")
     response["Cache-Control"] = "no-store"
     return response

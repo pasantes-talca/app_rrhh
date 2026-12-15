@@ -33,7 +33,7 @@ class CompanyAndRolesTests(OfflineTestCase):
         self.fallback_source = Empleado.objects.create(id_usuario=504, cod_usuario="fallback", nombre="Variante", empresa=str(self.west_duplicate.pk))
         self.dual = self.make_user("synthetic-dual", "gerencia")
         UsuarioRol.objects.create(usuario=self.dual, rol=self.roles["recursos_humanos"], creado_en=timezone.now())
-        self.login(self.hr)
+        self.login(self.dual)
 
     def select(self, company):
         response = self.post("/api/v1/company-scope", {"company": company})
@@ -41,9 +41,78 @@ class CompanyAndRolesTests(OfflineTestCase):
 
     def test_filter_options_and_invalid_selection(self):
         response = self.client.get("/api/v1/company-scope").json()
-        self.assertEqual([row["value"] for row in response["companies"]], ["oeste", "consultora", "pcm", "oelsa"])
+        self.assertEqual({row["value"]:row["label"] for row in response["companies"]},
+                         {str(self.west.pk):"Oeste",str(self.west_duplicate.pk):"OESTE",str(self.consulting.pk):"Consultora"})
         self.assertEqual(self.post("/api/v1/company-scope", {"company": "arbitrary-sql"}).status_code, 400)
         self.assertEqual(self.client.get("/api/v1/employees?company=invalid").status_code, 400)
+
+    def test_plaza_combines_with_companies_and_preserves_independent_selection(self):
+        self.employee.plaza = 'MENDOZA'
+        self.employee.save()
+        self.extra.plaza = 'Salta'
+        self.extra.save()
+        self.other_employee.plaza, self.other_employee.provincia = 'Mendoza', 'Salta'
+        self.other_employee.save()
+        response = self.post('/api/v1/company-scope', {'companies':['oeste'], 'plaza':'salta'})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['selected_plaza'], 'salta')
+        self.assertEqual([r['id'] for r in self.client.get('/api/v1/employees').json()['items']], [self.extra.pk])
+        self.assertEqual(self.client.get('/api/v1/dashboard').json()['counts']['active_employees'], 1)
+        self.post('/api/v1/company-scope', {'plaza':'mendoza'})
+        self.assertEqual(self.client.get('/api/v1/company-scope').json()['selected'], ['oeste'])
+        self.assertEqual([r['id'] for r in self.client.get('/api/v1/employees').json()['items']], [self.employee.pk])
+        self.post('/api/v1/company-scope', {'companies':[]})
+        self.assertEqual(self.client.get('/api/v1/company-scope').json()['selected_plaza'], 'mendoza')
+        self.assertEqual(self.client.get('/api/v1/employees').json()['total'], 2)
+        self.post('/api/v1/company-scope', {'plaza':''})
+        self.assertEqual(self.client.get('/api/v1/employees').json()['total'], 3)
+
+    def test_plaza_filters_linked_source_records_without_guessing_from_address(self):
+        self.employee.plaza = 'Mendoza'
+        self.employee.save()
+        self.other_employee.plaza = 'Salta'
+        self.other_employee.save()
+        from types import SimpleNamespace
+        from core.company_scope import source_employees
+        request = SimpleNamespace(user=self.dual, query_params={}, session={'company_scope':['oeste'], 'plaza_scope':'mendoza'})
+        self.assertEqual(list(source_employees(request).values_list('pk', flat=True)), [self.source.pk])
+        request.session['plaza_scope'] = 'salta'
+        self.assertFalse(source_employees(request).exists())
+        request.session['company_scope'] = []
+        self.assertEqual(list(source_employees(request).values_list('pk', flat=True)), [self.other_source.pk])
+
+    def test_plaza_permissions_and_invalid_values(self):
+        self.assertEqual(self.post('/api/v1/company-scope', {'plaza':'invalid'}).status_code, 400)
+        self.assertEqual(self.client.get('/api/v1/employees?plaza=invalid').status_code, 400)
+        self.login(self.owner)
+        self.assertEqual(self.post('/api/v1/company-scope', {'plaza':'salta'}).status_code, 403)
+        self.assertEqual(self.client.get('/api/v1/employees?plaza=salta').status_code, 403)
+
+    def test_multiple_companies_are_unioned_and_can_be_removed(self):
+        bakim = Empresa.objects.create(nombre='Consultora Bakim')
+        self.other_employee.empresa_id = bakim.pk
+        self.other_employee.save()
+        response = self.post('/api/v1/company-scope', {'companies': ['oeste', 'consultora_bakim']})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['selected'], ['oeste', 'consultora_bakim'])
+        self.assertEqual(self.client.get('/api/v1/employees').json()['total'], 3)
+        self.assertEqual(self.client.get('/api/v1/dashboard').json()['counts']['active_employees'], 3)
+        self.assertEqual(self.client.get('/api/v1/company-scope').json()['selected'], ['oeste', 'consultora_bakim'])
+        self.post('/api/v1/company-scope', {'companies': ['consultora_bakim']})
+        self.assertEqual(self.client.get('/api/v1/employees').json()['total'], 1)
+        self.post('/api/v1/company-scope', {'companies': []})
+        self.assertEqual(self.client.get('/api/v1/employees').json()['total'], 3)
+
+    def test_multiple_scope_validation_permissions_and_legacy_session(self):
+        for body in ({'companies': ['invalid']}, {'companies': 'oeste'}, {'companies': [], 'company': 'oeste'}, {}):
+            self.assertEqual(self.post('/api/v1/company-scope', body).status_code, 400)
+        self.select('oeste')
+        self.assertEqual(self.client.get('/api/v1/company-scope').json()['selected'], ['oeste'])
+        self.select('pcm')
+        self.assertEqual(self.client.get('/api/v1/company-scope').json()['selected'], ['pcm'])
+        self.login(self.owner)
+        self.assertEqual(self.post('/api/v1/company-scope', {'companies': ['oeste']}).status_code, 403)
+        self.assertEqual(self.client.get('/api/v1/employees?companies=oeste').status_code, 403)
 
     def test_source_filter_uses_linked_employee_company_before_stale_text(self):
         self.select("oeste")
@@ -54,10 +123,36 @@ class CompanyAndRolesTests(OfflineTestCase):
         self.select("")
         self.assertEqual(self.client.get("/api/v1/employees").json()["total"], 3)
 
+    def test_consultants_with_company_are_visible_in_directory(self):
+        officient = Empresa.objects.create(nombre="CONSULTORA OFFICIENT")
+        bakim = Empresa.objects.create(nombre="Consultora Bakim")
+        self.employee.empresa_id = officient.pk
+        self.employee.save()
+        self.extra.empresa_id = bakim.pk
+        self.extra.save()
+        self.select("consultora_officient")
+        self.assertEqual(self.client.get("/api/v1/employees").json()["total"], 1)
+        self.select("consultora_bakim")
+        self.assertEqual(self.client.get("/api/v1/employees").json()["total"], 1)
+        self.select("consultora")
+        self.assertEqual(self.client.get("/api/v1/employees").json()["total"], 3)
+
+    def test_oelsas_includes_legacy_spelling_without_guessing_unassigned_people(self):
+        first = Empresa.objects.create(nombre="OELSA")
+        second = Empresa.objects.create(nombre="OELSAS")
+        self.employee.empresa_id = first.pk
+        self.employee.save()
+        self.extra.empresa_id = second.pk
+        self.extra.save()
+        self.other_employee.empresa_id = None
+        self.other_employee.save()
+        self.select("oelsa")
+        self.assertEqual({r["id"] for r in self.client.get("/api/v1/employees").json()["items"]}, {self.employee.pk, self.extra.pk})
+
     def test_source_scope_still_prefers_linked_operational_company(self):
         from types import SimpleNamespace
         from core.company_scope import source_employees
-        request = SimpleNamespace(user=self.hr, query_params={"company": "oeste"}, session={})
+        request = SimpleNamespace(user=self.dual, query_params={"company": "oeste"}, session={})
         self.assertEqual(set(source_employees(request).values_list("pk", flat=True)), {self.source.pk, self.fallback_source.pk})
 
     def test_duplicate_company_names_are_grouped_and_unassigned_not_guessed(self):
@@ -97,7 +192,7 @@ class CompanyAndRolesTests(OfflineTestCase):
         HoraExtra.objects.create(empleado=self.other_employee, cargador=self.hr, fecha=date(2026, 1, 5), cantidad_horas=3, estado="Aprobado", creado_en=timezone.now())
         self.select("oeste")
         self.assertEqual([row["id"] for row in self.client.get("/api/v1/overtime").json()["items"]], [first.pk])
-        with patch("horas_extra.views.export_workbook", return_value=BytesIO(b"synthetic")) as export:
+        with patch("horas_extra.views.export_archive", return_value=BytesIO(b"synthetic")) as export:
             response = self.client.get("/api/v1/overtime/export")
         self.assertEqual(response.status_code, 200)
         response.close()

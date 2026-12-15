@@ -24,6 +24,8 @@ class ProfileTests(OfflineTestCase):
         value = self.profile()
         for key in ("username", "has_photo", "employee_id", "source_employee2"):
             value.pop(key)
+        from .columns import EDITABLE_EXTRA
+        value['employee_data'] = {key: val for key, val in value['employee_data'].items() if key in EDITABLE_EXTRA}
         value.update(changes)
         return self.client.put("/api/v1/profile", value, format="json", **self.headers)
 

@@ -14,7 +14,7 @@ from usuarios.permissions import GestionPersonas
 from core.validation import query_int
 
 from licencias.models import EmpleadoLegacy
-from core.company_scope import operational
+from core.company_scope import assigned_employees, scoped_employees
 from core.access import require
 from core.audit import record
 from .serializers import EmpleadoAltaSerializer, EmpleadoDetalleSerializer, EmpleadoListaSerializer, catalog_context
@@ -37,7 +37,13 @@ def listar(request):
     query = request.query_params.get("q", "").strip()
     page_number = query_int(request, "page", 1, 1, 1000000)
     page_size = query_int(request, "page_size", 30, 1, 100)
-    queryset = operational(EmpleadoLegacy.objects.all(), request, "pk").order_by("nombre_apellido", "id")
+    include_unassigned = request.query_params.get("include_unassigned") == "true"
+    queryset = (scoped_employees(request) if include_unassigned else assigned_employees(request)).order_by("nombre_apellido", "id")
+    state = request.query_params.get("state", "")
+    if state:
+        if state not in {"Activo", "Inactivo", "Baja"}:
+            raise serializers.ValidationError({"state": "Estado laboral inválido."})
+        queryset = queryset.filter(estado=state)
     if query:
         queryset = queryset.filter(
             Q(nombre_apellido__icontains=query)
@@ -57,12 +63,12 @@ def listar(request):
 @api_view(["GET"])
 @permission_classes([GestionPersonas])
 def detalle(request, employee_id):
-    employee = get_object_or_404(operational(EmpleadoLegacy.objects.all(), request, "pk"), pk=employee_id)
+    employee = get_object_or_404(scoped_employees(request), pk=employee_id)
     return Response(EmpleadoDetalleSerializer(employee, context=catalog_context()).data)
 
 
 class EmploymentStatusInput(serializers.Serializer):
-    estado = serializers.ChoiceField(choices=["Activo", "Baja"])
+    estado = serializers.ChoiceField(choices=["Activo", "Inactivo", "Baja"])
 
 
 @api_view(["PATCH"])
@@ -73,18 +79,18 @@ def cambiar_estado(request, employee_id):
     payload.is_valid(raise_exception=True)
     estado = payload.validated_data["estado"]
     # Respetar la selección de empresa, sin JOIN en el bloqueo PostgreSQL.
-    get_object_or_404(operational(EmpleadoLegacy.objects.all(), request, "pk"), pk=employee_id)
+    get_object_or_404(scoped_employees(request), pk=employee_id)
     with transaction.atomic():
         linked = list(Usuario.objects.select_for_update().filter(empleado_id=employee_id).order_by("pk"))
         employee = get_object_or_404(EmpleadoLegacy.objects.select_for_update(), pk=employee_id)
-        if estado == "Baja" and any(user.pk == request.user.pk or user.cuenta_protegida or user.rol.nombre == "administrador" for user in linked):
+        if estado != "Activo" and any(user.pk == request.user.pk or user.cuenta_protegida or user.rol.nombre == "administrador" for user in linked):
             raise PermissionDenied("No podés dar de baja tu propia ficha ni una cuenta protegida desde aquí.")
         if employee.estado != estado:
             employee.estado = estado
             employee.actualizado_en = timezone.now()
             employee.save(update_fields=["estado", "actualizado_en"])
-            if estado == "Baja":
+            if estado != "Activo":
                 for user in linked:
-                    close_user_sessions(user.pk, request.user.pk, "Baja del empleado")
-            record(request, "empleados", "empleado_baja" if estado == "Baja" else "empleado_alta", employee.pk)
+                    close_user_sessions(user.pk, request.user.pk, "Baja del empleado" if estado == "Baja" else "Empleado inactivo")
+            record(request, "empleados", {"Baja":"empleado_baja", "Inactivo":"empleado_inactivo", "Activo":"empleado_alta"}[estado], employee.pk)
     return Response(EmpleadoDetalleSerializer(employee, context=catalog_context()).data)

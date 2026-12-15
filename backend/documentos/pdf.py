@@ -2,7 +2,7 @@
 from io import BytesIO
 from xml.sax.saxutils import escape
 
-def signed_copy(source, name, signed_at, response, reference):
+def signed_copy(source, name, signed_at, response, reference, method="passkey"):
     from pypdf import PdfReader, PdfWriter
     from reportlab.pdfgen import canvas
     from reportlab.lib.styles import ParagraphStyle
@@ -38,7 +38,7 @@ def signed_copy(source, name, signed_at, response, reference):
     pen.setFillColorRGB(.25, .25, .25)
     y = band - 34 - name_height
     for line in (
-        'Firma electrónica · Identidad verificada con passkey',
+        'Confirmación nominal · Sesión autenticada' if method == "name" else 'Firma electrónica · Identidad verificada con passkey',
         f'{signed_at:%d/%m/%Y %H:%M:%S} UTC · {response}',
         f'Constancia {reference}',
     ):

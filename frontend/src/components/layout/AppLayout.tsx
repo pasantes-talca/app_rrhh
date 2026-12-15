@@ -1,7 +1,6 @@
 import { hasRole, roleLabel } from "../../lib/roles";
-import { CompanyFilter } from "../common/company-filter";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Activity, Bell, Building2, CalendarDays, CalendarX2, ChevronDown, Clock3, FileText, LayoutDashboard, LogOut, Megaphone, Menu, Moon, ReceiptText, Send, Settings, ShieldAlert, ShieldCheck, Sun, UserRound, Users, X } from "lucide-react";
+import { Activity, Bell, BookOpen, Building2, CalendarDays, CalendarX2, ChevronDown, Clock3, FileText, LayoutDashboard, LogOut, Megaphone, Menu, Moon, ReceiptText, Send, Settings, ShieldAlert, ShieldCheck, Sun, UserRound, Users, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { cn } from "../../lib/utils";
@@ -22,10 +21,11 @@ export function AppLayout() {
   const closeSession = useMutation({ mutationFn: logout, onSuccess: () => { queryClient.clear(); void navigate("/login", { replace: true }); } });
   const role = roleLabel(session.data);
   const management = hasRole(session.data, "administrador", "recursos_humanos");
-  const canFilterCompany = !session.data?.must_change_password && hasRole(session.data, "administrador", "recursos_humanos", "gerencia");
+  const canFilterCompany = !session.data?.must_change_password && hasRole(session.data, "gerencia");
   const links = [
     { to: "/", label: "Inicio", icon: LayoutDashboard },
     { to: "/estructura", label: "Estructura organizacional", icon: Building2 },
+    { to: "/manual-del-trabajador", label: "Manual del trabajador", icon: BookOpen },
     { to: "/vacaciones", label: management || hasRole(session.data, "gerencia") ? "Vacaciones" : "Mis vacaciones", icon: Sun },
     ...(hasRole(session.data, "administrador", "gerencia") ? [{ to: "/indicadores", label: "Indicadores", icon: Activity }] : []),
     ...(hasRole(session.data, "administrador", "recursos_humanos", "gerencia") ? [{ to: "/ausentismo", label: "Ausentismo", icon: CalendarX2 }] : []),
@@ -87,7 +87,7 @@ export function AppLayout() {
         <div className="topbar-spacer"/>
         <div className="native-dropdown">
           <button className="notification-button" aria-label={`Notificaciones: ${String(unread)} sin leer`} aria-expanded={notificationsOpen} onClick={() => { setNotificationsOpen(!notificationsOpen); setUserOpen(false); }}><Bell size={18}/>{unread > 0 && <span>{unread < 100 ? unread : "99+"}</span>}</button>
-          {notificationsOpen && <div className="native-popover notification-dropdown"><div className="notification-dropdown-head"><div><strong>Notificaciones</strong><small>{unread} sin leer</small></div><NavLink to="/notificaciones" onClick={() => { setNotificationsOpen(false); }}>Ver todas</NavLink></div>{notifications.data?.slice(0,5).map(item => <NavLink key={item.id} to="/notificaciones" onClick={() => { setNotificationsOpen(false); }}><strong>{item.title}</strong><small className="block">{item.message}</small></NavLink>)}{!notifications.data?.length && <p className="p-4 text-sm">No tenés notificaciones nuevas.</p>}</div>}
+          {notificationsOpen && <div className="native-popover notification-dropdown"><div className="notification-dropdown-head"><div><strong>Notificaciones</strong><small>{unread} sin leer</small></div><NavLink to="/notificaciones" onClick={() => { setNotificationsOpen(false); }}>Ver todas</NavLink></div>{notifications.data?.slice(0,5).map(item => <NavLink key={item.id} to="/notificaciones" onClick={() => { setNotificationsOpen(false); }}><strong>{item.title}</strong><small className="block">{item.kind === "cambio_perfil_rrhh" ? "Un empleado actualizó sus datos. Abrí el aviso para ver los cambios." : item.message}</small></NavLink>)}{!notifications.data?.length && <p className="p-4 text-sm">No tenés notificaciones nuevas.</p>}</div>}
         </div>
         <div className="native-dropdown">
           <button className="user-menu" aria-label="Menú de usuario" aria-expanded={userOpen} onClick={() => { setUserOpen(!userOpen); setNotificationsOpen(false); }}><span className="user-avatar">{(session.data?.display_name ?? session.data?.username ?? "U").slice(0,1).toUpperCase()}</span><span className="user-copy"><strong>{session.data?.display_name ?? session.data?.username}</strong><small>{role}</small></span><ChevronDown size={12}/></button>
@@ -95,7 +95,7 @@ export function AppLayout() {
         </div>
         <button type="button" className="theme-toggle topbar-theme-toggle" aria-label={darkMode ? "Activar modo claro" : "Activar modo oscuro"} aria-pressed={darkMode} onClick={() => { setDarkMode(!darkMode); }}>{darkMode ? <Sun size={16}/> : <Moon size={16}/>}<span>{darkMode ? "Modo claro" : "Modo oscuro"}</span></button>
       </header>
-      <main className={cn("main-content original-native-page", location.pathname !== "/" && "portal-module")} data-section={location.pathname.split("/")[1]}>{canFilterCompany && [ "/empleados", "/vacaciones", "/licencias", "/ausentismo", "/indicadores", "/horas-extra", "/sanciones", "/documentos", "/recibos"].includes(location.pathname) && <CompanyFilter/>}<Outlet context={{darkMode, canFilterCompany}}/></main>
+      <main className={cn("main-content original-native-page", location.pathname !== "/" && "portal-module")} data-section={location.pathname.split("/")[1]}><Outlet context={{darkMode, canFilterCompany}}/></main>
     </div>
   </div>;
 }

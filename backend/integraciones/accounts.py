@@ -4,6 +4,8 @@ from empleados.models import Empleado
 from licencias.models import EmpleadoLegacy
 from usuarios.models import Rol, Usuario
 from usuarios.passwords import hash_password
+from core.personnel_policy import EXTERNAL_COMPANIES, external_query
+from perfil.models import Empresa
 from .trilay_source import USERNAME_OVERRIDES, _text
 
 
@@ -22,7 +24,13 @@ def ensure_accounts(initial_password, *, operational_links=None):
     linked = {user.empleado2_id: user for user in users if user.empleado2_id}
     unlinked = {user.empleado_id: user for user in users if user.empleado_id and not user.empleado2_id and user.rol_id == role.pk}
     usernames = {user.usuario.lower(): user.pk for user in users}
-    result = {"cuentas_creadas": 0, "cuentas_vinculadas": 0, "usuarios_actualizados": 0, "conflictos_usuario": 0}
+    external_ids = set(EmpleadoLegacy.objects.filter(external_query()).values_list("pk", flat=True))
+    classified_ids = set(EmpleadoLegacy.objects.exclude(empresa_id=None).values_list("pk", flat=True))
+    external_names = {value.casefold() for value in EXTERNAL_COMPANIES}
+    external_company_ids = {str(pk) for pk, name in Empresa.objects.values_list("pk", "nombre")
+                            if (name or "").casefold() in external_names}
+    result = {"cuentas_creadas": 0, "cuentas_vinculadas": 0, "usuarios_actualizados": 0, "conflictos_usuario": 0,
+              "consultoras_sin_cuenta": 0}
     for employee in Empleado.objects.filter(presente_en_origen=True).order_by("pk"):
         username = USERNAME_OVERRIDES.get(employee.id_usuario, _text(employee.cod_usuario))
         if not username:
@@ -35,6 +43,17 @@ def ensure_accounts(initial_password, *, operational_links=None):
                 if value:
                     candidates.update(identities[field].get(value, set()))
             user = unlinked.get(next(iter(candidates))) if len(candidates) == 1 else None
+        # La ficha maestra es la autoridad. Sin vínculo maestro, comprobar la
+        # empresa de origen; nunca crear credenciales para ambas consultoras.
+        master_id = (user.empleado_id if user else None) or operational_links.get(employee.id_usuario)
+        if master_id is None and len(candidates) == 1:
+            master_id = next(iter(candidates))
+        external = master_id in external_ids if master_id in classified_ids else (
+            bool(candidates & external_ids) or
+            (_text(employee.empresa) or '').casefold() in external_names or _text(employee.empresa) in external_company_ids)
+        if external:
+            result["consultoras_sin_cuenta"] += 1
+            continue
         if username.lower() in usernames and (user is None or usernames[username.lower()] != user.pk):
             result["conflictos_usuario"] += 1
             continue

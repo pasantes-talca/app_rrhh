@@ -1,4 +1,10 @@
-import { type Organization, getOrganization, request } from "./rrhh";
+import { type Organization, type OrganizationTeam, getOrganization, request } from "./rrhh";
+
+type ChartTeam = [string,string[]] | [string,string[],ChartTeam[]];
+function editableTeam(team:OrganizationTeam):ChartTeam {
+  const result:[string,string[]]=[team.title,team.members.map(name=>name.trim()).filter(Boolean)];
+  return team.children?.length ? [...result,team.children.map(editableTeam)] : result;
+}
 
 export function editableChart(value: Organization) {
   return {
@@ -7,13 +13,13 @@ export function editableChart(value: Organization) {
     areas: value.areas.map(area => ({
       nombre: area.name, color: area.color, icono: area.icon,
       responsable: [area.manager.title, area.manager.name],
-      equipos: area.teams.map(team => [team.title, team.members.map(name => name.trim()).filter(Boolean)]),
+      equipos: area.teams.map(editableTeam),
     })),
   };
 }
 
 export async function saveOrganization(value: Organization) {
-  const response = await request("/api/v1/organization", {
+  const response = await request(`/api/v1/organization?site=${value.site}`, {
     method: "PUT", body: JSON.stringify({ version: value.version, chart: editableChart(value) }),
   });
   if (!response.ok) {
@@ -21,5 +27,5 @@ export async function saveOrganization(value: Organization) {
     if (response.status === 503) throw new Error("Falta preparar la tabla de versiones del organigrama. Contactá a Sistemas.");
     throw new Error("No se pudo publicar. Completá cargos, nombres y responsables de cada área.");
   }
-  return getOrganization();
+  return getOrganization("", value.site);
 }

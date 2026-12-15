@@ -13,6 +13,7 @@ from rest_framework.decorators import api_view
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from core.audit import record
+from core.personnel_policy import external_employee, external_query
 from licencias.models import EmpleadoLegacy
 from usuarios.models import PermisoUsuario, Rol, Usuario
 from usuarios.passwords import hash_password
@@ -49,7 +50,7 @@ def roles(request):
 def empleados(request):
     admin(request.user)
     return Response([{"id": row.pk, "display_name": row.nombre_apellido, "employee_number": row.legajo}
-        for row in EmpleadoLegacy.objects.order_by("nombre_apellido")])
+        for row in EmpleadoLegacy.objects.exclude(external_query()).order_by("nombre_apellido")])
 
 
 @api_view(["GET", "POST", "PUT"])
@@ -80,6 +81,8 @@ def usuarios(request, user_id=None):
                 get_object_or_404(EmpleadoLegacy, pk=employee_id)
             item.usuario, item.nombre_mostrar, item.correo = data["username"], data["display_name"], data.get("email") or None
             item.empleado_id, item.rol, item.activo = employee_id, role, data["active"]
+            if external_employee(item) and (not user_id or item.activo):
+                raise PermissionDenied("El personal de consultoras no tiene cuentas de acceso habilitadas por el momento.")
             if not user_id:
                 password = data.get("password") or ""
                 if not config_int("password_min_length", 8) <= len(password) <= 128:
@@ -106,6 +109,8 @@ def password(request, user_id):
         raise ValidationError("La contraseña es demasiado corta.")
     with transaction.atomic():
         item = target(request, user_id)
+        if external_employee(item):
+            raise PermissionDenied("No se habilitan contraseñas para personal de consultoras por el momento.")
         item.password, item.debe_cambiar_password = hash_password(value), True
         item.save(update_fields=["password", "debe_cambiar_password"])
         close_user_sessions(item.pk, request.user.pk, "Contraseña restablecida")

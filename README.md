@@ -2,6 +2,157 @@
 
 Sistema interno de Recursos Humanos de TALCA.
 
+## Mi perfil completo — 15/12/2026
+
+“Mi perfil” muestra las 87 columnas verificadas de `rrhh.empleados`, incluidos
+contacto de emergencia, formación, salud, cobertura y datos bancarios. Los bloques
+se pueden plegar y el formulario tiene desplazamiento interno. Los campos técnicos
+(`id`, `id_empleado`, `usuario_trilay`, fechas de creación/actualización) son de
+consulta; el estado de alta/baja continúa bajo gestión de RRHH. Los demás datos
+se editan sobre la ficha del usuario autenticado; nunca sobre la réplica Trilay.
+
+Cada guardado con cambios genera un aviso privado a RRHH con empleado, campo,
+valor anterior y nuevo. Respeta los permisos y el alcance nominal de cada cuenta.
+Guardar sin cambios no genera avisos. Ficha, auditoría y avisos se guardan en una
+misma transacción; no se incluyen contraseñas ni valores personales en la auditoría.
+Las cuentas sin ficha vinculada conservan sus datos en su perfil personal, sin
+crear empleados ni vincular identidades por nombre. No requiere nuevas columnas
+en la BD verificada ni modifica datos existentes durante la instalación.
+
+Para publicarlo: `npm.cmd run build` en `frontend` y reiniciar el backend con el
+comando habitual de Waitress en **127.0.0.1:5000**.
+
+## Actualización funcional — 15/12/2026
+
+- RRHH puede editar ambos organigramas: áreas, responsables, equipos, integrantes,
+  subramas (hasta 8 niveles), orden y traslado de ramas entre equipos o áreas.
+  Se conservan versiones independientes y el control de ediciones concurrentes.
+  El PDF ahora es vectorial, con cuadros y conectores: vista general y detalle
+  paginado por área. No crea fichas ni cambia supervisores/permisos automáticamente.
+- Las licencias pasan primero al supervisor y, si aprueba, a RRHH. La decisión
+  final se notifica al empleado y al supervisor. Una solicitud sin supervisor queda
+  bloqueada para resolución hasta revisar su asignación; no salta la primera etapa.
+  Se usa primero `empleados.supervisor_id`, con respaldo de relaciones explícitas
+  de Trilay cuando no hay supervisor maestro. Nadie resuelve su propia solicitud.
+- Los estados laborales disponibles son Activo, Inactivo y Dado de baja (valor
+  histórico `Baja` en la BD). Inactivo y Baja bloquean acceso y cierran sesiones.
+  El directorio permite filtrar estado e incluir fichas sin empresa dentro del
+  alcance autorizado. La reactivación no habilita cuentas de consultoras.
+- Se marcaron **117 fichas sin empresa como Inactivo**, con respaldo completo
+  verificado y auditoría. No se borraron fichas, cuentas ni contraseñas; las fichas
+  con empresa no se modificaron. Respaldo local en
+  `.test-artifacts/test-data-cleanup-backup-20261215-094522-174066/`.
+- Indicadores tiene tres vistas principales: Ausentismo, Horas extra y Vacaciones.
+  La tendencia anual sigue disponible dentro de Ausentismo.
+
+Para publicar esta actualización: compilar el frontend con `npm.cmd run build`
+y reiniciar Django/Waitress con el comando habitual en **127.0.0.1:5000**.
+
+## Manual del trabajador
+
+Disponible en el menú común y en `/manual-del-trabajador` para todas las cuentas
+habilitadas, sin exigir un rol de gestión ni permisos de módulos administrativos.
+Conserva las guardas de autenticación, baja y cambio obligatorio de contraseña.
+Incluye íntegramente los 10 capítulos del texto proporcionado, con índice,
+numeración, listas, negritas y desplazamiento interno, en modo claro y oscuro.
+No agrega firmas, constancias de lectura ni edición del contenido por API.
+
+El original se conserva en `backend/core/content/worker-handbook.json`, sin
+correcciones editoriales; `content` mantiene exactamente el texto adjunto.
+SHA-256 UTF-8: `ed15509c8679c2a313ed9a38dc53f493924b14c8856c0429275b933579654eab`.
+Se entrega únicamente mediante `GET /api/v1/worker-handbook` autenticado y con
+`Cache-Control: private, no-store`, no como archivo público del frontend.
+
+## Acuerdos de reunión — implementación 11/12/2026
+
+Estos cambios corresponden a React + Django, sin alterar el puerto de producción **5000**.
+Las intervenciones de datos posteriores se documentan en la actualización funcional anterior.
+
+- Actualización 14/12: empresa y plaza son selectores múltiples combinables.
+  Empresas usa los `empresa_id` reales del catálogo que tengan fichas en
+  `rrhh.empleados`; plazas muestra los valores laborales no vacíos de `plaza`,
+  sin agrupar Mendoza/San Juan/San Luis como Cuyo ni usar el domicilio personal.
+  Las selecciones anteriores se migran sin dejar filtros ocultos.
+- Actualización 15/12: los selectores de empresa y plaza son exclusivos del rol
+  **Gerencia**, también si es un rol adicional. RRHH o Administrador sin Gerencia
+  no los ven ni pueden modificarlos por API; los filtros antiguos de sus sesiones
+  dejan de limitar sus consultas, sin quitarles sus funciones habituales.
+  Las cuentas verificadas `salonso` (Sol) e `idbraceli` (Ignacio) quedan restringidas
+  a **Oeste y Oelsas** y a las plazas de sus empleados, incluso sin filtros o con otros
+  roles adicionales. `TALCA_WEST_ONLY_MANAGEMENT_USERS` (nombre histórico) configura estas cuentas
+  (por defecto ambas); no se identifican por el nombre visible ni se cambian roles.
+- Gerencia sin RRHH/Administrador consulta únicamente Oeste y Oelsas. RRHH y los
+  perfiles combinados conservan el alcance global. Una cuenta declarada en
+  `TALCA_LIMITED_MANAGEMENT_USERS` queda restringida incluso si combina roles.
+- Officient y Bakim no pueden iniciar sesión; las sesiones existentes también se
+  bloquean al consultar la API. La sincronización no les crea cuentas ni contraseñas;
+  Administración tampoco permite crearles cuentas, activarlas ni restablecer claves.
+  no se eliminan cuentas históricas ni se cambian claves existentes. Se conservan sus fichas y horas extra. Desde el
+  14/12 el directorio incluye todas las fichas con `empresa_id`, y el contador del
+  inicio cuenta las activas dentro del alcance/filtros seleccionados, incluidas
+  consultoras y PCM. Esto no habilita cuentas externas, vacaciones, recibos ni
+  alertas generales para consultoras, ni modifica permisos de aprobación.
+- Publicar, editar o retirar noticias exige pertenecer a `TALCA_NEWS_PUBLISHERS`
+  (usuarios exactos separados por comas). Sin configurar esa lista, nadie publica,
+  tampoco Administrador. RRHH conserva la administración de fechas importantes.
+  Falta confirmar los usuarios exactos de Ignacio y Sol; no se asignan por nombre.
+- Gerencia conserva la consulta de vacaciones; la resolución final exige el permiso
+  individual `vacaciones.editar` validado por RRHH, además del alcance y la revisión
+  del supervisor. RRHH/Administrador mantienen la gestión final. Todos conservan
+  las solicitudes personales y nadie puede aprobar las propias.
+- Mi perfil permite descargar una declaración jurada de domicilio con los datos
+  guardados del usuario autenticado. Debe imprimirse, firmarse físicamente y
+  entregarse a RRHH. La descarga no marca una declaración como firmada.
+- Indicadores → Horas extra muestra cantidades registradas por región y sector,
+  incluyendo consultoras para los perfiles globales. No presenta importes como
+  cero: están pendientes de fórmulas/tarifas regionales confirmadas. La exportación
+  monetaria con personal de Salta se bloquea hasta definir su fórmula salarial;
+  no se le aplican las tarifas de Mendoza. Las cantidades siguen consultables.
+
+### Recibos de sueldo — pendiente de lanzamiento
+
+La sección sigue visible para todos los usuarios habilitados y anuncia
+**Pendiente · Próximamente su lanzamiento**, sin carga, firma ni descargas.
+`TALCA_PAYROLL_RECEIPTS_ENABLED` es `false` por defecto: la API también bloquea las
+operaciones y los PDF (incluso por Documentos), oculta las alertas de recibos del
+inicio y deshabilita el registro de passkeys. No borra recibos ni firmas existentes.
+`RECEIPT_PASSKEY_ENABLED=true` por sí solo **no** habilita este módulo.
+El flujo desarrollado se conserva sin enrutar en `ReceiptsWorkflow`; su lanzamiento
+requiere una decisión expresa y habilitar coordinadamente la interfaz y el backend.
+
+#### Confirmación nominal preparada para una etapa futura
+
+El modo actual permanece `passkey` por compatibilidad. Para habilitar expresamente
+la confirmación con nombre y apellido, primero respaldar el ambiente destino y aplicar
+`backend/documentos/migrations/20261211_recibos_confirmacion_nominal.sql` con
+`psql -v ON_ERROR_STOP=1 -f <ruta-del-SQL>`. Después configurar en el `.env`:
+
+```dotenv
+TALCA_RECEIPT_SIGNATURE_MODE=name
+```
+
+Reiniciar Django/Waitress conservando el 5000. Esta migración **no está aplicada**
+en la base corporativa y `manage.py migrate` no ejecuta estos SQL manuales.
+La nueva constancia guarda usuario, nombre, consentimiento, fecha UTC, respuesta,
+hash del original, IP y agente de navegador. Conserva las firmas anteriores y genera
+la copia con nombre abajo a la derecha; no afirma verificación biométrica ni firma
+digital certificada. Se mantiene el bloqueo del PDF del empleado hasta confirmar.
+Volver a `passkey` suspende nuevas confirmaciones nominales sin borrar las existentes.
+
+### Pendiente de validación funcional con RRHH
+
+Usuarios exactos y alcance de Ignacio, Sol y Marco Cortez; tarifas/fórmula salarial
+por región; convenios, excepciones y lista de fuera de convenio. El organigrama actual
+contiene nombres libres, no identidades verificadas: no se asignan automáticamente
+supervisores, roles o aprobaciones por similitud de nombre. Se conserva el circuito
+de supervisores explícitos existente; falta validar el mapa real de responsables.
+Evaluaciones de desempeño, sanciones y automatización de pagos continúan como etapas
+posteriores; esta entrega no las acredita como implementadas por el solo cronograma.
+
+Para publicar esta entrega: actualizar el código del servidor, ejecutar `npm.cmd run build`
+en `frontend` y reiniciar el proceso Django/Waitress existente en **127.0.0.1:5000**.
+Cloudflare debe seguir apuntando al mismo servicio. No se cambia al puerto 8000.
+
 ## Uso diario local en VS Code / Git Bash
 
 Terminal del backend, partiendo de la raíz del proyecto:
@@ -189,6 +340,52 @@ exige verificación del usuario; el dispositivo decide si usa Face ID, huella o
 código. No se guarda biometría ni se afirma que esto sea una firma digital
 certificada. Las pruebas automatizadas usan autenticadores sintéticos, no
 validan un dispositivo físico ni el despliegue HTTPS del servidor.
+
+### Notificaciones con acceso al registro — 04/12/2026
+
+Al abrir un aviso se marca leído y se navega al registro concreto, también si
+ya estaba leído. El backend resuelve destinos internos para documentos, recibos,
+licencias/vacaciones, horas extra, sanciones, noticias y fichas de empleados,
+comprobando permisos actuales. El aviso puede identificar el documento y su
+empleado cuando el destinatario tiene acceso; no se aceptan URLs libres del
+contenido de la notificación. Si la referencia falta, fue eliminada o ya no es
+accesible, se informa sin enviar a un registro ajeno.
+
+Los enlaces llevan una referencia que centra el registro y permite **Ver todos**.
+Documentos abre la carpeta y el estado correspondientes; las consultas conservan
+los permisos y el filtro de empresa. Si el filtro excluye el destino, se indica
+que puede estar fuera de la selección, sin restablecer el filtro automáticamente.
+Los recibos pendientes abren su ficha de firma, nunca el PDF sin autorización.
+No requiere cambios de esquema ni modificar las notificaciones existentes.
+
+### Vacaciones personales y gestión — 04/12/2026
+
+Todos los roles conservan **Mis vacaciones**: saldo anual, días reservados,
+solicitudes propias y calendario histórico. RRHH, Gerencia y Administración
+tienen además **Gestión del personal**, con selector de empleado, saldo y
+solicitudes para aprobar o rechazar, respetando el filtro de empresa y permisos
+individuales. La ampliación de Gerencia es solo de vacaciones: no habilita
+licencias médicas ni adjuntos de terceros. Nadie resuelve sus propias vacaciones.
+
+Las nuevas solicitudes se validan contra la ficha operativa vinculada, el saldo
+disponible y los períodos pendientes/aprobados; no se acepta elegir otro
+empleado ni alterar la cantidad de días enviada por cliente. Se mantiene el
+cómputo de días corridos del formulario anterior y se pide un período dentro
+del mismo año. La supervisión configurada sigue siendo necesaria antes de
+aprobar; si no hay asignación se informa como tal. Se pueden adjuntar documentos
+PDF, Word o imágenes hasta 10 MB y se respeta el requisito del tipo de licencia.
+
+El saldo mostrado parte del saldo histórico importado o del cálculo existente,
+reserva las solicitudes pendientes y descuenta las aprobadas que aún no estén
+asentadas como movimientos, evitando el doble descuento. No se reescriben los
+saldos/movimientos originales importados. Una cuenta sin vínculo operativo
+puede consultar su saldo histórico, si existe vínculo a la réplica, pero RRHH
+debe regularizar su ficha antes de solicitar vacaciones. No se deducen vínculos
+por nombre o por igualdad de IDs entre ambas tablas.
+
+No requiere DDL ni una importación masiva. Para desplegar: actualizar código,
+compilar frontend y reiniciar el comando Waitress acordado en **puerto 5000**.
+Las verificaciones utilizan SQLite/personas sintéticas, no solicitudes reales.
 
 ### Edición del perfil personal — 03/12/2026
 
@@ -382,6 +579,51 @@ Avances implementados en Django y React en esta revisión:
   ambigua se informa y no se asigna por semejanza. Se conservan las acciones
   originales de eliminación seleccionada y vaciado con confirmación explícita;
   no se ejecutaron sobre la base corporativa durante esta revisión.
+  Se admite también el reporte Veotime «002 - Carga Horaria» distribuido como
+  HTML con extensión `.xls`, con encabezado y tabla por empleado. Se leen todos
+  los bloques y el CUIL personal (no el CUIT de la empresa), legajo o nombre
+  completo único, sin asignaciones por coincidencia parcial. Los días sin
+  marcaciones se omiten; las identidades ambiguas, inconsistencias y múltiples
+  marcaciones se informan para revisión, sin inventar horarios. El cálculo
+  conserva `Total Hs`, la jornada configurada y el redondeo originales. La
+  adaptación del formato no modifica las tarifas ni importa automáticamente
+  datos en producción; no requiere migración de base de datos.
+  Desde el 04/12/2026, el cálculo y la salida siguen la referencia
+  `pasantes-talca/horas_extra` (`app.py` e `impresion.py`): total trabajado menos
+  jornada configurada, fracción desde 45 minutos redondeada hacia arriba, también
+  en sábados, domingos y feriados. Si falta jornada, se informa y omite la fila;
+  ya no se asumen 9 horas. El botón **Descargar ZIP** entrega un Excel semanal por
+  sector más `impresion_rrhh.xlsx`, con tarifas de empresa por tipo de día.
+  La columna de identificación semanal utiliza legajo, o DNI si falta legajo.
+  Se conservan los permisos, el filtro de empresa y la aprobación de cargas
+  manuales de empleados; los registros sin sector se agrupan como «Sin sector».
+  La impresión usa la plantilla original `formatosugerido_impresion.xlsx`
+  (`TALCA_OVERTIME_PRINT_TEMPLATE` permite otra ubicación del mismo formato),
+  limpia sus fórmulas/datos anteriores y no genera firmas. No se recalculan
+  automáticamente horas ya importadas ni se cambian tarifas de la base.
+  La importación distingue lectura del archivo de coincidencia de empleados:
+  si crea cero registros o hay errores, presenta una advertencia (no un éxito
+  verde), con nombre del reporte, motivo y cantidad de filas agrupadas en una
+  tarjeta desplazable. No agrega fichas ausentes ni inventa jornadas; los casos
+  sin coincidencia en `empleados` deben conciliarse con RRHH antes de importar.
+  El filtro permite seleccionar varias empresas mediante casillas, ofreciendo
+  solo las cuatro de Nómina Giuli: Oeste, Oelsas, Consultora Officient y
+  Consultora Bakim. Combina resultados por unión, guarda la selección en sesión
+  y ofrece seleccionar todas o quitar el filtro. Sin selección no filtra.
+  Los clientes antiguos conservan compatibilidad de consulta con PCM y el grupo
+  Consultora, pero esas opciones ya no aparecen en el selector. Se mantiene compatibilidad
+  con el nombre anterior OELSA y las selecciones guardadas. Los filtros precisos
+  usan la empresa vinculada de la ficha, no asignan personas por su nombre ni
+  convierten automáticamente empleados de la consultora genérica en una razón
+  social concreta. Las identidades pendientes de conciliar siguen pendientes.
+  Junto al selector de empresas se ofrece el filtro de plaza: Mendoza, Salta,
+  San Juan o San Luis. Se combina por intersección con las empresas seleccionadas
+  y mantiene su valor al navegar. «Todas las plazas» quita solo ese filtro.
+  Usa `empleados.plaza`, no la provincia del domicilio. En históricos ligados a
+  Trilay solo incluye vínculos explícitos con una ficha operativa de esa plaza;
+  las fichas sin plaza y los vínculos no comprobados no se deducen ni se completan
+  automáticamente. El campo plaza ya fue creado con el SQL de empleados del
+  04/12/2026; este ajuste no modifica datos de la nómina.
 - Sanciones: borradores, notificaciones, archivo, suspensiones, validación de
   período/días, adjuntos privados y consulta propia de medidas notificadas. Las
   observaciones internas nunca se devuelven al empleado. Los adjuntos reemplazados
@@ -784,6 +1026,22 @@ comandos React/Django anteriores; no iniciar Flask automáticamente ni reaplicar
 migraciones ya presentes en la base.
 
 ### Organigrama editable y PDF
+
+Desde el 14/12/2026, Estructura organizacional permite alternar entre **Mendoza**
+(organigrama original, conservando sus versiones) y **Salta** (según el PDF recibido).
+La vista inicial usa `empleados.plaza` del usuario: Salta cuando corresponda y
+Mendoza en los demás casos; ambas se pueden consultar mediante el selector y
+enlaces `/estructura?sede=mendoza` y `/estructura?sede=salta`.
+Las funciones corporativas de Mendoza presentes en el documento de Salta se
+mantienen en esa vista, sin alterar la plaza ni asignaciones de sus fichas.
+
+La API recibe `site=mendoza|salta` en consulta, publicación y PDF. Cada sede
+conserva su historial y control de concurrencia propios en
+`rrhh.organigrama_versiones`: los registros anteriores sin `site` pertenecen a
+Mendoza; las publicaciones nuevas guardan esa etiqueta dentro de `contenido`.
+No requiere agregar columnas ni migrar/borrar versiones existentes. Se mantienen
+los permisos de consulta, edición y descarga; editar una sede no cambia la otra,
+supervisores, roles ni permisos. El PDF descargado corresponde a la sede visible.
 
 En React/Django y en el portal Flask de respaldo, RRHH, Gerencia y Administración disponen de **Estructura organizacional →
 Editar estructura** y **Descargar PDF**. El editor permite modificar dirección, operaciones,

@@ -59,7 +59,7 @@ class EmpleadoDetalleSerializer(EmpleadoListaSerializer):
 
 class EmpleadoAltaSerializer(serializers.ModelSerializer):
     correo = serializers.EmailField(max_length=150, required=False, allow_null=True, allow_blank=True)
-    estado = serializers.ChoiceField(choices=["Activo", "Inactivo", "Baja", "Licencia", "Suspendido"], default="Activo")
+    estado = serializers.ChoiceField(choices=["Activo", "Inactivo", "Baja"], default="Activo")
 
     class Meta:
         model = EmpleadoLegacy

@@ -11,7 +11,7 @@ const textFields = [
   ["domicilio", "Domicilio", "text", 200], ["provincia", "Provincia", "text", 100],
   ["codigo_postal", "Código postal", "text", 20], ["licencia_conducir", "Licencia de conducir", "text", 100],
 ] as const;
-const selects: [keyof EmployeeInput, string, keyof ProfileCatalogs][] = [
+const selects: [keyof EmployeeInput, string, Exclude<keyof ProfileCatalogs, "employee_fields">][] = [
   ["empresa_id", "Empresa", "companies"], ["sector_id", "Sector", "sectors"],
   ["puesto_id", "Puesto", "positions"], ["supervisor_id", "Supervisor", "supervisors"],
   ["jornada_id", "Jornada", "schedules"],
@@ -44,7 +44,7 @@ export function EmployeeCreate({ onClose }: { onClose: () => void }) {
         {selects.map(([name, label, catalog]) => <label key={name} className="min-w-0 space-y-2 text-sm font-semibold">{label}<select aria-label={label} name={name} defaultValue="" disabled={!catalogs.data} className="block w-full min-w-0 rounded-xl border p-3"><option value="">Sin informar</option>{catalogs.data?.[catalog].map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>)}
         <label className="space-y-2 text-sm font-semibold">Horas de jornada<input name="jornada_horas" type="number" min="0" max="99.99" step="0.01" className="block w-full rounded-xl border p-3"/></label>
         <label className="space-y-2 text-sm font-semibold">Género<select name="genero" defaultValue="" className="block w-full rounded-xl border p-3">{["", "Masculino", "Femenino", "Otro", "Prefiere no informar"].map(value => <option key={value} value={value}>{value || "Sin informar"}</option>)}</select></label>
-        <label className="space-y-2 text-sm font-semibold">Estado<select name="estado" defaultValue="Activo" className="block w-full rounded-xl border p-3">{["Activo", "Inactivo", "Baja", "Licencia", "Suspendido"].map(value => <option key={value}>{value}</option>)}</select></label>
+        <label className="space-y-2 text-sm font-semibold">Estado<select name="estado" defaultValue="Activo" className="block w-full rounded-xl border p-3">{["Activo", "Inactivo", "Baja"].map(value => <option key={value} value={value}>{value === "Baja" ? "Dado de baja" : value}</option>)}</select></label>
       </fieldset>
       {create.isError && <p role="alert" className="rounded-xl bg-talca-50 p-4 text-sm text-talca-600">{create.error.message}</p>}
       <div className="flex flex-wrap gap-3"><Button type="submit" disabled={create.isPending || !catalogs.data}>{create.isPending ? "Guardando…" : "Guardar empleado"}</Button><Button type="button" variant="outline" disabled={create.isPending} onClick={onClose}>Cancelar</Button></div>

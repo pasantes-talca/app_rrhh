@@ -117,8 +117,21 @@ SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"
 SECURE_REFERRER_POLICY = "same-origin"
 RECEIPT_PASSKEY_ENABLED = env.bool("RECEIPT_PASSKEY_ENABLED", default=False)
+# Etapa pendiente: habilitar passkeys no lanza el módulo de recibos.
+PAYROLL_RECEIPTS_ENABLED = env.bool("TALCA_PAYROLL_RECEIPTS_ENABLED", default=False)
 WEBAUTHN_RP_ID = env("WEBAUTHN_RP_ID", default="localhost")
 WEBAUTHN_ORIGIN = env("WEBAUTHN_ORIGIN", default="http://localhost:5000").rstrip("/")
 OVERTIME_TEMPLATE = Path(env("TALCA_OVERTIME_TEMPLATE", default=str(BASE_DIR / "resources/excel_templates/formatosugerido.xlsx")))
+OVERTIME_PRINT_TEMPLATE = Path(env("TALCA_OVERTIME_PRINT_TEMPLATE", default=str(BASE_DIR / "resources/excel_templates/formatosugerido_impresion.xlsx")))
 FRONTEND_DIST = REPOSITORY_ROOT / "frontend/dist"
 STATIC_ROOT = BASE_DIR / "storage/static"
+
+# Cuentas exactas confirmadas por RRHH, separadas por comas. Sin nombres inferidos.
+NEWS_PUBLISHERS = env.list("TALCA_NEWS_PUBLISHERS", default=[])
+LIMITED_MANAGEMENT_USERS = env.list("TALCA_LIMITED_MANAGEMENT_USERS", default=[])
+# Cuentas verificadas: alcance Oeste + Oelsas, incluso con roles adicionales.
+# Nombre de variable histórico conservado para compatibilidad con el servidor.
+WEST_ONLY_MANAGEMENT_USERS = env.list("TALCA_WEST_ONLY_MANAGEMENT_USERS", default=["salonso", "idbraceli"])
+# La alternativa nominal se habilita explícitamente después de aplicar su SQL.
+# No modifica constancias históricas ni simula verificación biométrica.
+RECEIPT_SIGNATURE_MODE = env("TALCA_RECEIPT_SIGNATURE_MODE", default="passkey")

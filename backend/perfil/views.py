@@ -1,5 +1,6 @@
 from pathlib import Path
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.http import FileResponse, Http404
 from rest_framework.decorators import api_view
 from rest_framework.exceptions import ValidationError
@@ -11,6 +12,8 @@ from usuarios.models import Usuario
 from .models import Empresa, Sector, Puesto, Jornada
 from .serializers import PerfilSerializer
 from .services import profile_view, apply_profile
+from .columns import EXTRA_FIELDS
+from .notifications import notify_profile_changes
 
 
 @api_view(["GET", "PUT"])
@@ -23,10 +26,12 @@ def perfil(request):
         with transaction.atomic():
             user = Usuario.objects.select_for_update().get(pk=request.user.pk)
             employee = EmpleadoLegacy.objects.select_for_update().filter(pk=user.empleado_id).first() if user.empleado_id else None
+            before = profile_view(user, employee)
             conflict = apply_profile(user, employee, serializer.validated_data)
             if conflict:
                 return Response({"detail": conflict}, status=409)
             record(request, "perfil", "perfil_actualizado", user.pk)
+            notify_profile_changes(user, before, profile_view(user, employee))
     except IntegrityError:
         return Response({"detail": "profile_identity_conflict"}, status=409)
     return Response(profile_view(user, employee))
@@ -34,10 +39,14 @@ def perfil(request):
 
 @api_view(["GET"])
 def catalogos(request):
-    value = {key: [{"id": item.pk, "name": item.nombre} for item in model.objects.filter(activo=True).order_by("nombre")]
-             for key, model in (("companies", Empresa), ("sectors", Sector), ("positions", Puesto), ("schedules", Jornada))}
+    employee = EmpleadoLegacy.objects.filter(pk=request.user.empleado_id).first() if request.user.empleado_id else None
+    value = {key: [{"id": item.pk, "name": item.nombre}
+                   for item in model.objects.filter(Q(activo=True) | Q(pk=getattr(employee, field, None))).order_by("nombre")]
+             for key, model, field in (("companies", Empresa, 'empresa_id'), ("sectors", Sector, 'sector_id'),
+                                       ("positions", Puesto, 'puesto_id'), ("schedules", Jornada, 'jornada_id'))}
     value["supervisors"] = [{"id": item.pk, "name": item.nombre_apellido}
-        for item in EmpleadoLegacy.objects.exclude(pk=request.user.empleado_id or 0).order_by("nombre_apellido")]
+        for item in EmpleadoLegacy.objects.only('id', 'nombre_apellido').exclude(pk=request.user.empleado_id or 0).order_by("nombre_apellido")]
+    value['employee_fields'] = EXTRA_FIELDS
     return Response(value)
 
 

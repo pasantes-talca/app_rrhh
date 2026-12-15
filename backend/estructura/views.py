@@ -3,6 +3,8 @@ from copy import deepcopy
 from uuid import uuid4
 
 from django.db import connection, transaction, IntegrityError
+from django.db.models import Q, JSONField
+from django.db.models.functions import Cast
 from django.http import FileResponse
 from django.utils import timezone
 from rest_framework.decorators import api_view
@@ -11,41 +13,94 @@ from rest_framework.response import Response
 
 from .models import OrganigramaVersion
 from .services import ORGANIGRAMA, validate_chart, chart_pdf
+from .salta import ORGANIGRAMA_SALTA
+
+
+SITES = {"mendoza": "Mendoza", "salta": "Salta"}
+
+
+def _site(request):
+    site = request.query_params.get("site")
+    if site is not None:
+        if site not in SITES:
+            raise ValidationError({"site": "Elegí Mendoza o Salta."})
+        return site
+    # Solo la plaza laboral de la ficha vinculada; nunca domicilio ni nombres.
+    employee_id = getattr(request.user, "empleado_id", None)
+    if employee_id:
+        from licencias.models import EmpleadoLegacy
+        plaza = EmpleadoLegacy.objects.filter(pk=employee_id).values_list("plaza", flat=True).first()
+        if (plaza or "").strip().casefold() == "salta":
+            return "salta"
+    return "mendoza"
 
 
 def _can_edit(user):
     return has_role(user, "administrador", "gerencia", "recursos_humanos")
 
 
-def _load():
+def _versions_ready():
     with connection.cursor() as cursor:
         cursor.execute("SELECT to_regclass(%s)", ["rrhh.organigrama_versiones"])
-        ready = cursor.fetchone()[0] is not None
-    latest = OrganigramaVersion.objects.order_by("-publicado_en", "-id").first() if ready else None
-    return (deepcopy(latest.contenido) if latest else deepcopy(ORGANIGRAMA),
-            latest.id if latest else "initial", latest.publicado_en if latest else None, ready)
+        return cursor.fetchone()[0] is not None
 
 
-def _view(chart, version, published, ready, user, query=""):
+def _site_versions(site):
+    # El legado almacena JSON, mientras Django genera operadores JSONB.
+    # Cast de lectura compatible con ambos tipos, sin ALTER TABLE ni migración.
+    versions = OrganigramaVersion.objects.annotate(site_content=Cast("contenido",output_field=JSONField()))
+    if site == "mendoza":
+        # Todo el historial anterior pertenece al organigrama original: Mendoza.
+        return versions.filter(Q(site_content__site=site) | ~Q(site_content__has_key="site"))
+    return versions.filter(site_content__site=site)
+
+
+def _load(site="mendoza"):
+    ready = _versions_ready()
+    latest = _site_versions(site).order_by("-publicado_en", "-id").first() if ready else None
+    base = ORGANIGRAMA_SALTA if site == "salta" else ORGANIGRAMA
+    initial = "initial-salta" if site == "salta" else "initial"
+    return (deepcopy(latest.contenido) if latest else deepcopy(base),
+            latest.id if latest else initial, latest.publicado_en if latest else None, ready)
+
+
+def _view(chart, version, published, ready, user, query="", site="mendoza"):
+    def team_view(team):
+        result={"title":team[0],"members":team[1]}
+        if len(team)>2 and team[2]:
+            result['children']=[team_view(child) for child in team[2]]
+        return result
+
+    def team_text(teams):
+        for team in teams:
+            yield team['title']
+            yield from team['members']
+            yield from team_text(team.get('children',[]))
+
+    def members(teams):
+        for team in teams:
+            yield from team['members']
+            yield from members(team.get('children',[]))
     areas = [{"name": area["nombre"], "color": area["color"], "icon": area["icono"],
               "manager": {"title": area["responsable"][0], "name": area["responsable"][1]},
-              "teams": [{"title": title, "members": people} for title, people in area["equipos"]]}
+              "teams": [team_view(team) for team in area["equipos"]]}
              for area in chart["areas"]]
     leadership = [{"title": chart[key]["cargo"], "name": chart[key]["nombre"]}
                   for key in ("direccion", "operaciones")]
     people = {person["name"] for person in leadership}
     for area in areas:
         people.add(area["manager"]["name"])
-        for team in area["teams"]:
-            people.update(team["members"])
+        people.update(members(area["teams"]))
     if query:
         term = query.casefold()
         areas = [area for area in areas if term in " ".join([
             area["name"], *area["manager"].values(),
-            *[text for team in area["teams"] for text in [team["title"], *team["members"]]],
+            *team_text(area["teams"]),
         ]).casefold()]
     return {"leadership": leadership, "areas": areas, "total_people": len(people),
-            "updated_at": published.isoformat() if published else "2026-10-08",
+            "site": site, "site_label": SITES[site],
+            "sites": [{"value": key, "label": label} for key, label in SITES.items()],
+            "updated_at": published.isoformat() if published else ("2026-12-14" if site == "salta" else "2026-10-08"),
             "version": version, "can_edit": _can_edit(user), "editor_ready": ready}
 
 
@@ -53,7 +108,8 @@ def _view(chart, version, published, ready, user, query=""):
 def estructura(request):
     if request.method == "PUT" and not _can_edit(request.user):
         raise PermissionDenied()
-    chart, version, published, ready = _load()
+    site = _site(request)
+    chart, version, published, ready = _load(site)
     if request.method == "PUT":
         if not ready:
             return Response({"detail": "organization_schema_required"}, status=503)
@@ -64,6 +120,7 @@ def estructura(request):
         except (ValueError, TypeError, RecursionError) as error:
             raise ValidationError({"detail": str(error)}) from error
         published = timezone.now()
+        chart["site"] = site
         try:
             with transaction.atomic():
                 revision = OrganigramaVersion.objects.create(
@@ -72,15 +129,16 @@ def estructura(request):
         except IntegrityError:
             return Response({"detail": "organization_version_conflict"}, status=409)
         version = revision.id
-    return Response(_view(chart, version, published, ready, request.user, request.query_params.get("q", "").strip()))
+    return Response(_view(chart, version, published, ready, request.user, request.query_params.get("q", "").strip(), site))
 
 
 @api_view(["GET"])
 def descargar(request):
     if not _can_edit(request.user):
         raise PermissionDenied()
-    chart, _, published, _ = _load()
-    response = FileResponse(chart_pdf(chart, published), content_type="application/pdf",
-                            as_attachment=True, filename="organigrama-talca.pdf")
+    site = _site(request)
+    chart, _, published, _ = _load(site)
+    response = FileResponse(chart_pdf(chart, published, SITES[site]), content_type="application/pdf",
+                            as_attachment=True, filename=f"organigrama-talca-{site}.pdf")
     response["Cache-Control"] = "private, no-store"
     return response

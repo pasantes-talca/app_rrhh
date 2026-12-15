@@ -10,9 +10,11 @@ from licencias.models import EmpleadoLegacy
 from usuarios.models import Usuario
 from core.audit import record
 from core.company_scope import operational
+from core.validation import query_int
 from usuarios.roles import users_with_roles
-from .models import Documento, TipoDocumento, Recibo, Firma
+from .models import Documento, TipoDocumento, Recibo, Firma, ConfirmacionNominal
 from .serializers import DocumentoSerializer, ReciboSerializer
+from .release import require_receipts_enabled
 from .files import save_document, document_path, Conflict
 from .services import management, can_access, document_view, receipt_view, receipt_file, notify, notify_hr, table_exists
 
@@ -78,6 +80,8 @@ def documentos(request):
     if request.method == "POST":
         return _document_change(request)
     items = _documents().filter(recibo__isnull=True)
+    if request.query_params.get('document_id'):
+        items=items.filter(pk=query_int(request,'document_id',0,1,2147483647))
     if request.query_params.get("private_only") == "true":
         _manage(request.user)
         items = items.filter(visible_empleado=False, cargador_id__in=users_with_roles(Usuario.objects.all(), "administrador", "recursos_humanos").values("pk"))
@@ -162,6 +166,7 @@ def carpetas(request):
 
 @api_view(["GET"])
 def recibos(request):
+    require_receipts_enabled()
     items = Recibo.objects.select_related("empleado", "documento").order_by("-periodo", "-id")
     if not management(request.user):
         items = items.filter(empleado_id=request.user.empleado_id) if request.user.empleado_id else items.none()
@@ -174,11 +179,14 @@ def recibos(request):
         items = items.filter(estado=state)
     items = list(items)
     signatures = set(Firma.objects.filter(recibo_id__in=[item.pk for item in items]).values_list("recibo_id", flat=True)) if table_exists("recibo_firmas") else set()
+    if table_exists("recibo_confirmaciones_nominales"):
+        signatures.update(ConfirmacionNominal.objects.filter(recibo_id__in=[item.pk for item in items]).values_list("recibo_id", flat=True))
     return Response({**counts, "items": [receipt_view(item, request.user, item.pk in signatures) for item in items]})
 
 
 @api_view(["POST"])
 def publicar_recibo(request):
+    require_receipts_enabled()
     _manage(request.user)
     serializer = ReciboSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
@@ -215,12 +223,14 @@ def publicar_recibo(request):
 
 @api_view(["GET"])
 def archivo_recibo(request, receipt_id):
+    require_receipts_enabled()
     receipt = get_object_or_404(Recibo.objects.select_related("documento", "empleado"), pk=receipt_id)
     return receipt_file(receipt, request.user, request.query_params.get("download") == "true")
 
 
 @api_view(["POST"])
 def respuesta_anterior(request, receipt_id):
+    require_receipts_enabled()
     raise PermissionDenied("Para responder un recibo es obligatorio verificar una passkey.")
 
 

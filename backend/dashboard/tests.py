@@ -8,11 +8,16 @@ from documentos.models import Documento, TipoDocumento
 from licencias.models import SolicitudLicencia, TipoLicencia
 from empleados.models import Empleado
 from administracion.models import Configuracion
+from perfil.models import Empresa
 
 
 class DashboardOriginalParityTests(OfflineTestCase):
     def setUp(self):
         super().setUp()
+        company = Empresa.objects.create(nombre="Oeste")
+        for employee in (self.employee, self.other_employee):
+            employee.empresa_id = company.pk
+            employee.save()
         self.kind = TipoDocumento.objects.create(nombre="Sintético", activo=True, creado_en=timezone.now())
         for employee, user, name in (
             (self.employee, self.owner, "Enviado por empleado"),

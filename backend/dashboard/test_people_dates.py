@@ -47,6 +47,13 @@ class PeopleDatesTests(SimpleTestCase):
 
 
 class PeopleDatesAPITests(OfflineTestCase):
+    def setUp(self):
+        super().setUp()
+        from perfil.models import Empresa
+        company = Empresa.objects.create(nombre="Oeste")
+        self.employee.empresa_id = company.pk
+        self.employee.save()
+
     def test_api_keeps_dates_and_excludes_inactive_employees(self):
         self.employee.fecha_nacimiento = date(1988, 12, 4)
         self.employee.fecha_ingreso = date(2018, 12, 10)
@@ -75,6 +82,9 @@ class PeopleDatesAPITests(OfflineTestCase):
 
     def test_company_filter_applies_to_both_event_lists(self):
         from perfil.models import Empresa
+        from usuarios.models import UsuarioRol
+        from django.utils import timezone
+        UsuarioRol.objects.create(usuario=self.hr,rol=self.roles['gerencia'],creado_en=timezone.now())
         west = Empresa.objects.create(nombre="Oeste")
         consulting = Empresa.objects.create(nombre="Consultora")
         for employee, company in ((self.employee, west), (self.other_employee, consulting)):

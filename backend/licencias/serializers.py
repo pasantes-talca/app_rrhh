@@ -28,10 +28,41 @@ class SolicitudLicenciaSerializer(serializers.ModelSerializer):
     supervisor_observation = serializers.CharField(source="observacion_supervisor", allow_null=True)
     has_attachment = serializers.SerializerMethodField()
     created_at = serializers.DateTimeField(source="creado_en")
+    can_supervisor_resolve = serializers.SerializerMethodField()
+    can_hr_resolve = serializers.SerializerMethodField()
 
     class Meta:
         model = SolicitudLicencia
-        fields = ["id", "employee_id", "employee_name", "type_id", "type_name", "date_from", "date_to", "days", "reason", "status", "supervisor_status", "hr_observation", "supervisor_observation", "has_attachment", "created_at"]
+        fields = ["id", "employee_id", "employee_name", "type_id", "type_name", "date_from", "date_to", "days", "reason", "status", "supervisor_status", "hr_observation", "supervisor_observation", "has_attachment", "created_at", "can_supervisor_resolve", "can_hr_resolve"]
+
+    def get_can_supervisor_resolve(self,obj):
+        request=self.context.get('request')
+        if not request or obj.estado!='Pendiente' or obj.empleado_id==request.user.empleado_id or obj.estado_supervisor not in {'Pendiente','Sin asignar','No requerido'} or not self._can_edit():
+            return False
+        from .supervision import supervised_employee_ids
+        if not hasattr(request,'_license_supervised_ids'):
+            request._license_supervised_ids=supervised_employee_ids(request.user)
+        return obj.empleado_id in request._license_supervised_ids
+
+    def get_can_hr_resolve(self,obj):
+        from usuarios.roles import has_role
+        request=self.context.get('request')
+        return bool(request and has_role(request.user,'recursos_humanos','administrador') and obj.empleado_id!=request.user.empleado_id
+                    and obj.estado=='Pendiente' and obj.estado_supervisor=='Aprobada' and self._can_edit())
+
+    def _can_edit(self):
+        from core.access import require
+        from rest_framework.exceptions import PermissionDenied
+        request=self.context.get('request')
+        if not request:
+            return False
+        if not hasattr(request,'_license_can_edit'):
+            try:
+                require(request.user,'licencias','editar')
+                request._license_can_edit=True
+            except PermissionDenied:
+                request._license_can_edit=False
+        return request._license_can_edit
 
     def get_has_attachment(self, obj):
         return bool(obj.archivo_adjunto)

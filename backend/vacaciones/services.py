@@ -1,0 +1,47 @@
+"""Saldo operativo y alcance de vacaciones; sin reasignar identidades."""
+from decimal import Decimal
+import unicodedata
+
+from empleados.models import Empleado
+from licencias.models import SolicitudLicencia, TipoLicencia
+from usuarios.models import Usuario
+from .models import MovimientoVacaciones, SaldoVacaciones
+
+
+def is_vacation(name):
+    normalized = ''.join(c for c in unicodedata.normalize('NFKD', name) if not unicodedata.combining(c)).casefold()
+    return 'vacacion' in normalized
+
+
+def vacation_requests():
+    type_ids=[pk for pk,name in TipoLicencia.objects.values_list('pk','nombre') if is_vacation(name)]
+    return SolicitudLicencia.objects.filter(tipo_licencia_id__in=type_ids)
+
+
+def source_for(employee_id, user=None):
+    if user and user.empleado_id == employee_id and user.empleado2_id:
+        return Empleado.objects.filter(pk=user.empleado2_id).first()
+    ids = set(Usuario.objects.filter(empleado_id=employee_id, empleado2_id__isnull=False).values_list('empleado2_id', flat=True))
+    return Empleado.objects.filter(pk=next(iter(ids))).first() if len(ids) == 1 else None
+
+
+def summary(employee, source, year):
+    # Importacion diferida para conservar las funciones de escala existentes.
+    from .views import entitled_days, seniority_months
+    balance = SaldoVacaciones.objects.filter(empleado_id=source.pk, periodo=year).first() if source else None
+    start = employee.fecha_ingreso if employee else source.fecha_ingreso if source else None
+    months = balance.antiguedad_meses if balance else seniority_months(start, year)
+    entitlement = balance.dias_correspondientes if balance else entitled_days(months)
+    requests = vacation_requests().filter(empleado_id=employee.pk, fecha_desde__year=year) if employee else SolicitudLicencia.objects.none()
+    approved = [item for item in requests if item.estado == 'Aprobada']
+    used = sum((item.cantidad_dias or Decimal(0) for item in approved), Decimal(0))
+    reserved = sum((item.cantidad_dias or Decimal(0) for item in requests if item.estado == 'Pendiente'), Decimal(0))
+    # Los movimientos ya asentados en el saldo no se descuentan dos veces.
+    posted = set(MovimientoVacaciones.objects.filter(empleado_id=source.pk, licencia_id__in=[item.pk for item in approved]).values_list('licencia_id', flat=True)) if source else set()
+    unposted = sum((item.cantidad_dias or Decimal(0) for item in approved if item.pk not in posted), Decimal(0))
+    current = max(Decimal(0), (balance.saldo_disponible if balance else entitlement or Decimal(0)) - unposted)
+    return {'year':year, 'employee_name':employee.nombre_apellido if employee else source.display_name,
+            'employee_number':employee.legajo if employee else source.numero_legajo,
+            'start_date':start, 'seniority_months':months, 'entitled_days':entitlement,
+            'used_days':used, 'reserved_days':reserved, 'current_balance':current,
+            'available_to_request':max(Decimal(0), current-reserved), 'source':balance.origen if balance else 'CALCULO'}

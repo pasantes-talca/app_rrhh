@@ -7,6 +7,8 @@ from rest_framework.exceptions import AuthenticationFailed
 from administracion.models import SesionUsuario
 from administracion.services import config_int
 from .employment import EmployeeInactive, employment_inactive
+from .employment import ExternalEmployee
+from core.personnel_policy import external_employee
 
 
 class TrackedSessionAuthentication(SessionAuthentication):
@@ -15,9 +17,12 @@ class TrackedSessionAuthentication(SessionAuthentication):
         if result is None:
             return None
         user, _ = result
+        if external_employee(user):
+            logout(request._request)
+            raise ExternalEmployee()
         if employment_inactive(user):
             logout(request._request)
-            raise EmployeeInactive()
+            raise EmployeeInactive(user)
         sid = request.session.get("sesion_id")
         if sid is None and getattr(settings, "OFFLINE_TESTING", False):
             return result  # Solo fixtures con force_login, jamás en operación.

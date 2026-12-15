@@ -24,10 +24,15 @@ class UsuarioSerializer(serializers.ModelSerializer):
     employee2_id = serializers.IntegerField(source="empleado2_id", allow_null=True)
     must_change_password = serializers.BooleanField(source="debe_cambiar_password")
     permissions = serializers.SerializerMethodField()
+    can_publish_news = serializers.SerializerMethodField()
 
     class Meta:
         model = Usuario
-        fields = ["id", "username", "display_name", "role", "roles", "employee_id", "employee2_id", "must_change_password", "permissions"]
+        fields = ["id", "username", "display_name", "role", "roles", "employee_id", "employee2_id", "must_change_password", "permissions", "can_publish_news"]
+
+    def get_can_publish_news(self, obj):
+        from core.personnel_policy import can_publish_news
+        return can_publish_news(obj)
 
     def get_roles(self, obj):
         return sorted(role_names(obj))

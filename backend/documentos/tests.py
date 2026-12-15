@@ -9,6 +9,7 @@ import cbor2
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec
 from django.utils import timezone
+from django.test import override_settings
 from django.core.files.uploadedfile import SimpleUploadedFile
 from pypdf import PdfReader
 from reportlab.pdfgen import canvas
@@ -50,6 +51,7 @@ def attestation(options, key, uv=True):
         "clientDataJSON": b64(data), "attestationObject": b64(cbor2.dumps({"fmt": "none", "attStmt": {}, "authData": auth}))}}
 
 
+@override_settings(PAYROLL_RECEIPTS_ENABLED=True)
 class ReceiptTests(OfflineTestCase):
     def setUp(self):
         super().setUp()

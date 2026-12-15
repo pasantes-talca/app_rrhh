@@ -1,0 +1,61 @@
+"""Acuerdos de RRHH. Las identidades autorizadas se configuran, no se adivinan."""
+from django.conf import settings
+from django.db.models import Q
+from usuarios.roles import has_role
+
+EXTERNAL_COMPANIES = ("Consultora Officient", "Consultora Bakim")
+
+
+def named_user(user, setting):
+    return (getattr(user, "usuario", "") or "").casefold() in {
+        name.casefold() for name in getattr(settings, setting, ())
+    }
+
+
+def can_publish_news(user):
+    # Ni administrador ni un rol adicional pueden eludir esta lista nominal.
+    return named_user(user, "NEWS_PUBLISHERS")
+
+
+def limited_management(user):
+    return named_user(user, "WEST_ONLY_MANAGEMENT_USERS") or named_user(user, "LIMITED_MANAGEMENT_USERS") or (
+        has_role(user, "gerencia") and not has_role(user, "recursos_humanos", "administrador")
+    )
+
+
+def management_company_keys(user):
+    """Límite obligatorio, aun con otro rol o sin selección del cliente."""
+    # La lista histórica WEST_ONLY también incluye Oelsas desde el 15/12.
+    # Se conserva su nombre para no invalidar la configuración del servidor.
+    return ("oeste", "oelsa") if limited_management(user) else ()
+
+
+def external_query(field="empresa_id"):
+    from perfil.models import Empresa
+    names = Q()
+    for name in EXTERNAL_COMPANIES:
+        names |= Q(nombre__iexact=name)
+    return Q(**{field + "__in": Empresa.objects.filter(names).values("pk")})
+
+
+def external_employee(user):
+    from licencias.models import EmpleadoLegacy
+    from empleados.models import Empleado
+    if getattr(user, "empleado_id", None):
+        master = EmpleadoLegacy.objects.filter(pk=user.empleado_id)
+        # Una empresa maestra informada prevalece sobre el dato de origen.
+        # Si todavía no fue clasificada, no dejar pasar una consultora conocida.
+        if master.exclude(empresa_id=None).exists():
+            return master.filter(external_query()).exists()
+    # Solo un vínculo explícito con Trilay. Nunca deducir identidad por nombre.
+    if getattr(user, "empleado2_id", None):
+        from perfil.models import Empresa
+        names = Q()
+        for name in EXTERNAL_COMPANIES:
+            names |= Q(empresa__iexact=name)
+        company_names = Q()
+        for name in EXTERNAL_COMPANIES:
+            company_names |= Q(nombre__iexact=name)
+        ids = Empresa.objects.filter(company_names).values_list("pk", flat=True)
+        return Empleado.objects.filter(pk=user.empleado2_id).filter(names | Q(empresa__in=[str(pk) for pk in ids])).exists()
+    return False

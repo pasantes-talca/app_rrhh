@@ -109,3 +109,25 @@ class EmploymentStatusTests(OfflineTestCase):
         self.hr.save()
         self.login(self.hr)
         self.assertEqual(self.change("Baja").status_code, 403)
+
+    def test_inactive_blocks_login_and_existing_sessions_without_calling_it_a_dismissal(self):
+        employee_client=APIClient(enforce_csrf_checks=True)
+        self.assertEqual(self.password_login(employee_client).status_code,200)
+        sid=employee_client.session['sesion_id']
+        self.assertEqual(self.change('Inactivo').status_code,200)
+        self.assertIsNotNone(SesionUsuario.objects.get(pk=sid).cerrada_en)
+        result=employee_client.get('/api/v1/dashboard')
+        self.assertEqual(result.status_code,403)
+        self.assertIn('inactiva',result.json()['message'])
+        self.assertNotIn('dado de baja',result.json()['message'])
+        self.assertEqual(self.password_login(APIClient(enforce_csrf_checks=True)).status_code,403)
+        self.assertEqual(self.change('Activo').status_code,200)
+        self.assertEqual(self.password_login(employee_client).status_code,200)
+
+    def test_inactive_unassigned_employees_can_be_found_explicitly(self):
+        self.employee.empresa_id=None
+        self.employee.save()
+        self.change('Inactivo')
+        self.assertEqual(self.client.get('/api/v1/employees?state=Inactivo').json()['total'],0)
+        result=self.client.get('/api/v1/employees?state=Inactivo&include_unassigned=true').json()
+        self.assertEqual([row['id'] for row in result['items']],[self.employee.pk])

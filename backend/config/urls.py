@@ -3,6 +3,7 @@ from notificaciones import views as self_service_views
 
 from core.views import health
 from core.company_views import company_scope
+from core.handbook import worker_handbook
 from empleados.views import listar as empleados_listar
 from licencias.views import listar as licencias_listar
 from notificaciones.views import listar as notificaciones_listar
@@ -17,6 +18,7 @@ from sanciones.views import listar as sanctions_listar
 from core.frontend import frontend
 
 urlpatterns = [
+    path("api/v1/worker-handbook", worker_handbook),
     path("api/v1/company-scope", company_scope),
     path("api/v1/overtime", overtime_listar),
     path("api/v1/sanctions", sanctions_listar),

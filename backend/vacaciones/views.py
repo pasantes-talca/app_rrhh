@@ -2,6 +2,10 @@ from usuarios.roles import has_role
 from calendar import monthrange
 from datetime import date, timedelta
 from decimal import Decimal
+from contextlib import contextmanager
+from pathlib import Path
+from django.http import FileResponse
+from core.storage import resolve
 
 from django.db.models import Q
 from rest_framework import status
@@ -10,10 +14,24 @@ from rest_framework.response import Response
 
 from empleados.models import Empleado
 from core.validation import query_int
-from core.company_scope import source_records
+from core.company_scope import source_records, operational
+from core.access import require
+from core.audit import record
+from django.shortcuts import get_object_or_404
+from django.db import transaction
+from django.utils import timezone
+from rest_framework import serializers
+from rest_framework.exceptions import PermissionDenied, ValidationError
+from licencias.models import EmpleadoLegacy, TipoLicencia, EmpleadoSupervisor
+from licencias.serializers import SolicitudLicenciaSerializer, ResolucionLicenciaSerializer
+from licencias.views import _notify, _save_attachment
+from usuarios.models import Usuario
+from usuarios.roles import users_with_roles
+from .services import summary, source_for, vacation_requests, is_vacation
 from licencias.models import SolicitudLicencia
+from licencias.supervision import supervisor_users, supervisor_assigned, resolution_recipients
 
-from .models import MovimientoVacaciones, SaldoVacaciones
+from .models import MovimientoVacaciones
 
 MANAGEMENT_ROLES = {"administrador", "recursos_humanos", "gerencia"}
 
@@ -42,46 +60,28 @@ def entitled_days(months):
 @api_view(["GET"])
 def resumen(request):
     year = query_int(request, "year", date.today().year, 1, 9999)
+    if request.query_params.get('employee_id'):
+        require(request.user, 'vacaciones', 'consultar', MANAGEMENT_ROLES)
+        employee = get_object_or_404(operational(EmpleadoLegacy.objects.all(), request, 'pk'), pk=query_int(request, 'employee_id', 0, 1, 2147483647))
+        return Response(summary(employee, source_for(employee.pk), year))
+    if request.user.empleado_id:
+        employee = get_object_or_404(EmpleadoLegacy, pk=request.user.empleado_id)
+        return Response(summary(employee, source_for(employee.pk, request.user), year))
     if request.user.empleado2_id is None:
         return Response({"detail": "user_has_no_employee2"}, status=status.HTTP_409_CONFLICT)
     try:
         employee = Empleado.objects.get(pk=request.user.empleado2_id)
     except Empleado.DoesNotExist:
         return Response({"detail": "employee_not_found"}, status=status.HTTP_404_NOT_FOUND)
-    balance = SaldoVacaciones.objects.filter(empleado_id=employee.id, periodo=year).first()
-    months = balance.antiguedad_meses if balance else seniority_months(employee.fecha_ingreso, year)
-    entitlement = balance.dias_correspondientes if balance else entitled_days(months)
-    requests = SolicitudLicencia.objects.none()
-    if request.user.empleado_id:
-        requests = SolicitudLicencia.objects.select_related("tipo_licencia").filter(
-            empleado_id=request.user.empleado_id,
-            fecha_desde__year=year,
-            tipo_licencia__nombre__icontains="vac",
-        )
-    used = sum((item.cantidad_dias or Decimal("0") for item in requests if item.estado == "Aprobada"), Decimal("0"))
-    reserved = sum((item.cantidad_dias or Decimal("0") for item in requests if item.estado == "Pendiente"), Decimal("0"))
-    current = balance.saldo_disponible if balance else max(Decimal("0"), (entitlement or Decimal("0")) - used)
-    return Response({
-        "year": year,
-        "employee_name": employee.display_name,
-        "employee_number": employee.numero_legajo,
-        "start_date": employee.fecha_ingreso,
-        "seniority_months": months,
-        "entitled_days": entitlement,
-        "used_days": used,
-        "reserved_days": reserved,
-        "current_balance": current,
-        "available_to_request": max(Decimal("0"), current - reserved),
-        "source": balance.origen if balance else "CALCULO",
-    })
+    return Response(summary(None, employee, year))
 
 
 @api_view(["GET"])
 def calendario(request):
     year = query_int(request, "year", date.today().year, 1, 9999)
     month = query_int(request, "month", date.today().month, 1, 12)
-    management = has_role(request.user, *MANAGEMENT_ROLES)
-    if not management and request.user.empleado2_id is None:
+    management = has_role(request.user, *MANAGEMENT_ROLES) and request.query_params.get('scope') != 'mine'
+    if not management and request.user.empleado2_id is None and request.user.empleado_id is None:
         return Response({"detail": "user_has_no_employee2"}, status=status.HTTP_409_CONFLICT)
     first = date(year, month, 1)
     last = date(year, month, monthrange(year, month)[1])
@@ -123,12 +123,153 @@ def calendario(request):
             "days": movement.dias,
             "status": "Histórica",
             "kind": "historical",
-            "detail": movement.observaciones or movement.detalle,
+            "detail": None,
         })
+    requests = vacation_requests().select_related('empleado', 'tipo_licencia').filter(fecha_desde__lte=last, fecha_hasta__gte=first, estado__in=['Pendiente','Aprobada'])
+    if management:
+        requests = operational(requests, request)
+    else:
+        requests = requests.filter(empleado_id=request.user.empleado_id) if request.user.empleado_id else requests.none()
+    if query := request.query_params.get('q', '').strip():
+        requests = requests.filter(empleado__nombre_apellido__icontains=query)
+    posted_ids = set(MovimientoVacaciones.objects.filter(licencia_id__in=requests.values('pk')).values_list('licencia_id',flat=True))
+    for item in requests:
+        if item.pk not in posted_ids:
+            events.append({'key':f'request-{item.pk}','employee2_id':None,'employee_name':item.empleado.nombre_apellido,
+                           'employee_number':item.empleado.legajo,'date_from':item.fecha_desde,'date_to':item.fecha_hasta,
+                           'days':item.cantidad_dias,'status':item.estado,'kind':'request','detail':None})
     return Response({
         "year": year,
         "month": month,
         "management_view": management,
-        "people_count": len({event["employee2_id"] for event in events}),
+        "people_count": len({event["employee_name"] for event in events}),
         "events": events,
     })
+
+
+@api_view(['GET'])
+def personas(request):
+    require(request.user,'vacaciones','consultar',MANAGEMENT_ROLES)
+    employees = operational(EmpleadoLegacy.objects.all(),request,'pk').order_by('nombre_apellido','id')
+    return Response([{'id':e.pk,'name':e.nombre_apellido,'employee_number':e.legajo} for e in employees])
+
+
+class VacationInput(serializers.Serializer):
+    date_from = serializers.DateField()
+    date_to = serializers.DateField()
+    reason = serializers.CharField(max_length=2000,allow_blank=True,required=False)
+
+
+@contextmanager
+def vacation_attachment(request, vacation_type):
+    upload=request.FILES.get('attachment')
+    if vacation_type.requiere_adjunto and not upload:
+        raise ValidationError('Este tipo de vacaciones requiere adjuntar un documento.')
+    path=None
+    if upload:
+        path,error=_save_attachment(upload)
+        if error:
+            raise ValidationError('El adjunto debe ser PDF, Word o imagen y no superar 10 MB.')
+    try:
+        yield path
+    except Exception:
+        if path:
+            Path(path).unlink(missing_ok=True)
+        raise
+
+
+@api_view(['GET','POST'])
+def solicitudes(request):
+    if request.method == 'GET':
+        requests = vacation_requests().select_related('empleado','tipo_licencia').order_by('-creado_en','-id')
+        management = has_role(request.user,*MANAGEMENT_ROLES) and request.query_params.get('scope')!='mine'
+        requests = operational(requests,request) if management else requests.filter(empleado_id=request.user.empleado_id) if request.user.empleado_id else requests.none()
+        if request.query_params.get('employee_id'):
+            if not management:
+                raise PermissionDenied()
+            requests = requests.filter(empleado_id=query_int(request,'employee_id',0,1,2147483647))
+        return Response(SolicitudLicenciaSerializer(requests,many=True).data)
+    return create_vacation(request)
+
+
+def create_vacation(request,leave_type=None):
+    require(request.user,'vacaciones','crear')
+    if not request.user.empleado_id:
+        raise ValidationError('RRHH debe vincular tu cuenta con tu ficha de empleado antes de solicitar vacaciones.')
+    payload=VacationInput(data=request.data)
+    payload.is_valid(raise_exception=True)
+    start,end=payload.validated_data['date_from'],payload.validated_data['date_to']
+    if end<start or start.year!=end.year or (end-start).days>=365:
+        raise ValidationError('Seleccioná un período válido dentro del mismo año.')
+    days=Decimal((end-start).days+1)
+    vacation_type=leave_type or next((kind for kind in TipoLicencia.objects.filter(activo=True).order_by('pk') if is_vacation(kind.nombre)),None)
+    if not vacation_type:
+        raise ValidationError('RRHH debe habilitar el tipo de licencia Vacaciones.')
+    with vacation_attachment(request,vacation_type) as attachment_path, transaction.atomic():
+        employee=get_object_or_404(EmpleadoLegacy.objects.select_for_update(),pk=request.user.empleado_id)
+        if vacation_requests().filter(empleado_id=employee.pk,estado__in=['Pendiente','Aprobada'],fecha_desde__lte=end,fecha_hasta__gte=start).exists():
+            raise ValidationError('Ya tenés una solicitud pendiente o aprobada que se superpone con esas fechas.')
+        balance=summary(employee,source_for(employee.pk,request.user),start.year)
+        if days>balance['available_to_request']:
+            raise ValidationError('No tenés saldo disponible suficiente para ese período.')
+        supervisors=supervisor_users(employee.pk)
+        supervisor_state='Pendiente' if supervisor_assigned(employee.pk) else 'Sin asignar'
+        item=SolicitudLicencia.objects.create(empleado=employee,tipo_licencia=vacation_type,fecha_desde=start,fecha_hasta=end,
+            cantidad_dias=days,motivo=payload.validated_data.get('reason'),archivo_adjunto=attachment_path,estado='Pendiente',estado_supervisor=supervisor_state,creado_en=timezone.now())
+        recipients=supervisors if supervisor_state=='Pendiente' else users_with_roles(Usuario.objects.filter(activo=True),'recursos_humanos','gerencia')
+        _notify(recipients.exclude(pk=request.user.pk),
+                'Nueva solicitud de vacaciones',f'Solicitud de vacaciones para el {start:%d/%m/%Y}.',item.pk,'license_hr')
+        record(request,'vacaciones','solicitar',item.pk,201)
+    return Response(SolicitudLicenciaSerializer(item).data,status=201)
+
+
+@api_view(['POST'])
+def resolver(request,leave_id):
+    return resolve_vacation(request,leave_id)
+
+
+def resolve_vacation(request,leave_id):
+    require(request.user,'vacaciones','editar',MANAGEMENT_ROLES)
+    if not has_role(request.user, 'administrador', 'recursos_humanos') and not request.user.permisos_asignados.filter(
+            modulo='vacaciones', accion='editar', permitido=True).exists():
+        raise PermissionDenied('RRHH debe validar y habilitar expresamente tu permiso de aprobación de vacaciones.')
+    payload=ResolucionLicenciaSerializer(data=request.data)
+    payload.is_valid(raise_exception=True)
+    visible=get_object_or_404(operational(vacation_requests(),request),pk=leave_id)
+    if visible.empleado_id==request.user.empleado_id:
+        raise PermissionDenied('Otra persona de RRHH o Gerencia debe resolver tus propias vacaciones.')
+    with transaction.atomic():
+        employee=get_object_or_404(EmpleadoLegacy.objects.select_for_update(),pk=visible.empleado_id)
+        item=get_object_or_404(vacation_requests().select_for_update(),pk=leave_id)
+        if item.estado!='Pendiente':
+            return Response({'detail':'La solicitud ya fue resuelta.'},status=409)
+        if payload.validated_data['decision']=='Aprobada':
+            if item.estado_supervisor not in ['Aprobada','No requerido','Sin asignar']:
+                return Response({'detail':'Todavía falta la resolución de supervisión.'},status=409)
+            balance=summary(employee,source_for(employee.pk),item.fecha_desde.year)
+            if (item.cantidad_dias or Decimal(0))>balance['current_balance']:
+                raise ValidationError('El saldo actual no alcanza para aprobar esta solicitud.')
+        item.estado=payload.validated_data['decision']
+        item.observacion_rrhh=payload.validated_data.get('observation')
+        item.aprobado_por=request.user.pk
+        item.fecha_resolucion=timezone.now()
+        item.save(update_fields=['estado','observacion_rrhh','aprobado_por','fecha_resolucion'])
+        _notify(resolution_recipients(item.empleado_id),'Resolución de vacaciones',
+                f'Tu solicitud fue {item.estado.lower()}.',item.pk,'license')
+        record(request,'vacaciones','resolver',item.pk)
+    return Response(SolicitudLicenciaSerializer(item).data)
+
+
+@api_view(['GET'])
+def adjunto(request,leave_id):
+    require(request.user,'vacaciones','exportar')
+    requests=vacation_requests()
+    if has_role(request.user,*MANAGEMENT_ROLES):
+        requests=operational(requests,request)
+    else:
+        requests=requests.filter(empleado_id=request.user.empleado_id) if request.user.empleado_id else requests.none()
+    item=get_object_or_404(requests,pk=leave_id,archivo_adjunto__isnull=False)
+    path=resolve(item.archivo_adjunto,('licencias','licenses'))
+    response=FileResponse(path.open('rb'),as_attachment=True,filename=path.name)
+    response['Cache-Control']='private, no-store'
+    return response

@@ -15,6 +15,7 @@ from notificaciones.models import Notificacion
 from usuarios.models import Usuario
 from .models import Noticia, Feriado
 from .serializers import NoticiaSerializer, FeriadoSerializer
+from core.personnel_policy import can_publish_news
 
 
 def _management(user):
@@ -28,7 +29,7 @@ def _require_management(user):
 
 def _visible(user):
     queryset = Noticia.objects.filter(estado="Publicada")
-    if _management(user):
+    if _management(user) or can_publish_news(user):
         return queryset
     employee = EmpleadoLegacy.objects.filter(pk=user.empleado_id).first() if user.empleado_id else None
     if not employee:
@@ -81,7 +82,8 @@ def _save(request, instance=None):
 def noticias(request):
     if request.method == "GET":
         return Response(NoticiaSerializer(_visible(request.user).order_by("-fecha_publicacion", "-id"), many=True).data)
-    _require_management(request.user)
+    if not can_publish_news(request.user):
+        raise PermissionDenied("La publicación de noticias corresponde a las cuentas autorizadas por RRHH.")
     return _save(request)
 
 
@@ -93,7 +95,8 @@ def destacadas(request):
 
 @api_view(["PUT", "DELETE"])
 def detalle(request, news_id):
-    _require_management(request.user)
+    if not can_publish_news(request.user):
+        raise PermissionDenied("Solo las cuentas autorizadas pueden gestionar noticias.")
     item = get_object_or_404(Noticia, pk=news_id)
     if request.method == "PUT":
         return _save(request, item)

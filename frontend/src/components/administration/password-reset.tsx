@@ -2,6 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { getSecuritySettings, resetAdminPassword, type AdminUser } from "../../api/rrhh";
 import { Button } from "../ui/button";
+import { PasswordInput } from "../ui/password-input";
 
 export function PasswordReset({ user, onClose }: { user: AdminUser; onClose: () => void }) {
   const [password, setPassword] = useState("");
@@ -20,8 +21,8 @@ export function PasswordReset({ user, onClose }: { user: AdminUser; onClose: () 
   }}>
     <h2 className="mb-3 font-black">Restablecer contraseña de @{user.username}</h2>
     <label className="block text-sm font-semibold">Nueva contraseña temporal
-      <input ref={inputRef} type="password" autoComplete="new-password" minLength={policy.data?.password_min_length ?? 8} maxLength={128} required value={password}
-        disabled={reset.isPending} onChange={event => { setPassword(event.target.value); reset.reset(); }} className="my-3 h-11 w-full rounded-xl border px-3" />
+      <PasswordInput ref={inputRef} autoComplete="new-password" minLength={policy.data?.password_min_length ?? 8} maxLength={128} required value={password}
+        disabled={reset.isPending} onChange={event => { setPassword(event.target.value); reset.reset(); }} wrapperClassName="my-3" className="h-11 w-full rounded-xl border px-3" />
     </label>
     {policy.data && <p className="mb-3 text-sm">Mínimo {policy.data.password_min_length} caracteres.</p>}
     {policy.isError && <p role="alert" className="mb-3 text-talca-600">No fue posible consultar la política de contraseñas. Cerrá el formulario e intentá nuevamente.</p>}

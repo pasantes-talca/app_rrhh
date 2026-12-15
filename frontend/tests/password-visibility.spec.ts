@@ -1,0 +1,33 @@
+import { expect,test } from '@playwright/test';
+
+test('el ojito funciona en ingreso y los tres campos del perfil, sin enviar formularios',async({page})=>{
+  const passwords:string[]=[];
+  page.on('request',request=>{if(request.method()==='POST' && request.url().includes('/api/v1/auth/password'))passwords.push(request.url());});
+  await page.goto('/login');
+  const input=page.getByLabel('Contraseña',{exact:true});
+  await input.fill('Synthetic!2026');
+  await expect(input).toHaveAttribute('type','password');
+  await page.getByRole('button',{name:'Mostrar contraseña',exact:true}).click();
+  await expect(input).toHaveAttribute('type','text');
+  await expect(input).toHaveValue('Synthetic!2026');
+  await expect(page).toHaveURL(/\/login$/);
+  await page.getByRole('button',{name:'Ocultar contraseña',exact:true}).click();
+  await page.getByLabel('Usuario',{exact:true}).fill('synthetic');
+  await page.getByRole('button',{name:'Ingresar',exact:true}).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.goto('/perfil');
+  const section=page.locator('article').filter({has:page.getByRole('heading',{name:'Cambiar contraseña',exact:true})});
+  const current=section.getByLabel('Contraseña actual',{exact:true});
+  const next=section.getByLabel('Nueva contraseña',{exact:true});
+  await current.fill('Synthetic!2026');
+  await section.getByRole('button',{name:'Mostrar contraseña',exact:true}).first().click();
+  await expect(current).toHaveAttribute('type','text');
+  await expect(next).toHaveAttribute('type','password');
+  await page.setViewportSize({width:390,height:844});
+  await current.scrollIntoViewIfNeeded();
+  await expect(section.getByRole('button',{name:'Ocultar contraseña',exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth)).toBe(false);
+  await section.getByRole('button',{name:'Ocultar contraseña',exact:true}).click();
+  await expect(current).toHaveAttribute('type','password');
+  expect(passwords).toEqual([]);
+});

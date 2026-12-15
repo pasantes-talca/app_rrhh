@@ -6,6 +6,7 @@ import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
 import { z } from "zod";
 import { login } from "../api/rrhh";
+import { PasswordInput } from "../components/ui/password-input";
 
 const schema = z.object({ username: z.string().min(1, "Ingresá tu usuario"), password: z.string().min(1, "Ingresá tu contraseña") });
 type LoginValues = z.infer<typeof schema>;
@@ -57,7 +58,7 @@ export function LoginPage() {
           <small>{form.formState.errors.username?.message}</small>
 
           <label htmlFor="login-password">Contraseña</label>
-          <div className="talca-login-input"><LockKeyhole /><input id="login-password" type="password" autoComplete="current-password" placeholder="Tu contraseña" {...form.register("password")} /></div>
+          <div className="talca-login-input"><LockKeyhole /><PasswordInput id="login-password" autoComplete="current-password" placeholder="Tu contraseña" {...form.register("password")} /></div>
           <small>{form.formState.errors.password?.message}</small>
 
           {mutation.isError && <p className="talca-login-error" role="alert">{mutation.error.message}</p>}

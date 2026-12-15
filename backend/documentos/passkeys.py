@@ -27,6 +27,7 @@ from .files import Conflict, original_bytes
 from .models import Recibo, Credencial, Desafio, Firma
 from .pdf import signed_copy
 from .services import table_exists, signature_for, notify_hr
+from .release import require_receipts_enabled
 
 
 class Unavailable(APIException):
@@ -51,6 +52,13 @@ def valid_config():
 
 @api_view(["GET"])
 def estado(request):
+    if not settings.PAYROLL_RECEIPTS_ENABLED:
+        return Response({"released": False, "enabled": False, "schema_ready": False,
+                         "ready": False, "registered": False, "origin": "", "rp_id": ""})
+    if settings.RECEIPT_SIGNATURE_MODE == "name":
+        ready = table_exists("recibo_confirmaciones_nominales")
+        return Response({"mode": "name", "enabled": True, "schema_ready": ready, "ready": ready,
+                         "registered": False, "origin": settings.WEBAUTHN_ORIGIN, "rp_id": settings.WEBAUTHN_RP_ID})
     ready = schema_ready()
     registered = Credencial.objects.filter(usuario_id=request.user.pk).exists() if ready else False
     return Response({"enabled": settings.RECEIPT_PASSKEY_ENABLED, "schema_ready": ready,
@@ -59,7 +67,8 @@ def estado(request):
 
 
 def _context(request):
-    if not settings.RECEIPT_PASSKEY_ENABLED or not valid_config() or not schema_ready():
+    require_receipts_enabled()
+    if settings.RECEIPT_SIGNATURE_MODE != "passkey" or not settings.RECEIPT_PASSKEY_ENABLED or not valid_config() or not schema_ready():
         raise Unavailable()
     if request.headers.get("Origin") != settings.WEBAUTHN_ORIGIN:
         raise PermissionDenied("El origen no coincide con el dominio habilitado para firmar.")
