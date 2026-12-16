@@ -16,15 +16,21 @@ class BusinessPermissions(BasePermission):
         if getattr(request.user, "debe_cambiar_password", False) and parts[0] not in {"auth", "profile"}:
             from rest_framework.exceptions import PermissionDenied
             raise PermissionDenied("Cambiá tu contraseña temporal desde Mi perfil antes de continuar.")
+        if parts[0] == 'checklist':
+            # Autogestión personal para toda cuenta habilitada. Las vistas filtran
+            # siempre por usuario_id; no concede permisos sobre dashboard ajeno.
+            return True
         module = MODULES.get(parts[0])
         if module is None:
             return True
         action = "consultar"
-        if any(part in {"file", "export", "pdf"} for part in parts) or parts[-1].endswith(".csv"):
+        if parts[-1] == 'certificate':
+            action = 'consultar'
+        elif any(part in {"file", "export", "pdf"} for part in parts) or parts[-1].endswith(".csv"):
             action = "exportar"
         elif request.method == "DELETE" or parts[-1] in {"delete", "clear", "state"}:
             action = "anular"
-        elif request.method in {"PUT", "PATCH"} or parts[-1] in {"approve", "reject", "supervisor-resolution", "hr-resolution"}:
+        elif request.method in {"PUT", "PATCH"} or parts[-1] in {"approve", "reject", "supervisor-resolution", "hr-resolution", "supervisor-approve", "supervisor-reject"}:
             action = "editar"
         elif request.method == "POST":
             action = "crear"

@@ -11,7 +11,7 @@ type Props = {
 export function ProfileEmployeeFields({ fields, values, onChange }: Props) {
   const groups = [...new Set(fields.map(field => field.group))];
   return <div className="space-y-4 md:col-span-2">
-    <p className="rounded-xl border p-4 text-sm text-neutral-600">Completá también los siguientes bloques de tu ficha. Cada cambio guardado se informa a RRHH indicando el dato anterior y el nuevo. Los campos con nombres similares corresponden a columnas distintas de la ficha de origen.</p>
+    <p className="rounded-xl border p-4 text-sm text-neutral-600">Completá también los siguientes bloques de tu ficha. Cada cambio se presenta a RRHH para revisión con el dato anterior y el propuesto. Los campos con nombres similares corresponden a columnas distintas de la ficha de origen.</p>
     {groups.map(group => <details key={group} className="rounded-xl border p-4" open>
       <summary className="cursor-pointer font-bold">{group}</summary>
       <div className="mt-4 grid min-w-0 gap-4 md:grid-cols-2">

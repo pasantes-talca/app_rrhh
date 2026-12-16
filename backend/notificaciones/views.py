@@ -19,10 +19,13 @@ def _visible(user):
             raise PermissionDenied()
         require(user, 'empleados', roles={'recursos_humanos'})
     except PermissionDenied:
-        rows = rows.exclude(tipo='cambio_perfil_rrhh')
+        rows = rows.exclude(tipo__in=['cambio_perfil_rrhh', 'tramite_rrhh'])
     else:
         scope = profile_notice_employee_ids(user)
         if scope is not None:
+            from tramites.models import Tramite
+            from tramites.services import tables_ready
+            rows = rows.exclude(Q(tipo='tramite_rrhh') & ~Q(referencia_id__in=Tramite.objects.filter(empleado_id__in=scope).values('pk'))) if tables_ready() else rows.exclude(tipo='tramite_rrhh')
             rows = rows.exclude(Q(tipo='cambio_perfil_rrhh') & (
                 ~Q(referencia_id__in=scope) | Q(referencia_id__isnull=True)))
     return rows

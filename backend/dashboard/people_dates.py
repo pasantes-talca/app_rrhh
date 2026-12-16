@@ -44,11 +44,7 @@ def people_dates(people, today, year, month):
             if years >= 1 and days <= 30:
                 anniversaries.append({"employee_id": employee_id, "employee_name": name,
                                       "date": upcoming, "days": days, "years": years})
-            if started.month == month and year > started.year:
-                years_in_month = year - started.year
-                calendar_events.append({"date": annual_date(started, year),
-                    "title": f"Aniversario laboral: {name} · {years_in_month} {'año' if years_in_month == 1 else 'años'} en la empresa",
-                    "kind": "work_anniversary"})
+            # La antigüedad se conserva en su tarjeta, pero no en el calendario.
     for events in (birthdays, anniversaries):
         events.sort(key=lambda item: (item["days"], item["employee_name"].casefold(), item["employee_id"]))
     return {"birthdays": birthdays, "work_anniversaries": anniversaries, "calendar_events": calendar_events,

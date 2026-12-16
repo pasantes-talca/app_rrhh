@@ -13,8 +13,8 @@ def named_user(user, setting):
 
 
 def can_publish_news(user):
-    # Ni administrador ni un rol adicional pueden eludir esta lista nominal.
-    return named_user(user, "NEWS_PUBLISHERS")
+    # RRHH y Gerencia gestionan comunicaciones; se conserva la delegación nominal.
+    return has_role(user, "administrador", "recursos_humanos", "gerencia") or named_user(user, "NEWS_PUBLISHERS")
 
 
 def limited_management(user):

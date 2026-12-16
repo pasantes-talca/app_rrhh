@@ -41,6 +41,11 @@ class VacationManagementTests(OfflineTestCase):
     def totals(self):
         return self.client.get('/api/v1/vacations/summary?year=2027').json()
 
+    def supervisor_approved(self, item):
+        # Estos casos prueban saldos y resolución final; el circuito completo
+        # de supervisión real se verifica en test_personal_requests.
+        SolicitudLicencia.objects.filter(pk=item).update(estado_supervisor='Aprobada')
+
     def test_employee_only_sees_own_and_cannot_query_another_balance(self):
         self.assertEqual(self.submit().status_code,201)
         self.login(self.other)
@@ -73,6 +78,7 @@ class VacationManagementTests(OfflineTestCase):
 
     def test_rrhh_and_gerencia_can_see_personnel_balance_and_approve(self):
         item=self.submit().json()['id']
+        self.supervisor_approved(item)
         for user in [self.hr,self.manager]:
             self.login(user)
             self.assertEqual(len(self.client.get('/api/v1/vacations/people').json()),2)
@@ -89,6 +95,7 @@ class VacationManagementTests(OfflineTestCase):
 
     def test_rejection_releases_reserved_days(self):
         item=self.submit().json()['id']
+        self.supervisor_approved(item)
         self.login(self.manager)
         self.assertEqual(self.resolve(item,'Rechazada').status_code,200)
         self.login(self.owner)
@@ -105,6 +112,7 @@ class VacationManagementTests(OfflineTestCase):
     def test_additional_rrhh_role_also_manages(self):
         self.login(self.owner)
         item=self.submit().json()['id']
+        self.supervisor_approved(item)
         UsuarioRol.objects.create(usuario=self.other,rol=self.roles['recursos_humanos'],creado_en=timezone.now())
         self.login(self.other)
         self.assertEqual(self.resolve(item).status_code,200)
@@ -143,6 +151,7 @@ class VacationManagementTests(OfflineTestCase):
 
     def test_posted_movement_is_not_deducted_twice(self):
         item=self.submit().json()['id']
+        self.supervisor_approved(item)
         self.login(self.hr)
         self.resolve(item)
         self.balance.saldo_disponible=7
@@ -150,6 +159,16 @@ class VacationManagementTests(OfflineTestCase):
         MovimientoVacaciones.objects.create(empleado=self.source,saldo_id=self.balance.pk,licencia_id=item,tipo='GOCE',dias=3,origen='SISTEMA',referencia_origen='synthetic',creado_en=timezone.now())
         self.login(self.owner)
         self.assertEqual(Decimal(str(self.totals()['current_balance'])),7)
+        self.assertEqual(Decimal(str(self.totals()['used_days'])),3)
+
+    def test_used_days_includes_imported_history_without_modifying_imported_balance(self):
+        MovimientoVacaciones.objects.create(empleado=self.source,saldo_id=self.balance.pk,tipo='HISTORICO_IMPORTADO',
+            fecha_desde=date(2027,1,1),dias=4,origen='EXCEL',referencia_origen='synthetic-current',creado_en=timezone.now())
+        MovimientoVacaciones.objects.create(empleado=self.source,saldo_id=self.balance.pk,tipo='HISTORICO_IMPORTADO',
+            fecha_desde=date(2026,1,1),dias=7,origen='EXCEL',referencia_origen='synthetic-older',creado_en=timezone.now())
+        value=self.totals()
+        self.assertEqual(Decimal(str(value['used_days'])),4)
+        self.assertEqual(Decimal(str(value['current_balance'])),10)
 
     def test_atomic_audit_failure_reverts_request(self):
         with patch('vacaciones.views.record',side_effect=RuntimeError('synthetic')):
@@ -167,7 +186,7 @@ class VacationManagementTests(OfflineTestCase):
         item=self.submit().json()['id']
         self.login(self.hr)
         self.assertEqual(self.resolve(item).status_code,409)
-        self.assertEqual(self.resolve(item,'Rechazada').status_code,200)
+        self.assertEqual(self.resolve(item,'Rechazada').status_code,409)
 
     def test_legacy_license_routes_cannot_bypass_vacation_balance_or_self_approval(self):
         response=self.post('/api/v1/licenses/upload',{'type_id':self.kind.pk,'date_from':'2027-01-10','date_to':'2027-02-10','days':1})
@@ -210,6 +229,7 @@ class VacationManagementTests(OfflineTestCase):
         self.kind.save()
         response=self.submit()
         self.assertEqual(response.status_code,201)
+        self.supervisor_approved(response.json()['id'])
         self.assertEqual(len(self.client.get('/api/v1/vacations/requests').json()),1)
         self.assertEqual(Decimal(str(self.totals()['reserved_days'])),3)
         self.login(self.manager)

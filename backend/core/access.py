@@ -12,6 +12,18 @@ def require(user, module, action="consultar", roles=None):
         return
     if roles is not None and not assigned.intersection(roles):
         raise PermissionDenied()
+    if module == 'horas_extra' and action in {'consultar', 'editar'}:
+        from licencias.supervision import supervised_employee_ids
+        if supervised_employee_ids(user):
+            if user.permisos_asignados.filter(modulo=module, accion=action, permitido=False).exists():
+                raise PermissionDenied()
+            return
+    if module == "noticias" and assigned.intersection({"gerencia", "recursos_humanos"}):
+        # El rol habilita la gestión aunque tenga permisos de otros módulos.
+        # Una restricción individual explícita sigue teniendo prioridad.
+        if user.permisos_asignados.filter(modulo=module, accion=action, permitido=False).exists():
+            raise PermissionDenied()
+        return
     if module == "ausentismo" and assigned.intersection({"gerencia", "recursos_humanos"}) and action == "consultar":
         return
     if module == "indicadores" and "gerencia" in assigned and action == "consultar":

@@ -101,12 +101,12 @@ class AdministrationTests(OfflineTestCase):
         self.owner.debe_cambiar_password = True
         self.owner.save()
         client = self.real_login()
-        self.assertEqual(client.get("/api/v1/overtime").status_code, 403)
+        self.assertEqual(client.get("/api/v1/licenses").status_code, 403)
         self.assertEqual(client.get("/api/v1/profile").status_code, 200)
         token = client.get("/api/v1/auth/csrf").json()["csrf_token"]
         response = client.post("/api/v1/auth/password", {"current_password": "Synthetic!2026", "new_password": "Synthetic!NEW"}, format="json", HTTP_X_CSRF_TOKEN=token)
         self.assertEqual(response.status_code, 204)
-        self.assertEqual(client.get("/api/v1/overtime").status_code, 200)
+        self.assertEqual(client.get("/api/v1/licenses").status_code, 200)
 
     def test_expired_session_can_log_in_again_without_manual_cookie_cleanup(self):
         client = self.real_login()

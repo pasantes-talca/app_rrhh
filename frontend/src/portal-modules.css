@@ -175,14 +175,6 @@
   .portal-module th,.portal-module td { padding: 12px; }
 }
 @media(prefers-reduced-motion:reduce) { .portal-module * { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
-.original-dashboard .anniversary-dot {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #16a085;
-  flex: 0 0 auto;
-}
 .worker-handbook-layout { display:grid; grid-template-columns:230px minmax(0,1fr); gap:20px; align-items:start; }
 .worker-handbook-index,.worker-handbook-document { min-width:0; overflow:hidden; }
 .worker-handbook-index > header,.worker-handbook-document > header { display:flex; align-items:center; gap:10px; padding:20px; border-bottom:1px solid var(--line); }
@@ -222,6 +214,39 @@
 .receipts-pending-status { display: inline-flex; align-items: center; gap: 7px; border: 1px solid rgb(217 162 51 / 30%); border-radius: 999px; padding: 6px 14px; color: #a16506; background: rgb(217 162 51 / 10%); font-size: .8rem; font-weight: 700; }
 .dark .receipts-pending-status { color: #edc56a; }
 .org-subbranches { margin: 12px 0 0 12px; padding-left: 14px; border-left: 2px solid var(--line, #d8cccc); }
+.org-view-options { display:flex; flex-wrap:wrap; gap:10px; }
+.org-sections-view { display:grid; gap:24px; }
+.org-sections-view[hidden] { display:none; }
+.org-reporting { font-size:11px; line-height:1.6; color:var(--muted); margin-bottom:10px; }
+.org-reference { overflow:hidden; }
+.org-reference-toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:16px; padding:20px; border-bottom:1px solid var(--line); }
+.org-reference-toolbar h2 { font-size:17px; font-weight:750; }
+.org-reference-toolbar p,.org-reference-note { color:var(--muted); font-size:12px; line-height:1.7; }
+.org-reference-controls { display:flex; flex-wrap:wrap; align-items:end; gap:10px; min-width:0; }
+.org-reference-controls label { display:grid; gap:5px; font-size:11px; font-weight:700; min-width:0; }
+.org-reference-controls select { max-width:290px; min-height:40px; padding:8px 10px; border:1px solid var(--line); border-radius:9px; background:var(--surface); color:var(--ink); }
+.org-reference-viewport { overflow:auto; max-height:70vh; overscroll-behavior:contain; background:#f1f3f5; scrollbar-gutter:stable; }
+.org-reference-viewport:focus-visible { outline:2px solid var(--primary); outline-offset:-3px; }
+.org-reference-viewport img { display:block; height:auto; max-width:none; }
+.org-reference footer { display:flex; align-items:center; justify-content:center; gap:12px; padding:14px; border-top:1px solid var(--line); }
+.org-reference footer span { font-size:12px; text-align:center; }
+.org-reference-note { padding:0 20px 18px; }
+@media(max-width:600px) { .org-reference-toolbar { padding:14px; }.org-reference-controls { width:100%; }.org-reference-controls label { flex:1 1 140px; }.org-reference-controls select { width:100%; max-width:100%; }.org-reference-viewport { max-height:65vh; } }
 .org-editor-branches { display: grid; gap: 12px; max-height: 65vh; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.original-portal .vacation-dot,.original-portal .leave-dot { display:inline-block; width:7px; height:7px; border-radius:50%; flex:0 0 auto; }
+.original-portal .vacation-dot { background:#8b5cf6; }
+.original-portal .leave-dot { background:#e879a0; }
+.original-portal .calendar-markers { max-width:100%; flex-wrap:wrap; justify-content:center; gap:2px; }
+.original-portal .calendar-day[role="button"] { cursor:pointer; }
+.original-portal .calendar-day[aria-pressed="true"] { outline:2px solid var(--primary); outline-offset:-2px; }
+.original-portal .calendar-tooltip { max-height:220px; overflow-y:auto; }
+.original-portal .calendar-event-detail { margin-top:14px; padding-top:12px; border-top:1px solid var(--line); font-size:12px; }
+.original-portal .calendar-event-detail-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.original-portal .calendar-event-detail h3 { font-size:14px; margin:0; }
+.original-portal .calendar-event-detail ul { list-style:none; padding:0; margin:10px 0 0; max-height:240px; overflow-y:auto; overscroll-behavior:contain; }
+.original-portal .calendar-event-detail li { padding:10px 0; border-top:1px solid var(--line); overflow-wrap:anywhere; }
+.original-portal .calendar-event-detail a { display:flex; align-items:center; gap:8px; color:var(--ink); text-decoration:none; }
+.original-portal .calendar-event-detail a:hover { color:var(--primary); text-decoration:underline; }
+.original-portal .calendar-event-kind { display:block; font-size:10px; font-weight:700; color:var(--muted); margin-bottom:3px; }
 .org-branch-editor .org-branch-editor { margin-left: 10px; border-left: 3px solid #ed1c24; }
 @media(max-width:600px) { .org-branch-editor { padding: 10px; }.org-branch-editor .org-branch-editor { margin-left: 3px; }.org-subbranches { margin-left: 4px; padding-left: 8px; } }

@@ -2,7 +2,9 @@ import { expect, test } from "@playwright/test";
 
 test("todas las cuentas acceden al manual íntegro con índice y desplazamiento interno", async ({ page }) => {
   test.setTimeout(60_000);
-  for (const username of ['synthetic','synthetic-hr','synthetic-manager','synthetic-admin']) {
+  const acknowledgementRequests:string[]=[];
+  page.on('request',request=>{if(request.url().includes('/communications/manual/'))acknowledgementRequests.push(request.url());});
+  for (const username of ['synthetic','synthetic-hr','synthetic-manager','synthetic-admin','synthetic-dual']) {
     await page.goto('/login');
     await page.getByLabel('Usuario',{exact:true}).fill(username);
     await page.getByLabel('Contraseña',{exact:true}).fill('Synthetic!2026');
@@ -11,6 +13,9 @@ test("todas las cuentas acceden al manual íntegro con índice y desplazamiento 
     await page.getByRole('link',{name:'Manual del trabajador',exact:true}).click();
     await expect(page).toHaveURL(/\/manual-del-trabajador$/);
     await expect(page.getByRole('heading',{name:'Manual del trabajador',exact:true})).toBeVisible();
+    await expect(page.getByRole('region',{name:'Acuse de lectura'})).toHaveCount(0);
+    await expect(page.getByRole('button',{name:'Confirmar lectura',exact:true})).toHaveCount(0);
+    await expect(page.getByRole('button',{name:'Ver seguimiento de lectura',exact:true})).toHaveCount(0);
     const reader = page.getByRole('region',{name:'Lectura del manual'});
     await expect(reader.getByRole('heading',{name:'1. OBJETIVO',exact:true})).toBeVisible();
     expect(await reader.locator('h2').count()).toBe(10);
@@ -39,4 +44,5 @@ test("todas las cuentas acceden al manual íntegro con índice y desplazamiento 
     await page.getByRole('button',{name:'Cerrar sesión',exact:true}).click();
     await expect(page).toHaveURL(/\/login$/);
   }
+  expect(acknowledgementRequests).toEqual([]);
 });

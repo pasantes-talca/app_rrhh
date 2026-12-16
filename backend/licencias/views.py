@@ -58,20 +58,46 @@ def _save_attachment(upload):
 
 @api_view(["GET"])
 def tipos(request):
+    from rest_framework.exceptions import ValidationError
+    try:
+        year = int(request.query_params.get('year', timezone.localdate().year))
+        if not 1900 <= year <= 2200:
+            raise ValueError()
+    except (TypeError, ValueError):
+        raise ValidationError({'detail': 'Indicá un año válido.'})
+    dates = None
+    if request.query_params.get('date_from') and request.query_params.get('date_to'):
+        from datetime import date
+        try:
+            start, end = (date.fromisoformat(request.query_params[key]) for key in ('date_from', 'date_to'))
+            if start <= end and (end-start).days <= 365:
+                dates = (start, end)
+        except ValueError:
+            raise ValidationError({'detail': 'Indicá fechas válidas.'})
     queryset = TipoLicencia.objects.filter(activo=True).order_by("nombre")
-    return Response(TipoLicenciaSerializer(queryset, many=True).data)
+    return Response(TipoLicenciaSerializer(queryset, many=True,
+        context={'employee_id': request.user.empleado_id, 'year': year, 'dates': dates}).data)
 
 
 @api_view(["GET"])
 def listar(request):
     queryset = SolicitudLicencia.objects.select_related("empleado", "tipo_licencia").order_by("-fecha_desde")
-    if not has_role(request.user, *MANAGEMENT_ROLES):
+    scope = request.query_params.get('scope')
+    if scope == 'mine':
+        # La autogestión no depende del rol ni de los filtros del personal.
+        queryset = queryset.filter(empleado_id=request.user.empleado_id) if request.user.empleado_id else queryset.none()
+    elif not has_role(request.user, *MANAGEMENT_ROLES):
         allowed = _supervised_employee_ids(request.user)
-        if request.user.empleado_id:
+        if request.user.empleado_id and scope != 'team':
             allowed.add(request.user.empleado_id)
         queryset = queryset.filter(empleado_id__in=allowed) if allowed else queryset.none()
     else:
         queryset = operational(queryset, request)
+    if scope in {'mine', 'team'}:
+        # Vacaciones conserva su módulo y saldo propios. La ruta sin scope
+        # sigue siendo compatible con clientes anteriores.
+        from vacaciones.services import vacation_requests
+        queryset = queryset.exclude(pk__in=vacation_requests().values('pk'))
     return Response(SolicitudLicenciaSerializer(queryset, many=True, context={"request":request}).data)
 
 
@@ -101,6 +127,11 @@ def crear(request):
     supervisor_status = "Pendiente" if supervisor_assigned(request.user.empleado_id) else "Sin asignar"
     try:
         with transaction.atomic():
+            from .models import EmpleadoLegacy
+            from .balances import validate_request
+            # Serializa las reservas de la misma persona, incluso entre dos cuentas.
+            EmpleadoLegacy.objects.select_for_update().get(pk=request.user.empleado_id)
+            validate_request(leave_type, request.user.empleado_id, serializer.validated_data)
             item = SolicitudLicencia.objects.create(
                 empleado_id=request.user.empleado_id, tipo_licencia=leave_type,
                 fecha_desde=serializer.validated_data["date_from"], fecha_hasta=serializer.validated_data["date_to"],
@@ -135,14 +166,20 @@ def resolver_supervisor(request, leave_id):
         item.supervisor_resuelto_por = request.user.id
         item.fecha_resolucion_supervisor = timezone.now()
         item.observacion_supervisor = payload.validated_data.get("observation")
+        from vacaciones.services import is_vacation
+        vacation = is_vacation(item.tipo_licencia.nombre)
+        label = 'Vacaciones' if vacation else 'Licencia'
         if item.estado_supervisor == "Rechazada":
             item.estado, item.fecha_resolucion = "Rechazada", timezone.now()
-            _notify(resolution_recipients(item.empleado_id), "Licencia rechazada por supervisión", f"La solicitud de {item.empleado.nombre_apellido} fue rechazada por supervisión.", item.id, "license_supervisor_result")
+            _notify(resolution_recipients(item.empleado_id), f"{label}: solicitud rechazada por supervisión", f"La solicitud de {item.empleado.nombre_apellido} fue rechazada por supervisión.", item.id, "license_supervisor_result")
         else:
-            _notify(users_with_roles(Usuario.objects.filter(activo=True), "recursos_humanos"), "Licencia aprobada por supervisión", f"{item.empleado.nombre_apellido} tiene una solicitud pendiente de revisión por RRHH.", item.id, "license_hr")
-            _notify(Usuario.objects.filter(empleado_id=item.empleado_id,activo=True), "Actualización de licencia", "Tu supervisor aprobó la solicitud. Ahora será revisada por RRHH.", item.id, "license_supervisor_result")
+            _notify(users_with_roles(Usuario.objects.filter(activo=True).exclude(empleado_id=item.empleado_id), "recursos_humanos"), "Vacaciones aprobadas por supervisión" if vacation else "Licencia aprobada por supervisión", f"{item.empleado.nombre_apellido} tiene una solicitud pendiente de revisión por RRHH.", item.id, "license_hr")
+            _notify(Usuario.objects.filter(empleado_id=item.empleado_id,activo=True), f"Actualización de {label.lower()}", "Tu supervisor aprobó la solicitud. Ahora será revisada por RRHH.", item.id, "license_supervisor_result")
         item.save()
         record(request,"licencias","resolver_supervisor",item.pk)
+        if vacation:
+            from tramites.vacations import capture
+            capture(item)
     return Response(SolicitudLicenciaSerializer(item,context={"request":request}).data)
 
 

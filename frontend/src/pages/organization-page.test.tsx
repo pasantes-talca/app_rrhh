@@ -32,6 +32,38 @@ test("muestra nombres, acentos y descarga PDF", async () => {
   expect(screen.getByRole("link", { name: /Descargar PDF/ })).toHaveAttribute("href", "/api/v1/organization/pdf?site=mendoza");
 });
 
+test('recupera las tarjetas por defecto y conserva el documento original como vista opcional',async()=>{
+  show({...chart,reference:{filename:'Original.pdf',sha256:'synthetic',matches_current:false,pages:[
+    {title:'Vista general',url:'/api/v1/organization/reference/1?site=mendoza',width:2000,height:1000},
+  ]}});
+  expect(await screen.findByText('Persona Cuatro')).toBeVisible();
+  expect(screen.getByRole('searchbox')).toBeVisible();
+  expect(screen.getByRole('button',{name:'Secciones y equipos'})).toHaveAttribute('aria-pressed','true');
+  expect(screen.queryByRole('img')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'Vista del documento'}));
+  expect(screen.getByRole('img')).toHaveAttribute('src','/api/v1/organization/reference/1?site=mendoza');
+  expect(screen.getByText('Persona Cuatro')).not.toBeVisible();
+  expect(screen.getByText(/Hay una versión editable distinta/)).toBeVisible();
+  fireEvent.click(screen.getByRole('button',{name:'Secciones y equipos'}));
+  expect(screen.getByText('Persona Cuatro')).toBeVisible();
+  expect(screen.getByRole('button',{name:'Secciones y equipos'})).toHaveAttribute('aria-pressed','true');
+});
+
+test('la vista de tarjetas conserva las dependencias y las ramificaciones de la estructura actual',async()=>{
+  const area=chart.areas[0];
+  if(!area)throw new Error('Falta el área de prueba');
+  show({...chart,areas:[{...area,reports_to:'direccion',reporting_style:'funcional',operations_link:[0,0],teams:[{
+    title:'Equipo principal',members:['Persona Cuatro'],children:[{title:'Subrama',members:['Persona Cinco']}],
+  }]}]});
+  expect(await screen.findByText('Área sintética')).toBeVisible();
+  expect(screen.getByRole('heading',{name:'Equipo principal'})).toBeVisible();
+  expect(screen.getByRole('heading',{name:'Subrama'})).toBeVisible();
+  expect(screen.getByText('Persona Cinco')).toBeVisible();
+  expect(screen.getByText('Vínculo funcional: Dirección')).toBeVisible();
+  expect(screen.getByText('También depende de Gerencia de Operaciones.')).toBeVisible();
+  expect(screen.getByText('Persona Cinco').closest('.org-subbranches')).not.toBeNull();
+});
+
 test("la búsqueda mantiene acentos, oculta áreas ajenas y permite volver al organigrama", async () => {
   show();
   await screen.findByText("Área sintética");

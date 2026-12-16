@@ -25,14 +25,37 @@ class UsuarioSerializer(serializers.ModelSerializer):
     must_change_password = serializers.BooleanField(source="debe_cambiar_password")
     permissions = serializers.SerializerMethodField()
     can_publish_news = serializers.SerializerMethodField()
+    can_supervise = serializers.SerializerMethodField()
+    can_request_overtime = serializers.SerializerMethodField()
+    can_review_overtime = serializers.SerializerMethodField()
 
     class Meta:
         model = Usuario
-        fields = ["id", "username", "display_name", "role", "roles", "employee_id", "employee2_id", "must_change_password", "permissions", "can_publish_news"]
+        fields = ["id", "username", "display_name", "role", "roles", "employee_id", "employee2_id", "must_change_password", "permissions", "can_publish_news", "can_supervise", "can_request_overtime", "can_review_overtime"]
+
+    def get_can_review_overtime(self, obj):
+        from horas_extra.workflow import can_review_overtime
+        return can_review_overtime(obj)
+
+    def get_can_request_overtime(self, obj):
+        from horas_extra.eligibility import can_request_overtime
+        return can_request_overtime(obj)
+
+    def get_can_supervise(self, obj):
+        from licencias.supervision import supervised_employee_ids
+        return bool(supervised_employee_ids(obj))
 
     def get_can_publish_news(self, obj):
         from core.personnel_policy import can_publish_news
-        return can_publish_news(obj)
+        from core.access import require
+        from rest_framework.exceptions import PermissionDenied
+        if not can_publish_news(obj):
+            return False
+        try:
+            require(obj, 'noticias', 'crear')
+        except PermissionDenied:
+            return False
+        return True
 
     def get_roles(self, obj):
         return sorted(role_names(obj))

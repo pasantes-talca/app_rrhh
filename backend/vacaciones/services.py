@@ -1,6 +1,7 @@
 """Saldo operativo y alcance de vacaciones; sin reasignar identidades."""
 from decimal import Decimal
 import unicodedata
+from django.db.models import Sum
 
 from empleados.models import Empleado
 from licencias.models import SolicitudLicencia, TipoLicencia
@@ -35,6 +36,13 @@ def summary(employee, source, year):
     requests = vacation_requests().filter(empleado_id=employee.pk, fecha_desde__year=year) if employee else SolicitudLicencia.objects.none()
     approved = [item for item in requests if item.estado == 'Aprobada']
     used = sum((item.cantidad_dias or Decimal(0) for item in approved), Decimal(0))
+    if source:
+        # Los gozos históricos importados también cuentan como días usados.
+        # No sumar dos veces el movimiento asociado a una solicitud del portal.
+        historical = MovimientoVacaciones.objects.filter(empleado_id=source.pk,
+            fecha_desde__year=year, tipo__in=['GOCE', 'HISTORICO_IMPORTADO']).exclude(
+            licencia_id__in=[item.pk for item in approved])
+        used += historical.aggregate(total=Sum('dias'))['total'] or Decimal(0)
     reserved = sum((item.cantidad_dias or Decimal(0) for item in requests if item.estado == 'Pendiente'), Decimal(0))
     # Los movimientos ya asentados en el saldo no se descuentan dos veces.
     posted = set(MovimientoVacaciones.objects.filter(empleado_id=source.pk, licencia_id__in=[item.pk for item in approved]).values_list('licencia_id', flat=True)) if source else set()

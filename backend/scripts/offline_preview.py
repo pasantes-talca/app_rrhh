@@ -35,6 +35,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8098)
     parser.add_argument("--origin", default="http://localhost:4173")
+    parser.add_argument("--review", action="store_true", help="Verificar circuitos de revisión de RRHH, solo con datos sintéticos.")
     args = parser.parse_args()
     if not 1024 <= args.port <= 65535 or not getattr(settings, "OFFLINE_TESTING", False):
         raise RuntimeError("Este servidor requiere configuración aislada y un puerto no privilegiado.")
@@ -45,6 +46,9 @@ def main():
     settings.WEBAUTHN_RP_ID = origin.hostname
     settings.WEBAUTHN_ORIGIN = args.origin
     settings.CSRF_TRUSTED_ORIGINS = [args.origin]
+    settings.PROFILE_REVIEW_REQUIRED = args.review
+    if args.review:
+        settings.NEWS_PUBLISHERS = ['synthetic-hr']
     runner = get_runner(settings)(verbosity=0)
     state = runner.setup_databases()
     with TemporaryDirectory(prefix="talca-offline-") as folder:
@@ -64,7 +68,7 @@ def main():
         west = Empresa.objects.create(nombre="Oeste")
         consulting = Empresa.objects.create(nombre="Consultora Officient")
         oelsas = Empresa.objects.create(nombre="Oelsas")
-        employee = EmpleadoLegacy.objects.create(nombre_apellido="Persona Sintética", dni="SYNTHETIC-1", legajo="SYNTHETIC-1", estado="Activo")
+        employee = EmpleadoLegacy.objects.create(nombre_apellido="Persona Sintética", dni="SYNTHETIC-1", legajo="SYNTHETIC-1", estado="Activo", jornada_horas=9)
         employee.empresa_id = west.pk
         employee.plaza = 'Mendoza'
         personal_day = timezone.localdate() + timedelta(days=5)
@@ -90,7 +94,10 @@ def main():
             password=generate_password_hash("Synthetic!2026"),activo=True,creado_en=now)
         UsuarioRol.objects.create(usuario=west_only,rol=hr_role,creado_en=now)
         TipoLicencia.objects.create(nombre="Vacaciones",activo=True,requiere_adjunto=False)
-        TipoLicencia.objects.create(nombre="Licencia sintética",activo=True,requiere_adjunto=False)
+        # Habilitación por ficha sintética, sin consultar el padrón corporativo.
+        settings.OVERTIME_TEST_OPERATOR_IDS = (employee.pk,)
+        TipoLicencia.objects.create(nombre="Licencia sintética",activo=True,requiere_adjunto=False,
+            descripcion="Descripción sintética del catálogo",dias_por_solicitud=7,saldo_anual=100,tipo_dias="corridos")
         managed_employee=EmpleadoLegacy.objects.get(dni="SYNTHETIC-2")
         managed_employee.fecha_ingreso=date(2015,1,1)
         managed_employee.save(update_fields=["fecha_ingreso"])

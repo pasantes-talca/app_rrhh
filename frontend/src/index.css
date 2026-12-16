@@ -108,6 +108,8 @@ body { font-family: var(--font-sans); font-size: 14px; line-height: 1.5; }
 
 .password-field { position: relative; display: block; width: 100%; min-width: 0; }
 .password-field-input { width: 100%; }
+/* Edge adds a second reveal button while typing; keep our accessible toggle. */
+.password-field-input::-ms-reveal { display: none; }
 .password-visibility-toggle { position: absolute; inset-block: 0; right: 4px; display: grid; place-items: center; width: 40px; height: 40px; margin-block: auto; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--muted, #786a6e); cursor: pointer; }
 .password-visibility-toggle:hover { color: #ed1c24; background: rgb(237 28 36 / 8%); }
 .password-visibility-toggle:focus-visible { outline: 2px solid #ed1c24; outline-offset: 1px; }

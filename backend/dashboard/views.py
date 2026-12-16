@@ -13,6 +13,7 @@ from core.validation import query_int
 from core.company_scope import operational, assigned_employees
 from .people_dates import birth_needs_review, next_occurrence, people_dates
 from .greeting import greeting_name
+from .calendar_events import news_events, personnel_events, month_bounds
 from perfil.models import Empresa
 from core.company_scope import names_query
 
@@ -30,7 +31,7 @@ def resumen(request):
     name = greeting_name(request.user)
 
     licenses = SolicitudLicencia.objects.filter(estado="Pendiente")
-    overtime = HoraExtra.objects.filter(estado="Pendiente")
+    overtime = HoraExtra.objects.filter(estado__in=['Pendiente','Pendiente RRHH'])
     documents = Documento.objects.filter(estado="Activo")
     receipts = Recibo.objects.filter(estado="Pendiente") if settings.PAYROLL_RECEIPTS_ENABLED else Recibo.objects.none()
     core_companies = Empresa.objects.filter(names_query("nombre", ("oeste", "oelsa"))).values("pk")
@@ -62,13 +63,17 @@ def resumen(request):
 
     dates = people_dates(people, today, year, month)
     calendar_events = dates["calendar_events"]
+    calendar_events.extend(news_events(request, year, month))
+    calendar_events.extend(personnel_events(request, year, month))
 
     upcoming_events = []
     for event_date, title in important_dates:
         event = {"date": event_date, "title": title or "Fecha importante", "kind": "holiday"}
         upcoming_events.append(event)
-        if event_date.year == year and event_date.month == month:
-            calendar_events.append(event)
+    # El mes consultado puede ser pasado: no limitarlo a la lista de próximos feriados.
+    first, last = month_bounds(year, month)
+    calendar_events.extend({'date': day, 'title': title or 'Fecha importante', 'kind': 'holiday'}
+        for day, title in Feriado.objects.filter(fecha__range=(first, last)).values_list('fecha', 'descripcion'))
 
     birthday_today = False
     if employee_id:

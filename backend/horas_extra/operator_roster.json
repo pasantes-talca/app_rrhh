@@ -1,0 +1,17 @@
+{
+  "description": "Fichas verificadas contra los operarios nominados en los documentos recibidos. No autorizar por nombre de usuario, texto del perfil ni subordinados.",
+  "verified_on": "2026-12-16",
+  "sources": [
+    {"site": "mendoza", "file": "Diagrama organigrama 08-10-2026.drawio", "sha256": "12a6cd03094cd72eab7cdc63fd35d3668719c3399456e60d128187e67af4a649"},
+    {"site": "salta", "file": "Organigrama Salta (13) (1).pdf", "sha256": "c9908c3cbb7a19bfe8935851a3f55cb46dae645dff93e5a3fb2b04f6e51327b1", "note": "No contiene operarios nominados. No se habilitan líderes o supervisores en su lugar."}
+  ],
+  "mendoza": {
+    "Operarios de Producción": [105, 98, 94, 103, 102, 353, 96, 108, 99, 100, 97, 448, 101, 106, 78],
+    "Operarios de Soplado": [126, 127, 123, 120, 122, 124, 93],
+    "Operarios de Mantenimiento": [118, 115, 112, 116, 114, 55, 111, 516, 119],
+    "Operarios de Expedición": [91, 73, 89, 424, 90],
+    "Operario de Almacén": [92],
+    "Operarios de Calidad y Jarabe": [76, 81, 125, 77, 80, 82, 75, 79]
+  },
+  "salta": {}
+}

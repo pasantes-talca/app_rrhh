@@ -6,6 +6,7 @@
 # Entornos virtuales y Python
 **/.venv/
 .test-artifacts/
+.backups/
 __pycache__/
 *.py[cod]
 *.pyd

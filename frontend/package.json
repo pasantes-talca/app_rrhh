@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "test:workflows": "playwright test --config=playwright.workflows.config.ts",
     "lint": "eslint ."
   },
   "dependencies": {

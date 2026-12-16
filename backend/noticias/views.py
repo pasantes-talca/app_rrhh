@@ -59,6 +59,11 @@ def _notify(item, actor):
 
 
 def _save(request, instance=None):
+    from rest_framework import serializers
+    from tramites.models import ConfiguracionComunicacion
+    from tramites.services import ensure_ready
+    ensure_ready()
+    required = serializers.BooleanField().run_validation(request.data.get('requires_acknowledgement', False))
     serializer = NoticiaSerializer(instance, data=request.data)
     serializer.is_valid(raise_exception=True)
     image_path = save_image(request.FILES["image"]) if "image" in request.FILES else None
@@ -70,6 +75,7 @@ def _save(request, instance=None):
             if image_path:
                 extra["imagen"] = image_path
             item = serializer.save(**extra)
+            ConfiguracionComunicacion.objects.update_or_create(noticia_id=item.pk, defaults={'requiere_acuse': required})
             _notify(item, request.user)
     except Exception:
         if image_path:

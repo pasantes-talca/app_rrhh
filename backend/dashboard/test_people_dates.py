@@ -12,13 +12,14 @@ class PeopleDatesTests(SimpleTestCase):
         self.assertEqual(result["birthdays"][0]["age"], 38)
         self.assertEqual(result["work_anniversaries"][0]["date"], date(2026, 12, 10))
         self.assertEqual(result["work_anniversaries"][0]["years"], 8)
-        self.assertEqual({row["kind"] for row in result["calendar_events"]}, {"birthday", "work_anniversary"})
+        self.assertEqual({row["kind"] for row in result["calendar_events"]}, {"birthday"})
 
     def test_missing_birth_does_not_turn_start_into_birthday(self):
         result = people_dates([(1, "Sin nacimiento", None, date(2018, 12, 4))], date(2026, 12, 2), 2026, 12)
         self.assertEqual(result["birthdays"], [])
         self.assertEqual(result["missing_birth_dates"], 1)
         self.assertEqual(result["work_anniversaries"][0]["years"], 8)
+        self.assertEqual(result["calendar_events"], [])
 
     def test_inconsistent_birth_dates_are_reviewed_not_reassigned(self):
         for born in (date(1900, 1, 1), date(2027, 1, 1), date(2018, 12, 4), date(2020, 12, 4)):
@@ -53,6 +54,21 @@ class PeopleDatesAPITests(OfflineTestCase):
         company = Empresa.objects.create(nombre="Oeste")
         self.employee.empresa_id = company.pk
         self.employee.save()
+
+    def test_work_anniversaries_are_not_calendar_events_for_any_role(self):
+        self.employee.fecha_nacimiento = date(1988, 12, 4)
+        self.employee.fecha_ingreso = date(2018, 12, 10)
+        self.employee.save()
+        users = [self.owner, self.hr, self.make_user('manager-calendar', 'gerencia'),
+                 self.make_user('admin-calendar', 'administrador')]
+        for user in users:
+            with self.subTest(role=user.rol.nombre), patch('dashboard.views.timezone.localdate', return_value=date(2026, 12, 2)):
+                self.login(user)
+                response = self.client.get('/api/v1/dashboard?year=2026&month=12')
+                self.assertEqual(response.status_code, 200)
+                data = response.json()
+                self.assertEqual({item['kind'] for item in data['calendar_events']}, {'birthday'})
+                self.assertEqual(data['work_anniversaries'][0]['years'], 8)
 
     def test_api_keeps_dates_and_excludes_inactive_employees(self):
         self.employee.fecha_nacimiento = date(1988, 12, 4)

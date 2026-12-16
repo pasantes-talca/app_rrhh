@@ -1,6 +1,6 @@
 import { hasRole, roleLabel } from "../../lib/roles";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Activity, Bell, BookOpen, Building2, CalendarDays, CalendarX2, ChevronDown, Clock3, FileText, LayoutDashboard, LogOut, Megaphone, Menu, Moon, ReceiptText, Send, Settings, ShieldAlert, ShieldCheck, Sun, UserRound, Users, X } from "lucide-react";
+import { Activity, Bell, BookOpen, Building2, CalendarDays, CalendarX2, ChevronDown, Clock3, FileText, LayoutDashboard, LogOut, Megaphone, Menu, Moon, ReceiptText, Settings, ShieldAlert, ShieldCheck, Sun, UserRound, Users, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { cn } from "../../lib/utils";
@@ -26,26 +26,23 @@ export function AppLayout() {
     { to: "/", label: "Inicio", icon: LayoutDashboard },
     { to: "/estructura", label: "Estructura organizacional", icon: Building2 },
     { to: "/manual-del-trabajador", label: "Manual del trabajador", icon: BookOpen },
-    { to: "/vacaciones", label: management || hasRole(session.data, "gerencia") ? "Vacaciones" : "Mis vacaciones", icon: Sun },
+    { to: "/nomina", label: "Nómina", icon: Users },
+    { to: "/licencias", label: "Licencias", icon: CalendarDays },
+    { to: "/vacaciones", label: "Vacaciones", icon: Sun },
     ...(hasRole(session.data, "administrador", "gerencia") ? [{ to: "/indicadores", label: "Indicadores", icon: Activity }] : []),
     ...(hasRole(session.data, "administrador", "recursos_humanos", "gerencia") ? [{ to: "/ausentismo", label: "Ausentismo", icon: CalendarX2 }] : []),
     ...(management ? [
-      { to: "/empleados", label: "Empleados", icon: Users },
-      { to: "/licencias", label: "Licencias", icon: CalendarDays },
       { to: "/horas-extra", label: "Horas extra", icon: Clock3 },
       { to: "/sanciones", label: "Sanciones", icon: ShieldAlert },
       { to: "/noticias", label: "Noticias", icon: Megaphone },
-      { to: "/fechas-importantes", label: "Fechas importantes", icon: CalendarDays },
       { to: "/documentos", label: "Legajos digitales", icon: FileText },
       { to: "/documentos?vista=privado", label: "Archivo privado", icon: ShieldCheck },
       { to: "/recibos", label: "Recibos de sueldo", icon: ReceiptText },
     ] : [
-      { to: "/licencias", label: "Mis licencias", icon: CalendarDays },
-      { to: "/horas-extra", label: "Mis horas extra", icon: Clock3 },
+      ...(session.data?.can_request_overtime || session.data?.can_review_overtime ? [{ to: "/horas-extra", label: session.data.can_request_overtime ? "Mis horas extra" : "Revisión de horas extra", icon: Clock3 }] : []),
       { to: "/noticias", label: "Noticias", icon: Megaphone },
       { to: "/documentos", label: "Mis documentos", icon: FileText },
       { to: "/recibos", label: "Mis recibos", icon: ReceiptText },
-      { to: "/documentos?enviar=1", label: "Enviar a RR. HH.", icon: Send },
     ]),
     ...(hasRole(session.data, "administrador") ? [{ to: "/administracion", label: "Administración", icon: Settings }] : []),
   ];
@@ -73,7 +70,7 @@ export function AppLayout() {
         <NavLink to="/" className="brand"><img src="/logo-talca.png" className="brand-logo" alt="Talca"/><span className="brand-copy"><small>Personas · Siempre con vos</small></span></NavLink>
         <span className="nav-caption">MENÚ PRINCIPAL</span>
         <nav className="nav flex-column">
-          {links.map(({to, label, icon: Icon}) => <NavLink key={to} to={to} end={to === "/" || to.startsWith("/documentos")} onClick={() => { setMenuOpen(false); }} className={({isActive}) => cn("nav-link", isActive && !to.includes("?") && "active")}><Icon/><span>{label}</span></NavLink>)}
+          {links.map(({to, label, icon: Icon}) => <NavLink key={to} to={to} end={to === "/" || to.startsWith("/documentos")} onClick={() => { setMenuOpen(false); }} className={({isActive}) => cn("nav-link", (isActive || to === "/nomina" && (location.pathname === "/empleados" || location.pathname.startsWith("/empleados/"))) && !to.includes("?") && "active")}><Icon/><span>{label}</span></NavLink>)}
         </nav>
         <div className="sidebar-footer">
           <NavLink to="/perfil" className="nav-link"><UserRound size={16}/><span>Mi perfil</span></NavLink>

@@ -123,11 +123,19 @@ class MeetingPolicyTests(OfflineTestCase):
         self.assertEqual(self.client.get("/api/v1/dashboard").json()["counts"]["active_employees"], 3)
 
     @override_settings(NEWS_PUBLISHERS=["publisher"])
-    def test_news_nominal_permission_cannot_be_bypassed_by_admin(self):
+    def test_news_management_roles_do_not_need_nominal_permission(self):
         admin = self.make_user("admin", "administrador")
         self.login(admin)
-        self.assertFalse(self.client.get("/api/v1/auth/me").json()["can_publish_news"])
-        self.assertEqual(self.post("/api/v1/news", {}).status_code, 403)
+        self.assertTrue(self.client.get("/api/v1/auth/me").json()["can_publish_news"])
+        self.assertEqual(self.post("/api/v1/news", {}).status_code, 400)
+        for role in ('recursos_humanos', 'gerencia'):
+            user = self.make_user('publica-' + role, role)
+            self.login(user)
+            self.assertTrue(self.client.get('/api/v1/auth/me').json()['can_publish_news'])
+            self.assertEqual(self.post('/api/v1/news', {}).status_code, 400)
+        self.login(self.owner)
+        self.assertFalse(self.client.get('/api/v1/auth/me').json()['can_publish_news'])
+        self.assertEqual(self.post('/api/v1/news', {}).status_code, 403)
         publisher = self.make_user("publisher", "gerencia", self.employee.pk)
         self.login(publisher)
         self.assertTrue(self.client.get("/api/v1/auth/me").json()["can_publish_news"])

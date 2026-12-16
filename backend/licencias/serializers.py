@@ -7,10 +7,27 @@ class TipoLicenciaSerializer(serializers.ModelSerializer):
     name = serializers.CharField(source="nombre")
     description = serializers.CharField(source="descripcion", allow_null=True)
     attachment_required = serializers.BooleanField(source="requiere_adjunto")
+    max_days_per_request = serializers.IntegerField(source="dias_por_solicitud", allow_null=True)
+    annual_allowance = serializers.IntegerField(source="saldo_anual", allow_null=True)
+    exceptional_annual_allowance = serializers.IntegerField(source="saldo_anual_excepcional", allow_null=True)
+    day_type = serializers.CharField(source="tipo_dias", allow_null=True)
+    balance = serializers.SerializerMethodField()
+    requested_days = serializers.SerializerMethodField()
+
+    def get_requested_days(self, obj):
+        from .balances import counted_days, day_basis
+        dates = self.context.get('dates')
+        return counted_days(obj, *dates) if dates and day_basis(obj) else None
+
+    def get_balance(self, obj):
+        from .balances import balance
+        from django.utils import timezone
+        return balance(obj, self.context.get('employee_id'), self.context.get('year', timezone.localdate().year))
 
     class Meta:
         model = TipoLicencia
-        fields = ["id", "name", "description", "attachment_required"]
+        fields = ["id", "name", "description", "attachment_required", "max_days_per_request",
+                  "annual_allowance", "exceptional_annual_allowance", "day_type", "balance", "requested_days"]
 
 
 class SolicitudLicenciaSerializer(serializers.ModelSerializer):
@@ -37,7 +54,7 @@ class SolicitudLicenciaSerializer(serializers.ModelSerializer):
 
     def get_can_supervisor_resolve(self,obj):
         request=self.context.get('request')
-        if not request or obj.estado!='Pendiente' or obj.empleado_id==request.user.empleado_id or obj.estado_supervisor not in {'Pendiente','Sin asignar','No requerido'} or not self._can_edit():
+        if not request or obj.estado!='Pendiente' or obj.empleado_id==request.user.empleado_id or obj.estado_supervisor not in {'Pendiente','Sin asignar','No requerido'} or not self._can_edit('licencias'):
             return False
         from .supervision import supervised_employee_ids
         if not hasattr(request,'_license_supervised_ids'):
@@ -46,23 +63,27 @@ class SolicitudLicenciaSerializer(serializers.ModelSerializer):
 
     def get_can_hr_resolve(self,obj):
         from usuarios.roles import has_role
+        from vacaciones.services import is_vacation
         request=self.context.get('request')
-        return bool(request and has_role(request.user,'recursos_humanos','administrador') and obj.empleado_id!=request.user.empleado_id
-                    and obj.estado=='Pendiente' and obj.estado_supervisor=='Aprobada' and self._can_edit())
+        delegated = bool(request and is_vacation(obj.tipo_licencia.nombre) and has_role(request.user,'gerencia')
+                         and request.user.permisos_asignados.filter(modulo='vacaciones',accion='editar',permitido=True).exists())
+        return bool(request and (has_role(request.user,'recursos_humanos','administrador') or delegated) and obj.empleado_id!=request.user.empleado_id
+                    and obj.estado=='Pendiente' and obj.estado_supervisor=='Aprobada' and self._can_edit('vacaciones' if is_vacation(obj.tipo_licencia.nombre) else 'licencias'))
 
-    def _can_edit(self):
+    def _can_edit(self, module):
         from core.access import require
         from rest_framework.exceptions import PermissionDenied
         request=self.context.get('request')
         if not request:
             return False
-        if not hasattr(request,'_license_can_edit'):
+        cache = '_approval_can_edit_' + module
+        if not hasattr(request, cache):
             try:
-                require(request.user,'licencias','editar')
-                request._license_can_edit=True
+                require(request.user,module,'editar')
+                setattr(request, cache, True)
             except PermissionDenied:
-                request._license_can_edit=False
-        return request._license_can_edit
+                setattr(request, cache, False)
+        return getattr(request, cache)
 
     def get_has_attachment(self, obj):
         return bool(obj.archivo_adjunto)

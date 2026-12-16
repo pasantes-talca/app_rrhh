@@ -43,7 +43,7 @@ def profile_view(user, employee=None, source=None):
     return value
 
 
-def apply_profile(user, employee, data):
+def validate_profile(user, employee, data):
     email = data.get("email", employee.correo if employee else user.correo) or None
     if email and Usuario.objects.filter(correo=email).exclude(pk=user.pk).exists():
         return "email_already_used"
@@ -61,6 +61,24 @@ def apply_profile(user, employee, data):
                 raise ValidationError({key: "Seleccioná una opción válida."})
         if data.get("supervisor_id") and (data["supervisor_id"] == employee.pk or not EmpleadoLegacy.objects.filter(pk=data["supervisor_id"]).exists()):
             raise ValidationError({"supervisor_id": "Seleccioná otro empleado como supervisor."})
+        if data.get('supervisor_id') and data['supervisor_id'] != employee.supervisor_id:
+            # Serializar la validación y escritura del grafo dentro de la
+            # transacción del perfil; también impide ciclos indirectos.
+            graph = dict(EmpleadoLegacy.objects.select_for_update().order_by('pk').values_list('pk', 'supervisor_id'))
+            seen, current = {employee.pk}, data['supervisor_id']
+            while current:
+                if current in seen:
+                    raise ValidationError({'supervisor_id': 'Esta asignación generaría una relación circular de supervisión.'})
+                seen.add(current)
+                current = graph.get(current)
+    return None
+
+
+def apply_profile(user, employee, data):
+    conflict = validate_profile(user, employee, data)
+    if conflict:
+        return conflict
+    email = data.get("email", employee.correo if employee else user.correo) or None
     user.nombre_mostrar, user.correo = data["display_name"], email
     if employee:
         employee.nombre_apellido, employee.correo = user.nombre_mostrar, email

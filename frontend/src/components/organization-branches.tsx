@@ -3,8 +3,8 @@ import type { Organization, OrganizationTeam } from "../api/rrhh";
 import { Button } from "./ui/button";
 import { moveBranch, teamList } from "../lib/organization-tree";
 
-export function TeamDiagram({teams}:{teams:OrganizationTeam[]}) {
-  return <div className="org-team-list">{teams.map((team,index)=><section key={index} className="org-team"><header><span/><h3>{team.title}</h3>{team.members.length>0&&<em>{team.members.length}</em>}</header><div>{team.members.map((name,i)=><span key={i} className="org-member">{name}</span>)}</div>{Boolean(team.children?.length)&&<div className="org-subbranches"><TeamDiagram teams={team.children??[]}/></div>}</section>)}</div>;
+export function TeamDiagram({teams,operationsLink,prefix=[]}:{teams:OrganizationTeam[];operationsLink?:number[]|undefined;prefix?:number[]}) {
+  return <div className="org-team-list">{teams.map((team,index)=>{const path=[...prefix,index];return <section key={index} className="org-team"><header><span/><h3>{team.title}</h3>{team.members.length>0&&<em>{team.members.length}</em>}</header>{operationsLink?.join('.')===path.join('.')&&<p className="org-reporting">También depende de Gerencia de Operaciones.</p>}<div>{team.members.map((name,i)=><span key={i} className="org-member">{name}</span>)}</div>{Boolean(team.children?.length)&&<div className="org-subbranches"><TeamDiagram teams={team.children??[]} operationsLink={operationsLink} prefix={path}/></div>}</section>;})}</div>;
 }
 
 export function BranchEditor({value,area,path,onEdit}:{value:Organization;area:number;path:number[];onEdit:(edit:(next:Organization)=>void)=>void}) {

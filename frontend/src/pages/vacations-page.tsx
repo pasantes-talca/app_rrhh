@@ -1,12 +1,13 @@
 import { useSearchParams } from "react-router-dom";
 import { useNotificationFocus } from "../components/common/notification-focus";
+import { downloadVacationCertificate } from "../api/workflows";
 import { CompanyFilter } from "../components/common/company-filter";
 import { hasRole } from "../lib/roles";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, ChevronLeft, ChevronRight, Palmtree, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button } from "../components/ui/button";
-import { getCurrentUser, getVacationCalendar, getVacationSummary, getVacationPeople, getVacationRequests, requestVacation, resolveVacation } from "../api/rrhh";
+import { getCurrentUser, getVacationCalendar, getVacationSummary, getVacationPeople, getVacationRequests, requestVacation, resolveVacation, resolveLeave, type Leave } from "../api/rrhh";
 
 const months = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
 const weekdays = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
@@ -18,13 +19,16 @@ const dateLabel = (value: string) => new Date(value.slice(0, 10) + "T12:00:00").
 
 export function VacationsPage() {
   const client = useQueryClient();
+  const certificate=useMutation({mutationFn:downloadVacationCertificate});
   const session = useQuery({ queryKey: ["session"], queryFn: getCurrentUser });
   const canManage = hasRole(session.data, "administrador", "recursos_humanos", "gerencia");
+  const canReview = canManage || Boolean(session.data?.can_supervise) || hasRole(session.data,"supervisor");
   const canFilterCompany = !session.data?.must_change_password && hasRole(session.data, "gerencia");
   const canApprove = hasRole(session.data, "administrador", "recursos_humanos") || (session.data?.permissions.includes("vacaciones.editar") ?? false);
-  const [params]=useSearchParams();
-  const [view, setView] = useState<"mine" | "all">(params.get("vista")==="gestion"?"all":"mine");
-  const scope = canManage ? view : "mine";
+  const [params,setParams]=useSearchParams();
+  const view = params.get("vista")==="gestion"?"all":"mine";
+  const setView = (next:"mine"|"all") => {const value=new URLSearchParams(params);value.set("vista",next==="all"?"gestion":"personal");value.delete("referencia");setParams(value);};
+  const scope = canReview ? view : "mine";
   const today = new Date();
   const [cursor, setCursor] = useState({ year: Math.min(9999,Math.max(1,Number(params.get("year"))||today.getFullYear())), month: Math.min(12,Math.max(1,Number(params.get("month"))||today.getMonth()+1)) });
   const [employeeId, setEmployeeId] = useState(0);
@@ -34,7 +38,7 @@ export function VacationsPage() {
   const [to, setTo] = useState("");
   const [reason, setReason] = useState("");
   const [attachment, setAttachment] = useState<File>();
-  const people = useQuery({ queryKey: ["vacation-people"], queryFn: getVacationPeople, enabled: scope === "all" });
+  const people = useQuery({ queryKey: ["vacation-people"], queryFn: getVacationPeople, enabled: scope === "all" && canManage });
   const summary = useQuery({
     queryKey: ["vacation-summary", cursor.year, scope, selectedId],
     queryFn: () => getVacationSummary(cursor.year, selectedId),
@@ -44,16 +48,16 @@ export function VacationsPage() {
   const requests = useQuery({ queryKey: ["vacation-requests", scope, selectedId], queryFn: () => getVacationRequests(scope, selectedId), enabled: Boolean(session.data) });
   const focus=useNotificationFocus(requests.data);
   const refresh = () => {
-    for (const key of ["vacation-summary", "vacation-calendar", "vacation-requests", "licenses", "dashboard"]) void client.invalidateQueries({ queryKey: [key] });
+    for (const key of ["vacation-summary", "vacation-calendar", "vacation-requests", "licenses", "dashboard", "approval-inbox", "workflows"]) void client.invalidateQueries({ queryKey: [key] });
   };
   const create = useMutation({
     mutationFn: () => requestVacation(from, to, reason, attachment),
     onSuccess: () => { setOpen(false); setReason(""); setAttachment(undefined); setView("mine"); setCursor({ year: Number(from.slice(0, 4)), month: Number(from.slice(5, 7)) }); refresh(); },
   });
-  const resolve = useMutation({ mutationFn: ({ id, decision, observation }: { id: number; decision: "Aprobada" | "Rechazada"; observation: string }) => resolveVacation(id, decision, observation), onSuccess: refresh });
-  const decide = (id: number, decision: "Aprobada" | "Rechazada") => {
+  const resolve = useMutation({ mutationFn: ({ item, decision, observation }: { item: Leave; decision: "Aprobada" | "Rechazada"; observation: string }) => item.can_supervisor_resolve ? resolveLeave(item.id,"supervisor",decision,observation) : resolveVacation(item.id, decision, observation), onSuccess: refresh });
+  const decide = (item: Leave, decision: "Aprobada" | "Rechazada") => {
     const observation = window.prompt("Observación (opcional)");
-    if (observation !== null) resolve.mutate({ id, decision, observation });
+    if (observation !== null) resolve.mutate({ item, decision, observation });
   };
   const days = useMemo(() => monthDays(cursor.year, cursor.month), [cursor]);
   const move = (delta: number) => { const next = new Date(cursor.year, cursor.month - 1 + delta, 1); setCursor({ year: next.getFullYear(), month: next.getMonth() + 1 }); };
@@ -63,13 +67,13 @@ export function VacationsPage() {
       <div><p className="mb-2 text-xs font-black uppercase tracking-[.2em] text-talca-500">Vacaciones</p><h1 className="text-3xl font-black">{scope === "all" ? "Gestión de vacaciones" : "Mis vacaciones"}</h1><p className="mt-2 text-neutral-500">Saldo, solicitudes e historial vacacional.</p></div>
       {session.data?.employee_id && <Button onClick={() => { setView("mine"); setOpen(true); }}><Plus className="size-4"/>Solicitar mis vacaciones</Button>}
     </header>
-    {canManage && <nav aria-label="Vistas de vacaciones" className="flex flex-wrap gap-2 rounded-2xl border bg-white p-2">
+    {canReview && <nav aria-label="Vistas de vacaciones" className="flex flex-wrap gap-2 rounded-2xl border bg-white p-2">
       <Button variant={scope === "mine" ? "default" : "outline"} aria-pressed={scope === "mine"} onClick={() => { setView("mine"); setOpen(false); }}>Mis vacaciones</Button>
       <Button variant={scope === "all" ? "default" : "outline"} aria-pressed={scope === "all"} onClick={() => { setView("all"); setOpen(false); }}>Gestión del personal</Button>
     </nav>}
     {scope === "all" && canFilterCompany && <CompanyFilter/>}
     {focus.notice}
-    {scope === "all" && <article className="rounded-2xl border bg-white p-5 shadow-sm"><label className="block text-sm font-semibold">Consultar saldo de un empleado<select className="mt-2 w-full" value={employeeId} onChange={event => { setEmployeeId(Number(event.target.value)); }}><option value={0}>Todos: seleccionar una persona para ver su saldo</option>{people.data?.map(person => <option key={person.id} value={person.id}>{person.name}{person.employee_number ? " · " + person.employee_number : ""}</option>)}</select></label><p className="mt-2 text-sm text-neutral-500">El calendario muestra el equipo. La selección filtra el saldo y las solicitudes; se respeta el filtro de empresa.</p>{people.isError && <p role="alert">{people.error.message}</p>}</article>}
+    {scope === "all" && canManage && <article className="rounded-2xl border bg-white p-5 shadow-sm"><label className="block text-sm font-semibold">Consultar saldo de un empleado<select className="mt-2 w-full" value={employeeId} onChange={event => { setEmployeeId(Number(event.target.value)); }}><option value={0}>Todos: seleccionar una persona para ver su saldo</option>{people.data?.map(person => <option key={person.id} value={person.id}>{person.name}{person.employee_number ? " · " + person.employee_number : ""}</option>)}</select></label><p className="mt-2 text-sm text-neutral-500">El calendario muestra el equipo. La selección filtra el saldo y las solicitudes; se respeta el filtro de empresa.</p>{people.isError && <p role="alert">{people.error.message}</p>}</article>}
     {scope === "mine" && session.data && !session.data.employee_id && <p role="status" className="rounded-xl border p-4">RRHH debe vincular tu cuenta con tu ficha de empleado para solicitar vacaciones. Si tenés saldo histórico vinculado, podés consultarlo aquí.</p>}
     {open && <article className="rounded-2xl border bg-white p-6 shadow-sm"><h2 className="mb-4 font-black">Solicitar mis vacaciones</h2><form className="grid gap-4 sm:grid-cols-2" onSubmit={event => { event.preventDefault(); create.mutate(); }}>
       <label>Desde<input required type="date" className="mt-2 w-full" value={from} onChange={event => { setFrom(event.target.value); }}/></label>
@@ -84,7 +88,7 @@ export function VacationsPage() {
     {summary.data && (scope === "mine" || selectedId) && <section aria-label="Saldo de vacaciones" className="space-y-3">
       <h2 className="font-black">Saldo de {summary.data.employee_name} · {cursor.year}</h2>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {[{ label: "Días correspondientes", value: summary.data.entitled_days ?? "Sin determinar" }, { label: "Saldo actual", value: summary.data.current_balance }, { label: "Días reservados", value: summary.data.reserved_days }, { label: "Disponibles para solicitar", value: summary.data.available_to_request }].map(item => <article key={item.label} className="rounded-2xl border bg-white p-5 shadow-sm"><Palmtree className="mb-3 size-6 text-talca-500"/><p className="text-sm text-neutral-500">{item.label}</p><p className="mt-1 text-3xl font-black">{item.value}</p></article>)}
+        {[{ label: "Días correspondientes", value: summary.data.entitled_days ?? "Sin determinar" }, { label:"Días utilizados",value:summary.data.used_days }, { label: "Saldo actual", value: summary.data.current_balance }, { label: "Días reservados", value: summary.data.reserved_days }, { label: "Disponibles para solicitar", value: summary.data.available_to_request }].map(item => <article key={item.label} className="rounded-2xl border bg-white p-5 shadow-sm"><Palmtree className="mb-3 size-6 text-talca-500"/><p className="text-sm text-neutral-500">{item.label}</p><p className="mt-1 text-3xl font-black">{item.value}</p></article>)}
       </div><p className="text-xs text-neutral-500">Origen del saldo: {summary.data.source}. Las solicitudes pendientes reservan días; las aprobadas se descuentan sin duplicar movimientos históricos.</p>
     </section>}
     <article className="overflow-hidden rounded-2xl border bg-white shadow-sm">
@@ -93,9 +97,10 @@ export function VacationsPage() {
       {resolve.isError && <p role="alert" className="p-4 text-talca-600">{resolve.error.message}</p>}
       {requests.isPending ? <p className="p-6">Cargando solicitudes…</p> : !requests.data?.length ? <p className="p-6 text-neutral-500">No hay solicitudes de vacaciones registradas.</p> : <div className="max-h-96 overflow-auto"><table className="w-full text-left"><thead><tr>{scope === "all" && <th>Empleado</th>}<th>Desde</th><th>Hasta</th><th>Días</th><th>Estado</th><th>Gestión</th></tr></thead><tbody>{focus.rows?.map(item => <tr key={item.id} data-notification-record={item.id}>
         {scope === "all" && <td className="font-bold">{item.employee_name}</td>}<td className="whitespace-nowrap">{dateLabel(item.date_from)}</td><td className="whitespace-nowrap">{dateLabel(item.date_to)}</td><td>{item.days}</td><td>{item.status}{item.status === "Pendiente" && item.supervisor_status === "Pendiente" && <small className="block">Pendiente de supervisión</small>}</td>
-        <td>{item.has_attachment && <Button variant="outline" asChild><a href={"/api/v1/vacations/requests/"+String(item.id)+"/attachment"}>Adjunto</a></Button>}{canApprove && scope === "all" && item.status === "Pendiente" && item.employee_id !== session.data?.employee_id ? <div className="flex flex-wrap gap-2"><Button disabled={resolve.isPending || item.supervisor_status === "Pendiente"} onClick={() => { decide(item.id, "Aprobada"); }}>Aprobar</Button><Button variant="outline" disabled={resolve.isPending} onClick={() => { decide(item.id, "Rechazada"); }}>Rechazar</Button></div> : <span className="text-sm text-neutral-500">{item.status === "Pendiente" ? "En revisión" : "Resuelta"}</span>}</td>
+        <td>{(canManage || item.employee_id===session.data?.employee_id) && <Button variant="outline" disabled={certificate.isPending} onClick={()=>{certificate.mutate(item.id);}}>Constancia PDF</Button>}{item.has_attachment && (canManage || item.employee_id===session.data?.employee_id) && <Button variant="outline" asChild><a href={"/api/v1/vacations/requests/"+String(item.id)+"/attachment"}>Adjunto</a></Button>}{scope === "all" && item.status === "Pendiente" && item.employee_id !== session.data?.employee_id && (item.can_supervisor_resolve || (item.can_hr_resolve ?? (canApprove && item.supervisor_status === "Aprobada"))) ? <div className="flex flex-wrap gap-2"><small className="w-full">{item.can_supervisor_resolve?"Revisión del supervisor":"Revisión de RRHH"}</small><Button disabled={resolve.isPending} onClick={() => { decide(item, "Aprobada"); }}>Aprobar</Button><Button variant="outline" disabled={resolve.isPending} onClick={() => { decide(item, "Rechazada"); }}>Rechazar</Button></div> : <span className="text-sm text-neutral-500">{item.status === "Pendiente" ? item.supervisor_status === "Sin asignar" ? "Sin supervisor: RRHH debe asignarlo" : item.supervisor_status === "Aprobada" ? "Pendiente RRHH" : "Pendiente de supervisión" : "Resuelta"}</span>}</td>
       </tr>)}</tbody></table></div>}
     </article>
+    {certificate.isError && <p role="alert" className="text-talca-600">{certificate.error.message}</p>}
     {calendar.isError && <p role="alert" className="text-talca-600">{calendar.error.message}</p>}
     <article className="overflow-hidden rounded-2xl border bg-white shadow-sm">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b p-5"><div><h2 className="flex items-center gap-2 font-black"><CalendarDays className="size-5 text-talca-500"/>Calendario</h2><p className="mt-1 text-sm text-neutral-500">{scope === "all" ? "Vista general de empleados" : "Tus vacaciones registradas"}</p></div><div className="flex items-center gap-2"><Button variant="outline" aria-label="Mes anterior" onClick={() => { move(-1); }}><ChevronLeft className="size-4"/></Button><span className="min-w-28 text-center text-sm font-bold">{months[cursor.month - 1]} {cursor.year}</span><Button variant="outline" aria-label="Mes siguiente" onClick={() => { move(1); }}><ChevronRight className="size-4"/></Button></div></header>

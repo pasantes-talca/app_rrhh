@@ -12,15 +12,21 @@ class NoticiaSerializer(serializers.ModelSerializer):
     company_id = serializers.IntegerField(source="empresa_id", allow_null=True, required=False)
     sector_id = serializers.IntegerField(allow_null=True, required=False)
     published_at = serializers.DateTimeField(source="fecha_publicacion", read_only=True)
+    requires_acknowledgement = serializers.SerializerMethodField()
 
     class Meta:
         model = Noticia
         fields = ["id", "title", "content", "has_image", "visible_to_all", "is_important_date",
-                  "important_date", "company_id", "sector_id", "published_at"]
+                  "important_date", "company_id", "sector_id", "published_at", 'requires_acknowledgement']
         read_only_fields = ["id"]
 
     def get_has_image(self, obj):
         return bool(obj.imagen)
+
+    def get_requires_acknowledgement(self, obj):
+        from tramites.models import ConfiguracionComunicacion
+        from tramites.services import tables_ready
+        return tables_ready() and ConfiguracionComunicacion.objects.filter(noticia_id=obj.pk, requiere_acuse=True).exists()
 
     def validate(self, attrs):
         if attrs.get("es_fecha_importante") and not attrs.get("fecha_importante"):

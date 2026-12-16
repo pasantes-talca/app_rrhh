@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     "dashboard",
     "perfil",
     "integraciones",
+    "tramites",
 ]
 
 MIDDLEWARE = [
@@ -135,3 +136,4 @@ WEST_ONLY_MANAGEMENT_USERS = env.list("TALCA_WEST_ONLY_MANAGEMENT_USERS", defaul
 # La alternativa nominal se habilita explícitamente después de aplicar su SQL.
 # No modifica constancias históricas ni simula verificación biométrica.
 RECEIPT_SIGNATURE_MODE = env("TALCA_RECEIPT_SIGNATURE_MODE", default="passkey")
+PROFILE_REVIEW_REQUIRED = env.bool('TALCA_PROFILE_REVIEW_REQUIRED', default=True)

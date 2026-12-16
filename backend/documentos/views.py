@@ -30,8 +30,14 @@ def _documents():
 
 def _document_change(request, item=None):
     manager = management(request.user)
+    from tramites.services import tables_ready, ensure_ready
+    if not manager:
+        ensure_ready()
     if item is not None:
         _manage(request.user)
+        from tramites.models import Tramite
+        if tables_ready() and Tramite.objects.filter(documento_id=item.pk).exists():
+            raise Conflict('Este archivo forma parte de una presentación. Para conservar su historial, cargá una nueva versión en lugar de editarlo.')
         if Recibo.objects.filter(documento_id=item.pk).exists():
             raise Conflict("Un recibo publicado no puede reemplazarse ni editarse como documento.")
     serializer = DocumentoSerializer(data=request.data)
@@ -64,6 +70,8 @@ def _document_change(request, item=None):
                 notify(Usuario.objects.filter(activo=True, empleado_id=target), "Nuevo documento disponible",
                        f"RR. HH. compartió el documento: {item.nombre_documento}.", "documento_rrhh", item.pk)
             elif not manager and upload:
+                from tramites.documents import register_document
+                register_document(item, request.user)
                 notify_hr(request.user, "Nuevo documento enviado", "Un empleado envió documentación a RR. HH.", "documento_rrhh", item.pk)
             record(request, "documentos", "documento_editado" if request.method == "PUT" else "documento_cargado", item.pk,
                    200 if request.method == "PUT" else 201)

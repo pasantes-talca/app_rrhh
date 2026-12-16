@@ -57,16 +57,25 @@ def chart_diagram_pdf(chart,published=None,site=None):
     center=width/2
     a=chart['direccion']; b=chart['operaciones']
     h=box(canvas,center-150,height-83,300,a['cargo'],a['nombre'],True)
+    direction_bus=height-83-h-16
     canvas.setStrokeColor(LINE)
     canvas.line(center,height-83-h,center,height-190)
     h=box(canvas,center-150,height-190,300,b['cargo'],b['nombre'],True)
     bus=height-190-h-28
     canvas.line(center,height-190-h,center,bus)
     positions=[32+i*224 for i in range(len(chart['areas']))]
-    if positions:
-        canvas.line(positions[0]+104,bus,positions[-1]+104,bus)
+    for leader,level in [('direccion',direction_bus),('operaciones',bus)]:
+        targets=[x+104 for area,x in zip(chart['areas'],positions) if area.get('reporta_a','operaciones')==leader]
+        if targets:
+            canvas.line(min([center,*targets]),level,max([center,*targets]),level)
     for area,x in zip(chart['areas'],positions):
-        canvas.line(x+104,bus,x+104,bus-30)
+        origin=direction_bus if area.get('reporta_a','operaciones')=='direccion' else bus
+        if area.get('tipo_relacion')=='funcional':
+            canvas.setDash(4,3)
+            canvas.setStrokeColor(RED)
+        canvas.line(x+104,origin,x+104,bus-30)
+        canvas.setDash()
+        canvas.setStrokeColor(LINE)
         box(canvas,x,bus-30,208,area['nombre'],area['responsable'][0]+'\n'+area['responsable'][1])
     canvas.showPage()
     page=1
@@ -74,20 +83,22 @@ def chart_diagram_pdf(chart,published=None,site=None):
     # Se pagina por filas y se repite el responsable; nunca se corta un cuadro.
     for area in chart['areas']:
         nodes=[]
-        def append(title,name,depth,parent,kind):
+        def append(title,name,depth,parent,kind,path=None):
             index=len(nodes)
-            nodes.append(dict(title=title,name=name,depth=depth,parent=parent,kind=kind))
+            nodes.append(dict(title=title,name=name,depth=depth,parent=parent,kind=kind,path=path))
             return index
         root=append(area['responsable'][0],area['responsable'][1],0,None,'manager')
-        def team_rows(teams,parent,depth):
-            for team in teams:
-                index=append(team[0],'',depth,parent,'team')
+        def team_rows(teams,parent,depth,prefix=()):
+            for ti,team in enumerate(teams):
+                path=[*prefix,ti]
+                index=append(team[0],'',depth,parent,'team',path)
                 for member in team[1]:
                     append(member,'',depth+1,index,'member')
                 if len(team)>2:
-                    team_rows(team[2],index,depth+1)
+                    team_rows(team[2],index,depth+1,path)
         team_rows(area['equipos'],root,1)
-        width=max(842,380+max(n['depth'] for n in nodes)*40)
+        width=max(842,380+max(n['depth'] for n in nodes)*40,
+                  742+len(area.get('vinculo_operaciones',[]))*40)
         height=1191
         y=0
         placed={}
@@ -103,6 +114,11 @@ def chart_diagram_pdf(chart,published=None,site=None):
                 heading(canvas,width,height,site,area['nombre']+(' · continuación' if index else ''),published,page)
                 y=height-83
                 placed={}
+                if not index:
+                    leader=chart[area.get('reporta_a','operaciones')]
+                    note,note_h=paragraph(('Vínculo funcional con ' if area.get('tipo_relacion')=='funcional' else 'Depende de ')+leader['cargo']+' · '+leader['nombre'],width-64,size=9)
+                    note.drawOn(canvas,32,y-note_h)
+                    y-=note_h+16
                 if index:
                     continuation='Responsable: '+area['responsable'][1]
                     if node['parent'] is not None:
@@ -125,6 +141,11 @@ def chart_diagram_pdf(chart,published=None,site=None):
                     canvas.setDash()
                 canvas.line(anchor,y-size/2,x,y-size/2)
             h=box(canvas,x,y,320,node['title'],node['name'],node['kind']=='manager')
+            if node['path'] is not None and node['path']==area.get('vinculo_operaciones'):
+                # Segunda dependencia del líder logístico en Salta, sin aplanar su rama.
+                right=max(450,x+350)
+                box(canvas,right,y,320,b['cargo'],b['nombre'])
+                canvas.line(x+320,y-h/2,right,y-h/2)
             placed[index]=(x,y-h)
             y-=h+18
         canvas.showPage()

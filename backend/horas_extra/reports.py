@@ -1,7 +1,7 @@
 """Reporte Voetime y liquidación: conserva jornada, redondeo y plantilla originales."""
 from collections import defaultdict
 from copy import copy
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 from io import BytesIO
 from pathlib import Path
@@ -113,6 +113,7 @@ def import_report(content, filename, user):
     if not {"cuit", "fecha"}.issubset(frame.columns):
         raise ValueError("El archivo debe contener CUIT y Fecha.")
     created = skipped = 0
+    record_ids = []
     errors = []
     issues = {}
 
@@ -174,7 +175,14 @@ def import_report(content, filename, user):
             report_error(number, row, "fecha u horario inválido, inconsistente o con múltiples marcaciones; requiere revisión.")
             skipped += 1
             continue
-        if HoraExtra.objects.filter(empleado=employee, fecha=date, hora_desde=start, hora_hasta=finish).exists():
+        if HoraExtra.objects.filter(empleado=employee, fecha=date, hora_desde=None).exclude(estado='Rechazado').exists():
+            report_error(number, row, 'ya existe una declaración manual para ese empleado y fecha; RRHH debe conciliarla antes de importar para no duplicar horas.')
+            skipped += 1
+            continue
+        existing = HoraExtra.objects.filter(empleado=employee, fecha=date, hora_desde=start, hora_hasta=finish).first()
+        if existing:
+            if existing.estado != 'Rechazado' and (existing.cantidad_horas or 0) > 0:
+                record_ids.append(existing.pk)
             skipped += 1
             continue
         if employee.jornada_horas is None or employee.jornada_horas <= 0:
@@ -187,10 +195,12 @@ def import_report(content, filename, user):
             skipped += 1
             continue
         hours = round_hours(total - float(employee.jornada_horas))
-        HoraExtra.objects.create(empleado=employee, fecha=date, hora_desde=start, hora_hasta=finish,
-            cantidad_horas=hours, estado="Pendiente", cargador=user, creado_en=timezone.now())
+        item = HoraExtra.objects.create(empleado=employee, fecha=date, hora_desde=start, hora_hasta=finish,
+            cantidad_horas=hours, estado="Importado", cargador=user, creado_en=timezone.now())
+        if hours > 0:
+            record_ids.append(item.pk)
         created += 1
-    return {"created": created, "skipped": skipped, "errors": errors[:50], "issues": list(issues.values())[:100]}
+    return {"created": created, "skipped": skipped, "errors": errors[:50], "issues": list(issues.values())[:100], "record_ids": list(dict.fromkeys(record_ids))}
 
 
 def export_workbook(records, dates=None):
@@ -314,6 +324,18 @@ def export_archive(records):
         raise ValidationError("RRHH debe validar la fórmula salarial de Salta antes de exportar importes. Las cantidades siguen disponibles en Indicadores → Horas extra; no se aplicaron tarifas de Mendoza a Salta.")
     if not records:
         raise ValidationError("No hay horas extra positivas para exportar.")
+    weeks = defaultdict(list)
+    for row in records:
+        weeks[row.fecha - timedelta(days=row.fecha.weekday())].append(row)
+    if len(weeks) > 1:
+        output = BytesIO()
+        with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED) as archive:
+            for monday, items in sorted(weeks.items()):
+                with zipfile.ZipFile(export_archive(items)) as weekly:
+                    for filename in weekly.namelist():
+                        archive.writestr(f'semana_{monday:%Y-%m-%d}/{filename}', weekly.read(filename))
+        output.seek(0)
+        return output
     grouped = defaultdict(list)
     for record in records:
         grouped[record.empleado.sector_id].append(record)

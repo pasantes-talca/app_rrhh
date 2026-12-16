@@ -12,7 +12,7 @@ import { EmptyState } from "../components/common/empty-state";
 import { useDebouncedValue } from "../hooks/use-debounced-value";
 import { employmentStatusLabel } from "../lib/employment";
 
-export function EmployeesPage() {
+export function EmployeesPage({title="Directorio de empleados"}:{title?:string}) {
   const session = useQuery({ queryKey: ["session"], queryFn: getCurrentUser, retry: false });
   const [creating, setCreating] = useState(false);
   const [query,setQuery] = useState("");
@@ -24,7 +24,7 @@ export function EmployeesPage() {
   const result = employees.data;
   const totalPages = result ? Math.max(1,Math.ceil(result.total/result.page_size)) : 1;
   return <section className="mx-auto max-w-7xl space-y-6">
-    <SectionHeading eyebrow="NUESTRO EQUIPO" title="Directorio de empleados" description="Información laboral y datos de las personas que forman parte de Talca."/>
+    <SectionHeading eyebrow="NUESTRO EQUIPO" title={title} description="Información laboral y datos de las personas que forman parte de Talca."/>
     <SectionCompanyFilter/>
     {hasRole(session.data, "administrador", "recursos_humanos") && <div className="flex justify-end"><Button onClick={() => { setCreating(true); }}>Agregar empleado</Button></div>}
     {creating && <EmployeeCreate onClose={() => { setCreating(false); }}/>}

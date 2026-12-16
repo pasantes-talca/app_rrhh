@@ -48,8 +48,12 @@ class OvertimeTests(OfflineTestCase):
 
     def setUp(self):
         super().setUp()
+        configured = self.settings(OVERTIME_TEST_OPERATOR_IDS=(self.employee.pk, self.other_employee.pk))
+        configured.enable()
+        self.addCleanup(configured.disable)
         # Las importaciones requieren jornada explícita, nunca un valor inventado.
         self.employee.jornada_horas = 9
+        self.employee.supervisor_id = self.other_employee.pk
         self.employee.save()
         self.other_employee.jornada_horas = 9
         self.other_employee.save()
@@ -126,10 +130,11 @@ class OvertimeTests(OfflineTestCase):
         self.assertEqual(response.status_code, 201)
         item = response.json()
         self.assertTrue(item["manually_loaded_by_employee"])
-        self.assertEqual(Notificacion.objects.filter(usuario_id=self.hr.pk).count(), 1)
+        self.assertEqual(Notificacion.objects.filter(usuario_id=self.hr.pk).count(), 0)
+        self.assertEqual(Notificacion.objects.filter(usuario_id=self.other.pk, referencia_tipo='horas_extra_supervisor').count(), 1)
         self.assertEqual(self.submit().status_code, 409)
         self.login(self.other)
-        self.assertEqual(self.client.get("/api/v1/overtime").json()["items"], [])
+        self.assertEqual(self.client.get("/api/v1/overtime").json()["items"][0]['id'], item['id'])
         self.assertEqual(self.post(f'/api/v1/overtime/{item["id"]}/approve', {}).status_code, 403)
 
     def test_bounds_and_future(self):
@@ -141,6 +146,10 @@ class OvertimeTests(OfflineTestCase):
         item = self.submit().json()
         self.login(self.hr)
         self.assertEqual(self.submit().status_code, 403)
+        self.assertEqual(self.post(f'/api/v1/overtime/{item["id"]}/approve', {}).status_code,409)
+        self.login(self.other)
+        self.assertEqual(self.post(f'/api/v1/overtime/{item["id"]}/supervisor-approve', {}).status_code,200)
+        self.login(self.hr)
         response = self.post(f'/api/v1/overtime/{item["id"]}/approve', {})
         self.assertEqual(response.json()["state"], "Aprobado")
         self.assertTrue(Notificacion.objects.filter(usuario_id=self.owner.pk, referencia_tipo="horas_extra").exists())
@@ -254,6 +263,8 @@ class OvertimeTests(OfflineTestCase):
 
     def test_export_does_not_invent_missing_liquidation_template(self):
         item = self.submit().json()
+        self.login(self.other)
+        self.post(f'/api/v1/overtime/{item["id"]}/supervisor-approve', {})
         self.login(self.hr)
         self.post(f'/api/v1/overtime/{item["id"]}/approve', {})
         with self.settings(OVERTIME_TEMPLATE=self.root / "missing.xlsx"):

@@ -41,7 +41,7 @@ test('licencia pasa del empleado al supervisor y a RRHH, con aviso final a ambos
     const item=await response.json() as {id:number};
     await expect(employee.getByText('Supervisor pendiente',{exact:true})).toBeVisible();
     await login(hr,'synthetic-hr');
-    await hr.goto('/licencias');
+    await hr.goto('/licencias?vista=gestion');
     const hrRow=hr.locator(`[data-notification-record="${String(item.id)}"]`);
     await expect(hrRow.getByRole('button',{name:'Aprobar',exact:true})).toHaveCount(0);
     await login(supervisor,'synthetic-manager');
@@ -66,5 +66,69 @@ test('licencia pasa del empleado al supervisor y a RRHH, con aviso final a ambos
     await employeeContext.close();
     await supervisorContext.close();
     await hrContext.close();
+  }
+});
+
+test('RRHH solicita sus propias licencias y vacaciones sin autoaprobarse y aparecen en ambos calendarios',async({browser})=>{
+  test.setTimeout(90000);
+  const contexts=await Promise.all(Array.from({length:4},()=>browser.newContext()));
+  const [own,supervisor,reviewer,admin]=await Promise.all(contexts.map(context=>context.newPage()));
+  let original:unknown;
+  let originalAccount:{id:number;username:string;display_name:string;employee_id:number|null;role_id:number;active:boolean}|undefined;
+  const headers=async(page:Page)=>{
+    const csrf=await (await page.request.get('/api/v1/auth/csrf')).json() as {csrf_token:string};
+    return {'X-CSRF-Token':csrf.csrf_token,Origin:'http://localhost:4173'};
+  };
+  try {
+    // Solo SQLite efímero de Playwright: se usa la ficha sintética existente
+    // y se restaura la cuenta al finalizar, sin altas en bases corporativas.
+    await login(admin,'synthetic-admin');
+    const accounts=await (await admin.request.get('/api/v1/administration/users?q=synthetic-hr')).json() as Array<NonNullable<typeof originalAccount>>;
+    originalAccount=accounts.find(account=>account.username==='synthetic-hr');
+    if(!originalAccount) throw new Error('Falta cuenta sintética de RRHH');
+    const linked=await admin.request.put(`/api/v1/administration/users/${String(originalAccount.id)}`,{data:{...originalAccount,employee_id:1},headers:await headers(admin)});
+    expect(linked.status(),await linked.text()).toBe(200);
+    await login(own,'synthetic-hr');
+    original=await (await own.request.get('/api/v1/profile')).json();
+    await profile(own,{...(original as Record<string,unknown>),supervisor_id:2});
+    await login(supervisor,'synthetic-manager');
+    await login(reviewer,'synthetic-admin');
+    for(const vacation of [false,true]) {
+      await own.goto(vacation?'/vacaciones':'/licencias');
+      await own.getByRole('button',{name:vacation?'Solicitar mis vacaciones':'Solicitar licencia',exact:true}).click();
+      if(!vacation) await own.getByRole('combobox',{name:'Tipo',exact:true}).selectOption({label:'Licencia sintética'});
+      await own.getByLabel('Desde',{exact:true}).fill('2027-02-10');
+      await own.getByLabel('Hasta',{exact:true}).fill('2027-02-11');
+      const created=own.waitForResponse(response=>response.request().method()==='POST'&&response.url().endsWith(vacation?'/api/v1/vacations/requests':'/api/v1/licenses/upload'));
+      await own.getByRole('button',{name:'Enviar solicitud',exact:true}).click();
+      const response=await created;
+      expect(response.status(),await response.text()).toBe(201);
+      const item=await response.json() as {id:number};
+      const path=vacation?'/vacaciones':'/licencias';
+      await own.goto(`${path}?vista=gestion&referencia=${String(item.id)}`);
+      await expect(own.getByRole('button',{name:'Aprobar',exact:true})).toHaveCount(0);
+      await reviewer.goto(`${path}?vista=gestion&referencia=${String(item.id)}`);
+      await expect(reviewer.getByRole('button',{name:'Aprobar',exact:true})).toHaveCount(0);
+      await supervisor.goto(`${path}?vista=gestion&referencia=${String(item.id)}`);
+      supervisor.once('dialog',dialog=>{void dialog.accept('Primera aprobación');});
+      await supervisor.getByRole('button',{name:'Aprobar',exact:true}).click();
+      await reviewer.reload();
+      reviewer.once('dialog',dialog=>{void dialog.accept('Resolución final');});
+      await reviewer.getByRole('button',{name:'Aprobar',exact:true}).click();
+      await expect(reviewer.locator(`[data-notification-record="${String(item.id)}"]`)).toContainText('Aprobada');
+      await own.goto(`${path}?vista=personal&referencia=${String(item.id)}`);
+      await expect(own.locator(`[data-notification-record="${String(item.id)}"]`)).toContainText('Aprobada');
+      for(const person of [own,reviewer]) {
+        const dashboard=await (await person.request.get('/api/v1/dashboard?year=2027&month=2')).json() as {calendar_events:Array<{date:string;url:string}>};
+        expect(dashboard.calendar_events.filter(event=>event.url.includes(`${path}?`)&&event.url.includes(`referencia=${String(item.id)}&`))).toHaveLength(2);
+      }
+    }
+  } finally {
+    if(original) await profile(own,original);
+    if(originalAccount) {
+      const restored=await admin.request.put(`/api/v1/administration/users/${String(originalAccount.id)}`,{data:originalAccount,headers:await headers(admin)});
+      expect(restored.status(),await restored.text()).toBe(200);
+    }
+    await Promise.all(contexts.map(context=>context.close()));
   }
 });

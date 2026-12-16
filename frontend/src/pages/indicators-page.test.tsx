@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { getAbsenceIndicators, getOvertimeIndicators } from "../api/rrhh";
 import { getIndicatorTrend, getVacationIndicators } from "../api/indicators";
 import { IndicatorsPage } from "./indicators-page";
+import { MemoryRouter } from 'react-router-dom';
 
 vi.mock("../api/rrhh", () => ({ getAbsenceIndicators: vi.fn(), getOvertimeIndicators: vi.fn() }));
 vi.mock("../api/indicators", () => ({ getIndicatorTrend: vi.fn(), getVacationIndicators: vi.fn() }));
@@ -15,7 +16,7 @@ vi.mock("recharts", () => ({
 }));
 
 function show() {
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><IndicatorsPage/></QueryClientProvider>);
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><IndicatorsPage/></QueryClientProvider></MemoryRouter>);
 }
 
 beforeEach(() => {
@@ -35,6 +36,7 @@ afterEach(() => { cleanup(); });
 test("presenta los cuatro gráficos y el detalle de ausentismo", async () => {
   show();
   expect(within(screen.getByRole('group',{name:'Vista de indicadores'})).getAllByRole('button').map(button=>button.textContent)).toEqual(['Ausentismo','Horas extra','Vacaciones']);
+  expect(screen.queryByRole('link',{name:/indicadores del proyecto/i})).not.toBeInTheDocument();
   expect(await screen.findByRole("heading", { name: "Ausencias por categoría" })).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Empleados con más días de ausencia" })).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: "Tasa de ausentismo por área (%)" })).toBeInTheDocument();

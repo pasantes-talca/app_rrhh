@@ -1,0 +1,98 @@
+{
+  "mendoza": {
+    "filename": "organigrama-talca-mendoza.pdf",
+    "sha256": "fc7766f2753624a3e4a6cd7ad3062245655be7efbbe57e9cbf7db6c5bd7d1ef9",
+    "pages": [
+      {
+        "title": "Vista general",
+        "file": "mendoza-1.png",
+        "width": 3328,
+        "height": 912
+      },
+      {
+        "title": "Finanzas",
+        "file": "mendoza-2.png",
+        "width": 1348,
+        "height": 1906
+      },
+      {
+        "title": "Contabilidad y BI",
+        "file": "mendoza-3.png",
+        "width": 1348,
+        "height": 1906
+      },
+      {
+        "title": "Supply Chain",
+        "file": "mendoza-4.png",
+        "width": 1348,
+        "height": 1906
+      },
+      {
+        "title": "Comercial",
+        "file": "mendoza-5.png",
+        "width": 1348,
+        "height": 1906
+      },
+      {
+        "title": "Comercial · continuación",
+        "file": "mendoza-6.png",
+        "width": 1348,
+        "height": 1906
+      },
+      {
+        "title": "Producción",
+        "file": "mendoza-7.png",
+        "width": 1348,
+        "height": 1906
+      },
+      {
+        "title": "Producción · continuación",
+        "file": "mendoza-8.png",
+        "width": 1348,
+        "height": 1906
+      },
+      {
+        "title": "Producción · continuación (2)",
+        "file": "mendoza-9.png",
+        "width": 1348,
+        "height": 1906
+      },
+      {
+        "title": "Mantenimiento",
+        "file": "mendoza-10.png",
+        "width": 1348,
+        "height": 1906
+      },
+      {
+        "title": "Recursos Humanos",
+        "file": "mendoza-11.png",
+        "width": 1348,
+        "height": 1906
+      },
+      {
+        "title": "Logística y Expedición",
+        "file": "mendoza-12.png",
+        "width": 1348,
+        "height": 1906
+      },
+      {
+        "title": "Calidad, Seguridad y Tecnología",
+        "file": "mendoza-13.png",
+        "width": 1348,
+        "height": 1906
+      }
+    ]
+  },
+  "salta": {
+    "filename": "Organigrama Salta (13) (1).pdf",
+    "sha256": "c9908c3cbb7a19bfe8935851a3f55cb46dae645dff93e5a3fb2b04f6e51327b1",
+    "pages": [
+      {
+        "title": "Organigrama completo de Salta",
+        "file": "salta-1.png",
+        "width": 6300,
+        "height": 2700
+      }
+    ]
+  }
+}

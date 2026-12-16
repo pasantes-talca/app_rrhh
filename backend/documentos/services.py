@@ -49,13 +49,17 @@ def can_access(document, user):
 
 
 def document_view(item):
+    from tramites.models import Tramite
+    from tramites.services import tables_ready
+    review = Tramite.objects.filter(documento_id=item.pk).order_by('-pk').first() if tables_ready() else None
     return {"id": item.pk, "employee_id": item.empleado_id,
         "employee_name": item.empleado.nombre_apellido if item.empleado else None,
         "employee_number": item.empleado.legajo if item.empleado else None,
         "type_id": item.tipo_id, "type_name": item.tipo.nombre, "name": item.nombre_documento,
         "original_filename": item.nombre_archivo, "visible_to_employee": item.visible_empleado,
         "observations": item.observaciones, "state": item.estado,
-        "source": "employee" if item.cargador.rol.nombre == "empleado" else "hr", "created_at": item.creado_en}
+        "source": "employee" if item.cargador.rol.nombre == "empleado" else "hr", "created_at": item.creado_en,
+        'review_request_id': review.pk if review else None, 'review_status': review.estado if review else None}
 
 
 def receipt_view(item, user, signed=False):

@@ -1,8 +1,10 @@
 from django.urls import path
 
 from . import views
+from tramites.vacations import certificate
 
 urlpatterns = [
+    path('requests/<int:pk>/certificate', certificate),
     path('people',views.personas,name='vacaciones-personas'),
     path('requests',views.solicitudes,name='vacaciones-solicitudes'),
     path('requests/<int:leave_id>/hr-resolution',views.resolver,name='vacaciones-resolver'),

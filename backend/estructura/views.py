@@ -14,6 +14,7 @@ from rest_framework.response import Response
 from .models import OrganigramaVersion
 from .services import ORGANIGRAMA, validate_chart, chart_pdf
 from .salta import ORGANIGRAMA_SALTA
+from .references import ROOT, manifest, reference_view, same_chart
 
 
 SITES = {"mendoza": "Mendoza", "salta": "Salta"}
@@ -83,6 +84,9 @@ def _view(chart, version, published, ready, user, query="", site="mendoza"):
             yield from members(team.get('children',[]))
     areas = [{"name": area["nombre"], "color": area["color"], "icon": area["icono"],
               "manager": {"title": area["responsable"][0], "name": area["responsable"][1]},
+              'reports_to': area.get('reporta_a', 'operaciones'),
+              'reporting_style': area.get('tipo_relacion', 'jerarquica'),
+              **({'operations_link': area['vinculo_operaciones']} if 'vinculo_operaciones' in area else {}),
               "teams": [team_view(team) for team in area["equipos"]]}
              for area in chart["areas"]]
     leadership = [{"title": chart[key]["cargo"], "name": chart[key]["nombre"]}
@@ -97,7 +101,10 @@ def _view(chart, version, published, ready, user, query="", site="mendoza"):
             area["name"], *area["manager"].values(),
             *team_text(area["teams"]),
         ]).casefold()]
+    base = ORGANIGRAMA_SALTA if site == 'salta' else ORGANIGRAMA
+    matches_reference = same_chart(chart, base)
     return {"leadership": leadership, "areas": areas, "total_people": len(people),
+            'reference': reference_view(site, matches_reference),
             "site": site, "site_label": SITES[site],
             "sites": [{"value": key, "label": label} for key, label in SITES.items()],
             "updated_at": published.isoformat() if published else ("2026-12-14" if site == "salta" else "2026-10-08"),
@@ -138,7 +145,23 @@ def descargar(request):
         raise PermissionDenied()
     site = _site(request)
     chart, _, published, _ = _load(site)
-    response = FileResponse(chart_pdf(chart, published, SITES[site]), content_type="application/pdf",
+    base = ORGANIGRAMA_SALTA if site == 'salta' else ORGANIGRAMA
+    document = (ROOT / f'{site}.pdf').open('rb') if same_chart(chart, base) else chart_pdf(chart, published, SITES[site])
+    response = FileResponse(document, content_type="application/pdf",
                             as_attachment=True, filename=f"organigrama-talca-{site}.pdf")
     response["Cache-Control"] = "private, no-store"
+    return response
+
+
+@api_view(['GET'])
+def referencia(request, page):
+    # Mismos permisos de consulta que el organigrama. Sin rutas ni archivos elegidos
+    # por el cliente; cada página fue generada del PDF recibido y está empaquetada.
+    site = _site(request)
+    if not 1 <= page <= len(manifest()[site]['pages']):
+        from django.http import Http404
+        raise Http404()
+    response = FileResponse((ROOT / f'{site}-{page}.png').open('rb'), content_type='image/png')
+    response['Cache-Control'] = 'private, no-store'
+    response['X-Content-Type-Options'] = 'nosniff'
     return response

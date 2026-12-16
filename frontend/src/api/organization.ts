@@ -13,6 +13,9 @@ export function editableChart(value: Organization) {
     areas: value.areas.map(area => ({
       nombre: area.name, color: area.color, icono: area.icon,
       responsable: [area.manager.title, area.manager.name],
+      ...(area.reports_to?{reporta_a:area.reports_to}:{}),
+      ...(area.reporting_style?{tipo_relacion:area.reporting_style}:{}),
+      ...(area.operations_link?{vinculo_operaciones:area.operations_link}:{}),
       equipos: area.teams.map(editableTeam),
     })),
   };

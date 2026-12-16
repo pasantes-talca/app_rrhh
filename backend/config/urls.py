@@ -18,6 +18,7 @@ from sanciones.views import listar as sanctions_listar
 from core.frontend import frontend
 
 urlpatterns = [
+    path('api/v1/workflows/', include('tramites.urls')),
     path("api/v1/worker-handbook", worker_handbook),
     path("api/v1/company-scope", company_scope),
     path("api/v1/overtime", overtime_listar),

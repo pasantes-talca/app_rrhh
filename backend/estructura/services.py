@@ -84,12 +84,32 @@ def validate_chart(value):
         if not isinstance(teams, list) or len(teams) > 40:
             raise ValueError('Cada área admite hasta 40 equipos.')
         clean_teams = [clean_team(team) for team in teams]
-        chart['areas'].append({
+        cleaned = {
             'nombre': _text(area.get('nombre'), 'Área'),
             'responsable': [_text(responsible[0], 'Cargo'), _text(responsible[1], 'Responsable')],
             'color': area.get('color') if area.get('color') in COLORS else 'red',
             'icono': area.get('icono') if area.get('icono') in ICONS else 'bi-people', 'equipos': clean_teams,
-        })
+        }
+        if 'reporta_a' in area:
+            if area['reporta_a'] not in ('direccion', 'operaciones'):
+                raise ValueError('La dependencia debe ser Dirección u Operaciones.')
+            cleaned['reporta_a'] = area['reporta_a']
+        if 'tipo_relacion' in area:
+            if area['tipo_relacion'] not in ('jerarquica', 'funcional'):
+                raise ValueError('Revisá el tipo de dependencia del área.')
+            cleaned['tipo_relacion'] = area['tipo_relacion']
+        if 'vinculo_operaciones' in area:
+            path = area['vinculo_operaciones']
+            if not isinstance(path, list) or not 1 <= len(path) <= 8:
+                raise ValueError('Revisá la rama vinculada con Operaciones.')
+            siblings = clean_teams
+            for index in path:
+                if type(index) is not int or not 0 <= index < len(siblings):
+                    raise ValueError('El vínculo con Operaciones debe apuntar a una rama existente.')
+                node = siblings[index]
+                siblings = node[2] if len(node) > 2 else []
+            cleaned['vinculo_operaciones'] = path[:]
+        chart['areas'].append(cleaned)
     return chart
 
 def chart_pdf(chart, updated_at=None, site_label=None):

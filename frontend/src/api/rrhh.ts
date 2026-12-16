@@ -10,6 +10,9 @@ const userSchema = z.object({
   employee_id: z.number().nullable(), employee2_id: z.number().nullable(),
   must_change_password: z.boolean(), permissions: z.array(z.string()),
   can_publish_news: z.boolean().optional(),
+  can_supervise: z.boolean().optional(),
+  can_request_overtime: z.boolean().optional(),
+  can_review_overtime: z.boolean().optional(),
 });
 export type SessionUser = z.infer<typeof userSchema>;
 
@@ -59,19 +62,19 @@ export type AbsencePage = z.infer<typeof absencePageSchema>;
 const seriesSchema = z.object({ labels: z.array(z.string()), values: z.array(z.coerce.number()) });
 const absenceIndicatorsSchema = z.object({ date_from: z.string(), date_to: z.string(), active_employees: z.number(), absent_employees: z.number(), absent_workdays: z.number(), rate: z.number(), unjustified_days: z.number(), average_per_absent_employee: z.number(), variation: z.number().nullable(), categories: seriesSchema, people: seriesSchema, areas: seriesSchema, weekdays: seriesSchema, detail: z.array(absenceViewSchema) });
 export type AbsenceIndicators = z.infer<typeof absenceIndicatorsSchema>;
-const newsSchema = z.object({ id: z.number(), title: z.string(), content: z.string(), has_image: z.boolean(), visible_to_all: z.boolean(), is_important_date: z.boolean(), important_date: z.string().nullable(), company_id: z.number().nullable(), sector_id: z.number().nullable(), published_at: z.string().nullable() });
+const newsSchema = z.object({ id: z.number(), title: z.string(), content: z.string(), has_image: z.boolean(), visible_to_all: z.boolean(), is_important_date: z.boolean(), important_date: z.string().nullable(), company_id: z.number().nullable(), sector_id: z.number().nullable(), published_at: z.string().nullable(), requires_acknowledgement: z.boolean().optional() });
 export type NewsItem = z.infer<typeof newsSchema>;
 const sanctionSchema = z.object({ id: z.number(), employee_id: z.number(), employee_name: z.string(), employee_number: z.string().nullable(), kind: z.string(), date: z.string(), date_from: z.string().nullable(), date_to: z.string().nullable(), days: z.coerce.number().nullable(), remaining_days: z.number().nullable(), reason: z.string(), description: z.string().nullable(), observations: z.string().nullable(), state: z.string(), has_file: z.boolean(), original_filename: z.string().nullable(), notified_at: z.string().nullable() });
 export type Sanction = z.infer<typeof sanctionSchema>;
 const sanctionSummarySchema = z.object({ total: z.number(), drafts: z.number(), notified: z.number(), suspensions: z.number(), items: z.array(sanctionSchema) });
 const sanctionEmployeeSchema = z.object({ id: z.number(), display_name: z.string(), employee_number: z.string().nullable() });
 export type SanctionEmployee = z.infer<typeof sanctionEmployeeSchema>;
-const overtimeSchema = z.object({ id: z.number(), employee_id: z.number(), employee_name: z.string(), employee_number: z.string().nullable(), date: z.string(), time_from: z.string().nullable(), time_to: z.string().nullable(), hours: z.coerce.number().nullable(), reason: z.string().nullable(), state: z.string(), observations: z.string().nullable(), manually_loaded_by_employee: z.boolean(), created_at: z.string() });
+const overtimeSchema = z.object({ id: z.number(), employee_id: z.number(), employee_name: z.string(), employee_number: z.string().nullable(), date: z.string(), time_from: z.string().nullable(), time_to: z.string().nullable(), hours: z.coerce.number().nullable(), reason: z.string().nullable(), state: z.string(), observations: z.string().nullable(), manually_loaded_by_employee: z.boolean(), created_at: z.string(), origin:z.enum(['manual','veotime']).optional(), supervisor_id:z.number().nullable().optional(), can_supervisor_resolve:z.boolean().optional(), can_hr_resolve:z.boolean().optional() });
 export type Overtime = z.infer<typeof overtimeSchema>;
 const overtimeSummarySchema = z.object({ items: z.array(overtimeSchema), pending_manual: z.number() });
 const documentTypeSchema = z.object({ id: z.number(), name: z.string() });
 export type DocumentType = z.infer<typeof documentTypeSchema>;
-const documentSchema = z.object({ id: z.number(), employee_id: z.number().nullable(), employee_name: z.string().nullable(), employee_number: z.string().nullable(), type_id: z.number(), type_name: z.string(), name: z.string(), original_filename: z.string().nullable(), visible_to_employee: z.boolean(), observations: z.string().nullable(), state: z.string(), source: z.string(), created_at: z.string() });
+const documentSchema = z.object({ id: z.number(), employee_id: z.number().nullable(), employee_name: z.string().nullable(), employee_number: z.string().nullable(), type_id: z.number(), type_name: z.string(), name: z.string(), original_filename: z.string().nullable(), visible_to_employee: z.boolean(), observations: z.string().nullable(), state: z.string(), source: z.string(), created_at: z.string(), review_request_id: z.number().nullable().optional(), review_status: z.string().nullable().optional() });
 export type HrDocument = z.infer<typeof documentSchema>;
 const documentFolderSchema = z.object({ employee_id: z.number(), employee_name: z.string(), employee_number: z.string().nullable(), employee_sent: z.number(), shared_by_hr: z.number(), total: z.number(), last_document_at: z.string() });
 export type DocumentFolder = z.infer<typeof documentFolderSchema>;
@@ -83,7 +86,7 @@ const profileEmployeeFieldSchema = z.object({ column: z.string(), label: z.strin
 export type ProfileEmployeeField = z.infer<typeof profileEmployeeFieldSchema>;
 const profileCatalogsSchema = z.object({ companies: z.array(catalogItemSchema), sectors: z.array(catalogItemSchema), positions: z.array(catalogItemSchema), schedules: z.array(catalogItemSchema), supervisors: z.array(catalogItemSchema), employee_fields: z.array(profileEmployeeFieldSchema).default([]) });
 export type ProfileCatalogs = z.infer<typeof profileCatalogsSchema>;
-const profileSchema = z.object({ username: z.string(), display_name: z.string(), email: z.string().nullable(), has_photo: z.boolean(), employee_id: z.number().nullable(), source_employee2: z.boolean(), phone: z.string().nullable(), birth_date: z.string().nullable(), gender: z.string().nullable(), address: z.string().nullable(), province: z.string().nullable(), postal_code: z.string().nullable(), driver_license: z.string().nullable(), document_number: z.string().nullable(), cuil: z.string().nullable(), employee_number: z.string().nullable(), company_id: z.number().nullable(), sector_id: z.number().nullable(), position_id: z.number().nullable(), supervisor_id: z.number().nullable(), schedule_id: z.number().nullable(), workday_hours: z.coerce.number().nullable(), start_date: z.string().nullable(), employee_state: z.string().nullable(), employee_data: z.record(z.string(), z.string().nullable()).default({}) });
+const profileSchema = z.object({ username: z.string(), display_name: z.string(), email: z.string().nullable(), has_photo: z.boolean(), employee_id: z.number().nullable(), source_employee2: z.boolean(), phone: z.string().nullable(), birth_date: z.string().nullable(), gender: z.string().nullable(), address: z.string().nullable(), province: z.string().nullable(), postal_code: z.string().nullable(), driver_license: z.string().nullable(), document_number: z.string().nullable(), cuil: z.string().nullable(), employee_number: z.string().nullable(), company_id: z.number().nullable(), sector_id: z.number().nullable(), position_id: z.number().nullable(), supervisor_id: z.number().nullable(), schedule_id: z.number().nullable(), workday_hours: z.coerce.number().nullable(), start_date: z.string().nullable(), employee_state: z.string().nullable(), employee_data: z.record(z.string(), z.string().nullable()).default({}), pending_review: z.boolean().optional(), change_request_id: z.number().nullable().optional() });
 export type UserProfile = z.infer<typeof profileSchema>;
 const adminSummarySchema = z.object({ users: z.number(), active_users: z.number(), operations_30_days: z.number(), unreviewed_errors: z.number(), open_sessions: z.number() });
 const adminUserSchema = z.object({ id: z.number(), username: z.string(), display_name: z.string().nullable(), email: z.string().nullable(), employee_id: z.number().nullable(), role_id: z.number(), role: z.string(), roles: z.array(z.string()).optional(), active: z.boolean(), protected: z.boolean(), editable: z.boolean(), last_access: z.string().nullable() });
@@ -95,7 +98,13 @@ const systemErrorSchema = z.object({ id: z.number(), code: z.number().nullable()
 const securitySettingsSchema = z.object({ password_min_length: z.number(), session_max_minutes: z.number() }); export type SecuritySettings = z.infer<typeof securitySettingsSchema>;
 const sessionSchema = z.object({ id: z.string(), username: z.string(), ip: z.string().nullable(), started_at: z.string(), last_activity: z.string() });
 const systemStatusSchema = z.object({ database_version: z.string(), database_latency_ms: z.number(), database_name: z.string(), schema_name: z.string(), python_version: z.string(), environment: z.string(), controls: z.record(z.string(), z.boolean()) });
-const leaveTypeSchema = z.object({ id: z.number(), name: z.string(), description: z.string().nullable(), attachment_required: z.boolean() }); export type LeaveType = z.infer<typeof leaveTypeSchema>;
+const leaveTypeSchema = z.object({
+  id: z.number(), name: z.string(), description: z.string().nullable(), attachment_required: z.boolean(),
+  max_days_per_request: z.number().nullable().optional(), annual_allowance: z.number().nullable().optional(),
+  exceptional_annual_allowance: z.number().nullable().optional(), day_type: z.string().nullable().optional(),
+  requested_days: z.number().nullable().optional(),
+  balance: z.object({ year: z.number(), used_days: z.coerce.number(), pending_days: z.coerce.number(), available_days: z.coerce.number().nullable() }).optional(),
+}); export type LeaveType = z.infer<typeof leaveTypeSchema>;
 const leaveSchema = z.object({ id: z.number(), employee_id: z.number(), employee_name: z.string(), type_id: z.number(), type_name: z.string(), date_from: z.string(), date_to: z.string(), days: z.coerce.number().nullable(), reason: z.string().nullable(), status: z.string(), supervisor_status: z.string(), hr_observation: z.string().nullable(), supervisor_observation: z.string().nullable(), has_attachment: z.boolean(), created_at: z.string(), can_supervisor_resolve:z.boolean().optional(), can_hr_resolve:z.boolean().optional() }); export type Leave = z.infer<typeof leaveSchema>;
 const organizationPersonSchema = z.object({ title: z.string(), name: z.string() });
 export type OrganizationTeam = {title:string;members:string[];children?:OrganizationTeam[] | undefined};
@@ -105,12 +114,13 @@ const organizationSchema = z.object({
   sites: z.array(z.object({value:z.enum(["mendoza", "salta"]),label:z.string()})),
   updated_at: z.string(), version: z.string(), can_edit: z.boolean(), editor_ready: z.boolean(),
   leadership: z.array(organizationPersonSchema),
-  areas: z.array(z.object({ name: z.string(), color: z.string(), icon: z.string(), manager: organizationPersonSchema, teams: z.array(organizationTeamSchema) })),
+  areas: z.array(z.object({ name: z.string(), color: z.string(), icon: z.string(), manager: organizationPersonSchema, teams: z.array(organizationTeamSchema), reports_to:z.enum(['direccion','operaciones']).optional(), reporting_style:z.enum(['jerarquica','funcional']).optional(), operations_link:z.array(z.number().int().nonnegative()).optional() })),
+  reference:z.object({filename:z.string(),sha256:z.string(),matches_current:z.boolean(),pages:z.array(z.object({title:z.string(),url:z.string(),width:z.number(),height:z.number()}))}).optional(),
   total_people: z.number(),
 });
 export type Organization = z.infer<typeof organizationSchema>;
 export type OrganizationSite = Organization["site"];
-const notificationSchema=z.object({id:z.number(),title:z.string(),message:z.string(),kind:z.string(),read:z.boolean(),created_at:z.string(),target_url:z.string().nullable().optional(),target_label:z.string().nullable().optional()});export type NotificationItem=z.infer<typeof notificationSchema>;const checklistSchema=z.object({id:z.number(),description:z.string(),completed:z.boolean(),created_at:z.string(),completed_at:z.string().nullable()});export type ChecklistItem=z.infer<typeof checklistSchema>;const calendarEventSchema=z.object({date:z.string(),title:z.string(),kind:z.string()});const dashboardActivitySchema=z.object({id:z.number(),name:z.string(),detail:z.string(),status:z.string().nullable()});const dashboardSchema=z.object({recent_licenses:z.array(dashboardActivitySchema).default([]),recent_overtime:z.array(dashboardActivitySchema).default([]),recent_documents:z.array(dashboardActivitySchema).default([]),missing_birth_dates:z.number().default(0),review_birth_dates:z.number().default(0),missing_start_dates:z.number().default(0),work_anniversaries:z.array(z.object({employee_id:z.number(),employee_name:z.string(),date:z.string(),days:z.number(),years:z.number()})).default([]),name:z.string(),management:z.boolean(),birthday_today:z.boolean(),counts:z.object({active_employees:z.number().nullable(),pending_licenses:z.number(),pending_overtime:z.number(),received_documents:z.number(),pending_receipts:z.number()}),birthdays:z.array(z.object({employee_name:z.string(),date:z.string(),days:z.number(),age:z.number().nullable()})),upcoming_events:z.array(calendarEventSchema),calendar_events:z.array(calendarEventSchema),year:z.number(),month:z.number()});export type DashboardOverview=z.infer<typeof dashboardSchema>;
+const notificationSchema=z.object({id:z.number(),title:z.string(),message:z.string(),kind:z.string(),read:z.boolean(),created_at:z.string(),target_url:z.string().nullable().optional(),target_label:z.string().nullable().optional()});export type NotificationItem=z.infer<typeof notificationSchema>;const checklistSchema=z.object({id:z.number(),description:z.string(),completed:z.boolean(),created_at:z.string(),completed_at:z.string().nullable()});export type ChecklistItem=z.infer<typeof checklistSchema>;const calendarEventSchema=z.object({date:z.string(),title:z.string(),kind:z.string(),url:z.string().optional()});const dashboardActivitySchema=z.object({id:z.number(),name:z.string(),detail:z.string(),status:z.string().nullable()});const dashboardSchema=z.object({recent_licenses:z.array(dashboardActivitySchema).default([]),recent_overtime:z.array(dashboardActivitySchema).default([]),recent_documents:z.array(dashboardActivitySchema).default([]),missing_birth_dates:z.number().default(0),review_birth_dates:z.number().default(0),missing_start_dates:z.number().default(0),work_anniversaries:z.array(z.object({employee_id:z.number(),employee_name:z.string(),date:z.string(),days:z.number(),years:z.number()})).default([]),name:z.string(),management:z.boolean(),birthday_today:z.boolean(),counts:z.object({active_employees:z.number().nullable(),pending_licenses:z.number(),pending_overtime:z.number(),received_documents:z.number(),pending_receipts:z.number()}),birthdays:z.array(z.object({employee_name:z.string(),date:z.string(),days:z.number(),age:z.number().nullable()})),upcoming_events:z.array(calendarEventSchema),calendar_events:z.array(calendarEventSchema),year:z.number(),month:z.number()});export type DashboardOverview=z.infer<typeof dashboardSchema>;
 const importantDateSchema = z.object({ id: z.number(), date: z.string(), description: z.string().nullable() });
 export type ImportantDate = z.infer<typeof importantDateSchema>;
 
@@ -293,11 +303,12 @@ export async function getNews(): Promise<NewsItem[]> {
 }
 export async function getFeaturedNews(): Promise<NewsItem[]> { const response=await request("/api/v1/news/featured");if(!response.ok)throw new Error("No fue posible cargar las novedades");return z.array(newsSchema).parse(await response.json()); }
 
-export type NewsInput = { title: string; content: string; visibleToAll: boolean; isImportantDate: boolean; importantDate: string; image?: File };
+export type NewsInput = { title: string; content: string; visibleToAll: boolean; isImportantDate: boolean; importantDate: string; requiresAcknowledgement?: boolean; image?: File };
 
 export async function saveNews(input: NewsInput, id?: number): Promise<NewsItem> {
   const data = new FormData();
   data.set("title", input.title); data.set("content", input.content);
+  data.set("requires_acknowledgement", String(input.requiresAcknowledgement ?? false));
   data.set("visible_to_all", String(input.visibleToAll)); data.set("is_important_date", String(input.isImportantDate));
   if (input.isImportantDate && input.importantDate) data.set("important_date", input.importantDate);
   if (input.image) data.set("image", input.image);
@@ -355,9 +366,9 @@ export async function createOvertime(date: string, hours: number, reason: string
   return overtimeSchema.parse(await response.json());
 }
 
-export async function decideOvertime(id: number, decision: "approve" | "reject", observation = ""): Promise<Overtime> {
+export async function decideOvertime(id: number, decision: "approve" | "reject", observation = "", stage: "supervisor"|"hr" = "hr"): Promise<Overtime> {
   const init: RequestInit = decision === "reject" ? { method: "POST", body: JSON.stringify({ observation: observation || null }) } : { method: "POST" };
-  const response = await request("/api/v1/overtime/" + id.toString() + "/" + decision, init);
+  const response = await request("/api/v1/overtime/" + id.toString() + "/" + (stage==="supervisor"?"supervisor-":"") + decision, init);
   if (!response.ok) throw new Error("No fue posible resolver la solicitud");
   return overtimeSchema.parse(await response.json());
 }
@@ -366,9 +377,24 @@ export async function importOvertime(file: File) {
   const data = new FormData(); data.set("report", file);
   const response = await request("/api/v1/overtime/import", { method: "POST", body: data });
   if (!response.ok) throw new Error("El reporte no tiene el formato esperado");
-  return z.object({ created: z.number(), skipped: z.number(), errors: z.array(z.string()),
+  return z.object({ created: z.number(), skipped: z.number(), errors: z.array(z.string()), download_url:z.string().optional(),
     issues: z.array(z.object({ employee_name: z.string(), reason: z.string(), count: z.number(), rows: z.array(z.number()) })).default([]),
   }).parse(await response.json());
+}
+
+export async function downloadOvertimeSheets(url: string) {
+  const target=new URL(url,window.location.origin);
+  if(!url.startsWith('/')||target.origin!==window.location.origin||target.pathname!=='/api/v1/overtime/export')throw new Error('Descarga de planillas inválida.');
+  const response=await request(url);
+  if(!response.ok){
+    const body:unknown=await response.json().catch(()=>null);
+    const detail=Array.isArray(body)&&body.every(value=>typeof value==='string')?body.join(' '):body&&typeof body==='object'&&'detail' in body?body.detail:null;
+    throw new Error(typeof detail==='string'?detail:'No fue posible generar las planillas. Revisá el período, las plantillas y las tarifas.');
+  }
+  const objectUrl=URL.createObjectURL(await response.blob());
+  const anchor=document.createElement('a');
+  anchor.href=objectUrl;anchor.download='Planillas_horas_extra.zip';document.body.append(anchor);anchor.click();anchor.remove();
+  window.setTimeout(()=>{URL.revokeObjectURL(objectUrl);},1000);
 }
 
 export async function deleteOvertime(ids: number[]): Promise<void> {
@@ -512,10 +538,17 @@ export async function saveSecuritySettings(input: SecuritySettings) { const resp
 export async function getOpenSessions() { const response = await request("/api/v1/administration/sessions"); if (!response.ok) throw new Error("No fue posible cargar sesiones"); return z.array(sessionSchema).parse(await response.json()); }
 export async function closeSession(id: string) { const response = await request("/api/v1/administration/sessions/" + id + "/close", { method: "POST" }); if (!response.ok) throw new Error("No fue posible cerrar la sesión"); }
 export async function getSystemStatus() { const response = await request("/api/v1/administration/system"); if (!response.ok) throw new Error("No fue posible consultar el sistema"); return systemStatusSchema.parse(await response.json()); }
-export async function getLeaveTypes() { const response = await request("/api/v1/licenses/types"); if (!response.ok) throw new Error("No fue posible cargar tipos de licencia"); return z.array(leaveTypeSchema).parse(await response.json()); }
-export async function getLeaves() { const response = await request("/api/v1/licenses"); if (!response.ok) throw new Error("No fue posible cargar licencias"); return z.array(leaveSchema).parse(await response.json()); }
+export async function getLeaveTypes(year?: number, from?: string, to?: string) {
+  const params = new URLSearchParams();
+  if (year) params.set("year",String(year));
+  if (from && to) { params.set("date_from",from); params.set("date_to",to); }
+  const response = await request("/api/v1/licenses/types"+(params.size?"?"+params.toString():""));
+  if (!response.ok) throw new Error("No fue posible cargar los tipos y saldos de licencia. Intentá nuevamente.");
+  return z.array(leaveTypeSchema).parse(await response.json());
+}
+export async function getLeaves(scope?: "mine" | "team") { const response = await request("/api/v1/licenses"+(scope?"?scope="+scope:"")); if (!response.ok) throw new Error("No fue posible cargar licencias"); return z.array(leaveSchema).parse(await response.json()); }
 export type LeaveInput = { typeId: number; dateFrom: string; dateTo: string; days: number; reason: string; attachment?: File };
-export async function createLeave(input: LeaveInput) { const data=new FormData();data.set("type_id",String(input.typeId));data.set("date_from",input.dateFrom);data.set("date_to",input.dateTo);data.set("days",String(input.days));data.set("reason",input.reason);if(input.attachment)data.set("attachment",input.attachment);const response=await request("/api/v1/licenses/upload",{method:"POST",body:data});if(!response.ok)throw new Error("No fue posible enviar la solicitud");return leaveSchema.parse(await response.json()); }
+export async function createLeave(input: LeaveInput) { const data=new FormData();data.set("type_id",String(input.typeId));data.set("date_from",input.dateFrom);data.set("date_to",input.dateTo);data.set("days",String(input.days));data.set("reason",input.reason);if(input.attachment)data.set("attachment",input.attachment);const response=await request("/api/v1/licenses/upload",{method:"POST",body:data});if(!response.ok){const error:unknown=await response.json().catch(()=>null);const detail=error&&typeof error==="object"&&"detail" in error?error.detail:null;throw new Error(typeof detail==="string"?detail:"No fue posible enviar la solicitud. Revisá los datos y el adjunto.");}return leaveSchema.parse(await response.json()); }
 export async function resolveLeave(id:number,stage:"supervisor"|"hr",decision:"Aprobada"|"Rechazada",observation:string){const response=await request(`/api/v1/licenses/${String(id)}/${stage}-resolution`,{method:"POST",body:JSON.stringify({decision,observation:observation||null})});if(!response.ok)throw new Error(response.status===409?"La solicitud todavía no está lista para RR. HH.":"No fue posible resolver la solicitud");return leaveSchema.parse(await response.json());}
 export async function getOrganization(q="",site?:OrganizationSite){const response=await request("/api/v1/organization?q="+encodeURIComponent(q)+(site?"&site="+site:""));if(!response.ok)throw new Error("No fue posible cargar la estructura");return organizationSchema.parse(await response.json());}
 export async function getDashboard(year:number,month:number){const response=await request(`/api/v1/dashboard?year=${String(year)}&month=${String(month)}`);if(!response.ok)throw new Error("No fue posible cargar el panel");return dashboardSchema.parse(await response.json());}

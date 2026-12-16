@@ -25,6 +25,22 @@ def resolve_destination(item,user):
     if not pk or pk<1:
         return None
     kind=item.referencia_tipo
+    if kind == 'tramite':
+        from tramites.models import Tramite
+        from tramites.services import tables_ready
+        if not tables_ready():
+            return None
+        from tramites.access import scoped_requests
+        row = Tramite.objects.filter(pk=pk).first()
+        if row and row.usuario_id == user.pk:
+            return {'url': f'/mis-solicitudes?tramite={pk}', 'label': row.titulo}
+        if row and has_role(user, 'recursos_humanos', 'administrador'):
+            from types import SimpleNamespace
+            from django.http import QueryDict
+            request = SimpleNamespace(user=user, session={}, query_params=QueryDict())
+            if scoped_requests(request, Tramite.objects.filter(pk=pk), True).exists():
+                return {'url': f'/mis-solicitudes?vista=gestion&tramite={pk}', 'label': row.titulo}
+        return None
     if kind == 'cambio_perfil_rrhh':
         if not has_role(user, 'recursos_humanos'):
             return None
@@ -69,14 +85,16 @@ def resolve_destination(item,user):
         if not (own or management or manage_vacation or leave.empleado_id in _supervised_employee_ids(user)):
             return None
         label=leave.tipo_licencia.nombre+' · '+leave.empleado.nombre_apellido
-        if vacation and (own or manage_vacation):
-            return link('/vacaciones',pk,label,vista='gestion' if manage_vacation and not own else 'personal',year=leave.fecha_desde.year,month=leave.fecha_desde.month)
-        return link('/licencias',pk,label)
-    elif kind in {'horas_extra','horas_extra_rrhh'}:
+        if vacation:
+            return link('/vacaciones',pk,label,vista='personal' if own else 'gestion',year=leave.fecha_desde.year,month=leave.fecha_desde.month)
+        return link('/licencias',pk,label,vista='personal' if own else 'gestion')
+    elif kind in {'horas_extra','horas_extra_rrhh','horas_extra_supervisor','horas_extra_resultado','horas_extra_sin_supervisor'}:
         from horas_extra.models import HoraExtra
+        from horas_extra.workflow import supervisor_rows, can_review_overtime
         require(user,'horas_extra')
         overtime=HoraExtra.objects.select_related('empleado').filter(pk=pk).first()
-        if overtime and (management or overtime.empleado_id==user.empleado_id):
+        if overtime and (management or overtime.empleado_id==user.empleado_id or
+                         (can_review_overtime(user) and supervisor_rows(user, HoraExtra.objects.filter(pk=pk)).exists())):
             return link('/horas-extra',pk,'Horas extra · '+overtime.empleado.nombre_apellido)
     elif kind=='sancion':
         from sanciones.models import Sancion

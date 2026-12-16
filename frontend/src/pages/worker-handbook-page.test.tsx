@@ -20,6 +20,10 @@ test("muestra el texto completo y un índice sin esconder capítulos", async () 
   fireEvent.click(link);
   expect(screen.getByRole('heading',{name:'10. SANCIONES'})).toHaveFocus();
   expect(screen.getByRole('region',{name:'Lectura del manual'})).toBeVisible();
+  expect(screen.queryByRole('region',{name:'Acuse de lectura'})).not.toBeInTheDocument();
+  expect(screen.queryByText('Constancia de lectura')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button',{name:'Confirmar lectura'})).not.toBeInTheDocument();
+  expect(screen.queryByRole('button',{name:'Ver seguimiento de lectura'})).not.toBeInTheDocument();
 });
 
 test("permite reintentar un error sin mostrar un documento parcial", async () => {

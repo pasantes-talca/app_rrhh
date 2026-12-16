@@ -2,10 +2,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { getCurrentUser, getVacationCalendar, getVacationSummary, getVacationPeople, getVacationRequests } from '../api/rrhh';
+import { getCurrentUser, getVacationCalendar, getVacationSummary, getVacationPeople, getVacationRequests, resolveLeave, resolveVacation } from '../api/rrhh';
 import { VacationsPage } from './vacations-page';
 
-vi.mock('../api/rrhh', () => ({getCurrentUser:vi.fn(),getVacationCalendar:vi.fn(),getVacationSummary:vi.fn(),getVacationPeople:vi.fn(),getVacationRequests:vi.fn(),requestVacation:vi.fn(),resolveVacation:vi.fn()}));
+vi.mock('../api/rrhh', () => ({getCurrentUser:vi.fn(),getVacationCalendar:vi.fn(),getVacationSummary:vi.fn(),getVacationPeople:vi.fn(),getVacationRequests:vi.fn(),requestVacation:vi.fn(),resolveVacation:vi.fn(),resolveLeave:vi.fn()}));
 vi.mock('../components/common/company-filter', () => ({CompanyFilter:() => <div data-testid="vacation-filters">Empresa y plaza</div>}));
 
 beforeEach(() => {
@@ -57,4 +57,39 @@ test.each(['recursos_humanos','administrador','empleado'])('%s sin Gerencia no o
   show('/vacaciones?vista=gestion');
   await screen.findByRole('heading',{name:role==='empleado'?'Mis vacaciones':'Gestión de vacaciones'});
   expect(screen.queryByTestId('vacation-filters')).not.toBeInTheDocument();
+});
+
+test.each(['recursos_humanos','administrador'])('%s inicia con sus vacaciones y mantiene acceso a las del personal',async role=>{
+  const user=await getCurrentUser();
+  vi.mocked(getCurrentUser).mockResolvedValue({...user,role,roles:[role]});
+  show();
+  expect(await screen.findByRole('heading',{name:'Mis vacaciones'})).toBeVisible();
+  expect(await screen.findByRole('button',{name:'Solicitar mis vacaciones'})).toBeVisible();
+  await waitFor(()=>{expect(getVacationRequests).toHaveBeenCalledWith('mine',undefined);});
+  fireEvent.click(screen.getByRole('button',{name:'Gestión del personal'}));
+  await waitFor(()=>{expect(getVacationRequests).toHaveBeenCalledWith('all',undefined);});
+});
+
+test('supervisor aprueba solamente su etapa de vacaciones y no consulta saldos ajenos',async()=>{
+  const user=await getCurrentUser();
+  vi.mocked(getCurrentUser).mockResolvedValue({...user,role:'empleado',roles:['empleado'],can_supervise:true});
+  vi.mocked(getVacationRequests).mockResolvedValue([{id:10,employee_id:2,employee_name:'Equipo sintético',type_id:1,type_name:'Vacaciones',date_from:'2027-01-10',date_to:'2027-01-11',days:2,reason:null,status:'Pendiente',supervisor_status:'Pendiente',hr_observation:null,supervisor_observation:null,has_attachment:false,created_at:'2026-12-16',can_supervisor_resolve:true,can_hr_resolve:false}]);
+  vi.spyOn(window,'prompt').mockReturnValue('Revisado');
+  show('/vacaciones?vista=gestion');
+  fireEvent.click(await screen.findByRole('button',{name:'Aprobar'}));
+  await waitFor(()=>{expect(resolveLeave).toHaveBeenCalledWith(10,'supervisor','Aprobada','Revisado');});
+  expect(resolveVacation).not.toHaveBeenCalled();
+  expect(getVacationPeople).not.toHaveBeenCalled();
+  expect(screen.queryByRole('button',{name:'Constancia PDF'})).not.toBeInTheDocument();
+  vi.restoreAllMocks();
+});
+
+test('RRHH no obtiene acciones finales hasta que apruebe supervisión',async()=>{
+  const user=await getCurrentUser();
+  vi.mocked(getCurrentUser).mockResolvedValue({...user,role:'recursos_humanos',roles:['recursos_humanos']});
+  vi.mocked(getVacationRequests).mockResolvedValue([{id:10,employee_id:2,employee_name:'Equipo sintético',type_id:1,type_name:'Vacaciones',date_from:'2027-01-10',date_to:'2027-01-11',days:2,reason:null,status:'Pendiente',supervisor_status:'Sin asignar',hr_observation:null,supervisor_observation:null,has_attachment:false,created_at:'2026-12-16',can_supervisor_resolve:false,can_hr_resolve:false}]);
+  show('/vacaciones?vista=gestion');
+  expect(await screen.findByText('Sin supervisor: RRHH debe asignarlo')).toBeVisible();
+  expect(screen.queryByRole('button',{name:'Aprobar'})).not.toBeInTheDocument();
+  expect(screen.queryByRole('button',{name:'Rechazar'})).not.toBeInTheDocument();
 });

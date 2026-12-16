@@ -1,4 +1,5 @@
 from pathlib import Path
+from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.http import FileResponse, Http404
@@ -26,6 +27,12 @@ def perfil(request):
         with transaction.atomic():
             user = Usuario.objects.select_for_update().get(pk=request.user.pk)
             employee = EmpleadoLegacy.objects.select_for_update().filter(pk=user.empleado_id).first() if user.empleado_id else None
+            if settings.PROFILE_REVIEW_REQUIRED:
+                from tramites.services import propose_profile
+                item = propose_profile(request, user, employee, serializer.validated_data)
+                value = profile_view(user, employee)
+                value.update(pending_review=bool(item), change_request_id=item.pk if item else None)
+                return Response(value, status=202 if item else 200)
             before = profile_view(user, employee)
             conflict = apply_profile(user, employee, serializer.validated_data)
             if conflict:

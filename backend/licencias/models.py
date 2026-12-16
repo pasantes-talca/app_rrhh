@@ -98,6 +98,10 @@ class EmpleadoLegacy(models.Model):
 
 class TipoLicencia(models.Model):
     nombre = models.CharField(max_length=100)
+    dias_por_solicitud = models.IntegerField(null=True, blank=True)
+    saldo_anual = models.IntegerField(null=True, blank=True)
+    saldo_anual_excepcional = models.IntegerField(null=True, blank=True)
+    tipo_dias = models.CharField(max_length=30, null=True, blank=True)
     descripcion = models.TextField(null=True, blank=True)
     requiere_adjunto = models.BooleanField(default=False)
     activo = models.BooleanField(default=True)

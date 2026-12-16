@@ -2,6 +2,337 @@
 
 Sistema interno de Recursos Humanos de TALCA.
 
+## Dos circuitos de horas extra y planillas — 16/12/2026
+
+- Manual: operario habilitado informa fecha y cantidad → supervisor actual aprueba
+  o rechaza → RRHH realiza una **segunda aprobación obligatoria** → queda habilitado
+  para la planilla. Se notifica en cada etapa; no hay autoaprobaciones, revisión de
+  personal ajeno ni aprobación directa de RRHH antes del supervisor. Sin supervisor
+  asignado o sin cuenta activa, se informa la incidencia a RRHH y no se salta la etapa.
+- Veotime: RRHH sube el reporte → se respeta la jornada y el cálculo existentes →
+  se cargan las filas válidas como importadas → se inicia automáticamente la descarga
+  del ZIP. No requiere un formulario personal ni dos aprobaciones por cada marcación.
+
+RRHH tiene las vistas «Solicitudes de operarios» e «Importación Veotime», filtros
+de fechas para las planillas y botón «Generar planillas». Cada ZIP incluye la
+liquidación por sector y la hoja de impresión. Si hay varias semanas, se separan en
+carpetas semanales (lunes a domingo); no se mezclan horas de distintas semanas en
+una misma columna. El supervisor recibe una vista de revisión de su equipo, no las
+herramientas de importación/liquidación ni permiso para presentar horas propias.
+
+Si existe declaración manual no rechazada para una persona y fecha, Veotime la
+omite con aviso de conciliación; la carga manual tampoco duplica una importación
+o declaración vigente. Reimportar el mismo reporte no duplica registros. El origen
+no se deduce del rol actual del cargador: el formulario no genera marcaciones y la
+importación siempre guarda hora de entrada. Se conservan los históricos aprobados.
+
+La selección de cada reporte se guarda en `MEDIA_ROOT/overtime-reports` (metadatos
+privados, solo IDs). Su enlace firmado vence en 24 horas y exige la misma cuenta,
+los permisos de exportación y su alcance vigente; no es un enlace público. El código
+usa las columnas existentes y la auditoría, sin migraciones ni cambios masivos en
+la BD. No se asignan supervisores ni se aprueban registros reales automáticamente.
+
+Las filas omitidas se muestran y no se presentan como liquidadas. Si falla generar
+el ZIP, los registros importados se conservan para revisión/reintento. Se mantienen
+las plantillas originales y el bloqueo de importes de Salta hasta que RRHH confirme
+su fórmula; no se aplican tarifas de Mendoza ni fórmulas inventadas.
+
+## Solicitud de horas extra solo para operarios — 16/12/2026
+
+Se contrastaron el Draw.io de Mendoza y el PDF de Salta con las fichas de
+`rrhh.empleados`. El padrón protegido `backend/horas_extra/operator_roster.json`
+contiene los IDs de los 45 operarios nominados de Mendoza: Producción, Soplado,
+Mantenimiento, Expedición, Almacén y Calidad/Jarabe. Incluye las huellas SHA-256
+de ambos documentos. Salta no identifica operarios por nombre: no se habilitan
+supervisores, líderes ni subordinados por deducción.
+
+La sesión informa `can_request_overtime`; solo los habilitados ven «Mis horas
+extra» y su formulario. Los supervisores asignados disponen de «Revisión de horas
+extra», solo para revisar su equipo, con `can_review_overtime`; no habilita una
+solicitud personal. El servidor valida ambos alcances también por URL/API. Nombre,
+puesto editable, rol Empleado, `empleado2_id` y supervisor no conceden este permiso.
+Se respetan además las restricciones individuales. RRHH y Administración conservan
+consulta, revisión, importación y exportación, sin habilitarse la solicitud personal.
+Los registros históricos no se eliminan ni se alteran las reglas de Veotime.
+
+El padrón está ligado a los IDs verificados de esta BD, no se infieren permisos
+por coincidencias de nombres en cada acceso. Cambios de organigrama, nuevas altas,
+bajas, cambio de función o migraciones a otra BD requieren revisar y actualizar
+ese padrón protegido y reiniciar el backend. La edición visual del organigrama no
+asigna permisos automáticamente. No se modificaron datos ni roles en la BD.
+
+## Licencias, noticias y fechas en Inicio — 16/12/2026
+
+Licencias consulta los campos existentes de `rrhh.tipos_licencia`: descripción,
+días por solicitud, saldo anual, saldo excepcional y tipo de días. El saldo personal
+del año seleccionado resta aprobadas y pendientes; rechazadas no consumen.
+Se valida el cupo también en el servidor, serializando las reservas de cada persona.
+Las solicitudes que cruzan el año distribuyen su consumo entre ambos períodos.
+Los días corridos incluyen ambos extremos; hábiles cuenta lunes a viernes y excluye
+los feriados registrados. El cupo excepcional se informa pero no se aplica sin una
+regla de elegibilidad validada por RRHH. Vacaciones conserva su módulo y sus saldos propios.
+
+La primera consulta de solo lectura del 16/12 encontró las columnas indicadas,
+pero cero registros en `tipos_licencia`. Tras informar el usuario una nueva carga,
+la segunda consulta encontró un bloqueo exclusivo de una transacción abierta
+(`idle in transaction`). Tras confirmar el usuario su Commit, se verificaron nueve
+tipos activos y la ausencia del bloqueo. No se insertaron tipos ni cupos inventados,
+ni se cancelaron sesiones ajenas. La pantalla explica el catálogo vacío y permite reintentar si falla la
+consulta. No se modificó la BD corporativa desde esta implementación.
+
+Noticias permite publicar, editar y eliminar a RRHH, Gerencia y Administrador,
+sin depender de la lista nominal. Se conservan restricciones individuales explícitas.
+Fechas importantes ya no aparece en el menú ni como pantalla independiente;
+su URL anterior lleva al calendario de Inicio. Se conservan feriados, noticias y
+eventos del calendario. Después de publicar el código, recompilar frontend y
+reiniciar el backend con el comando habitual en el puerto **5000**.
+
+## Manual sin constancia de lectura — 16/12/2026
+
+Se retiraron la constancia, la confirmación y el seguimiento de lectura del manual
+para todos los roles. El contenido íntegro, índice y desplazamiento interno se
+conservan. Ya no se realizan solicitudes ni se admiten nuevos acuses del manual;
+los históricos existentes no se eliminan. Los acuses opcionales de Noticias no
+cambian. No requiere migraciones ni modificaciones de datos.
+
+## Organigramas fieles a los documentos — 16/12/2026
+
+La vista inicial vuelve al diseño de tarjetas de áreas y equipos, con sus
+responsables, dependencias y subramas. La estructura actual y la edición de RRHH
+se conservan sin alterar personas, supervisores ni versiones guardadas.
+«Vista del documento» permite consultar íntegramente los PDF proporcionados: Mendoza (13 páginas,
+con vista general y cada sección) y Salta (una lámina completa). Se pueden elegir
+secciones, ampliar y recorrer el esquema dentro de la tarjeta, también en celular.
+Las copias y sus páginas se incluyen en `backend/estructura/references`, con el
+SHA-256 de cada original. No dependen de la carpeta Downloads ni de servicios externos;
+se sirven únicamente a usuarios autenticados con permiso de consulta.
+
+«Secciones y equipos» conserva la vista accesible, buscable y editable por los
+roles ya autorizados. Se corrigieron las dependencias de Salta: Contabilidad,
+Finanzas y Supply Chain dependen de Gerencia General; Cobranzas/Tesorería,
+Abastecimiento/Almacén/Expedición y Preventa conservan sus subramas. Se representa
+el segundo vínculo de Mónica Jiménez con Operaciones y la relación funcional de
+Seguridad e Higiene. Estos cambios no reasignan supervisores, plazas o permisos
+de las fichas de empleados.
+
+La descarga inicial es el PDF original sin alteraciones. Cuando RRHH publica una
+versión diferente, se conserva el documento de referencia, se informa la diferencia
+y se descarga el esquema de esa versión editada, con sus dependencias y ramificaciones.
+Reordenar/mover ramas conserva el vínculo adicional con la misma rama; nunca se
+reutiliza su posición para vincular otra persona. No se sobrescribe el historial
+ni se requieren migraciones. Publicar todos los archivos de frontend y backend,
+incluidas las referencias, compilar y reiniciar el backend habitual en el puerto 5000.
+
+## Calendario de noticias y personal — 16/12/2026
+
+Las noticias publicadas aparecen en su fecha de publicación y, si se indica,
+también en su fecha importante, sin duplicarse cuando coinciden. Se respeta la
+audiencia de Noticias: los borradores y comunicaciones no autorizadas no aparecen.
+
+Los aniversarios laborales no aparecen en el calendario para ningún rol, tampoco
+en su leyenda. Se conservan la tarjeta de próximos aniversarios laborales y las
+fechas de ingreso de la BD; los cumpleaños personales siguen en el calendario.
+
+RRHH (también como rol adicional) y Administración ven cada día de las solicitudes
+de vacaciones y licencias pendientes o aprobadas, con empleado, período, estado y
+enlace al registro. No se incluyen rechazadas/canceladas ni motivos, diagnósticos
+o adjuntos en el calendario. Se mantienen el alcance autorizado y los permisos
+individuales; Gerencia por sí sola no obtiene estos eventos de personal.
+
+Cada empleado, incluyendo RRHH y Gerencia, ve además sus propias licencias y
+vacaciones pendientes o aprobadas. Sus eventos no desaparecen al filtrar otra
+empresa/plaza; los eventos ajenos conservan el alcance autorizado. El calendario
+distingue explícitamente las solicitudes pendientes de las aprobadas.
+
+Al tocar una fecha se abre un detalle con enlaces, también utilizable con teclado
+y en celular. Las listas largas tienen desplazamiento interno. Publicar/editar/
+eliminar noticias y gestionar solicitudes actualiza la caché del calendario;
+el inicio abierto consulta novedades cada minuto. No requiere migraciones ni
+cambia el puerto 5000: actualizar, compilar frontend y reiniciar backend para publicar.
+
+## Inicio personal — 16/12/2026
+
+**Indicadores del proyecto eliminado el 16/12/2026**: retirados el menú, el acceso
+desde Indicadores, la pantalla y su API de consulta/carga de mediciones. Las URLs
+anteriores de la pantalla vuelven a Inicio. Se conservan los datos históricos de
+líneas base, sin migraciones ni borrado de tablas. Los indicadores laborales de
+ausentismo, horas extra y vacaciones continúan funcionando sin cambios.
+
+**Legajo de ingreso retirado de la interfaz para todos los roles**: ya no aparece
+en el menú, Documentos ni en la ficha del empleado. Sus rutas y la configuración
+de requisitos redirigen a Inicio. Se conservan los documentos, requisitos y
+presentaciones existentes en la BD y su consulta histórica desde Mis solicitudes;
+no se borraron datos ni se cambiaron los restantes circuitos de revisión.
+
+El seguimiento **Mis solicitudes** se muestra en Inicio, con historial paginado y
+desplazamiento interno; se retiró su entrada del menú lateral. El resumen es de
+consulta y abre el detalle original, donde se conservan los permisos para adjuntar
+respaldos, cancelar solicitudes propias o revisar trámites. Las URLs anteriores
+siguen funcionando para no romper notificaciones ni presentaciones existentes.
+
+Una bandeja separada **Pendientes de mi aprobación** reúne los trámites de
+perfil/legajo/documentación, licencias, vacaciones y horas extra manuales que
+corresponde revisar al usuario. Supervisión solo recibe solicitudes de personas
+directamente a cargo en su primera etapa; RRHH recibe las licencias/vacaciones
+tras la aprobación del supervisor. Se respetan permisos individuales, empresas y
+plazas autorizadas, sin autoaprobaciones ni información médica en el resumen.
+No aparecen como pendientes de aprobación los casos ya resueltos ni los que
+están esperando documentación del empleado. El resumen se actualiza cada minuto
+y al gestionar solicitudes; no agrega permisos ni requiere migraciones.
+
+El checklist personal está disponible para todas las cuentas habilitadas,
+incluidas las que tienen permisos individuales restringidos. Cada usuario puede
+crear, completar y eliminar únicamente sus propias tareas; se mantienen la
+autenticación, CSRF y el cambio obligatorio de contraseña. No se modifican tareas
+existentes ni permisos de otros módulos.
+
+Checklist y calendario comparten una fila en escritorio y se apilan en celular.
+El calendario no se repite al final del inicio. Se retiraron los accesos rápidos
+inferiores de todos los roles, conservando el menú lateral y las demás tarjetas.
+No requiere migraciones; para publicarlo hay que actualizar frontend y backend,
+compilar React y reiniciar con el comando habitual del puerto 5000.
+
+## Menú común y Nómina — 15/12/2026
+
+Todas las cuentas habilitadas ven primero: **Inicio → Estructura organizacional →
+Manual del trabajador → Nómina → Licencias → Vacaciones**. Después aparecen las
+demás secciones según el rol; el orden es el mismo en escritorio y celular.
+
+`/nomina` conserva el directorio y el alta de empleados para RRHH/Administrador,
+con los permisos y filtros existentes. Las otras cuentas consultan únicamente su
+propia ficha laboral desde el perfil autenticado, sin abrir el directorio general
+ni aceptar el ID de otra persona desde la URL. Licencias y Vacaciones conservan
+sus vistas personales y de gestión autorizadas. No se ampliaron permisos por
+mostrar el menú común. Las direcciones anteriores `/empleados` y sus fichas
+siguen funcionando; no se modificó la BD ni el puerto 5000 por este cambio.
+
+## Trámites y legajos — actualización 15/12/2026
+
+Se incorporaron los circuitos faltantes de la primera etapa del documento
+“Proyecto RRHH Digital (2)”, sin lanzar Recibos de sueldo ni cambiar el puerto 5000:
+
+- **Mis solicitudes** reúne trámites de perfil/documentos, vacaciones, licencias y
+  horas extra personales, con estado, observaciones y enlace al registro concreto.
+  RRHH dispone de su propia bandeja de revisión de presentaciones.
+- **Legajo de ingreso (retirado de la interfaz el 16/12/2026)** ofrecía formularios y documentos por empresa, campos
+  obligatorios, checklist de faltantes, entrega privada de archivos, correcciones,
+  aprobación/rechazo e historial. Las carpetas son agrupaciones automáticas por
+  ficha en Legajos digitales; no usan nombres personales en rutas públicas.
+- **Requisitos de ingreso** permite a RRHH configurar documentos y declaraciones,
+  texto, campos, obligatoriedad y referencia de validación. Cada cambio conserva
+  las presentaciones anteriores y requiere presentar la versión vigente.
+  No se inventaron textos legalmente aprobados ni requisitos de TALCA: RRHH debe
+  configurarlos antes de considerar completos los legajos.
+- **Mi perfil** presenta los cambios a RRHH, con valor anterior/propuesto y
+  respaldo opcional. Solo una aprobación aplica los cambios a la ficha maestra.
+  El rechazo mantiene los datos originales. Nadie aprueba su propia ficha, incluso
+  usando otra cuenta vinculada al mismo empleado. Los conflictos concurrentes no
+  sobrescriben cambios posteriores.
+- **Vacaciones** incorpora constancia PDF privada y archivada por versión, con
+  estado de supervisión/RRHH. Una constancia pendiente no autoriza vacaciones.
+  Los días utilizados incluyen gozos históricos del año sin duplicar solicitudes.
+  La aprobación final exige revisión favorable del supervisor; RRHH puede asignarlo
+  desde la ficha del empleado, impidiendo relaciones circulares.
+- **Comunicaciones** permite pedir acuse explícito de lectura en noticias.
+  El manual es solo de consulta, sin constancia de lectura. Conserva texto, versión, cuenta y fecha de los acuses de noticias;
+  una modificación del texto exige otro acuse. RRHH consulta el seguimiento de las
+  cuentas habilitadas dentro de su alcance. No equivale a firma digital certificada.
+- **Indicadores del proyecto (eliminado el 16/12/2026)** mostraba las seis metas propuestas en el documento,
+  con mediciones y fuentes registradas por RRHH. Sin línea base comparable muestra
+  “Sin medición”; no inventa porcentajes ni compara un filtro parcial con una base global.
+
+Los formularios, observaciones y archivos respetan propietario, rol y alcance de
+RRHH en el backend. Gerencia por sí sola no accede a datos personales confidenciales
+ni a los respaldos de estas presentaciones. Se mantienen los controles existentes
+de consultoras, estado laboral, contraseña temporal y permisos individuales.
+
+### Base de datos y publicación
+
+`tramites.0001_initial` agrega siete tablas en el esquema **rrhh**:
+`requisitos_legajo`, `tramites_personal`, `tramites_eventos`,
+`lecturas_comunicaciones`, `comunicaciones_configuracion`,
+`vacaciones_constancias` y `proyecto_lineas_base`, más índices y restricciones.
+No elimina tablas ni modifica fichas, cuentas, ausentismos o saldos existentes.
+La instalación no genera presentaciones, acuses ni aprobaciones ficticias.
+
+El 15/12/2026, con autorización expresa, se respaldó íntegramente PostgreSQL y se
+aplicó esta migración en `recursos_humanos`. Se verificó la presencia de las siete
+tablas y que no queden migraciones de esta app pendientes. Respaldo restringido:
+`.test-artifacts/talca-20261215-143945-39895d0d/`; incluye `database.dump` y manifiesto
+con SHA-256 y verificación de lectura completa mediante `pg_restore`, sin restaurar
+datos. Este respaldo previo a la migración es **solo BD**; no sustituye el respaldo
+completo del servidor con sus archivos privados.
+
+Para otro ambiente: respaldar primero y ejecutar en `backend`:
+
+```powershell
+.\.venv\Scripts\python.exe manage.py migrate tramites --settings=config.production
+```
+
+Después, en `frontend`, ejecutar `npm.cmd run build`, desplegar los archivos
+actualizados y reiniciar el backend con el mismo comando acordado:
+
+```powershell
+$env:DJANGO_SETTINGS_MODULE = "config.production"
+.\.venv\Scripts\python.exe -m waitress --listen=127.0.0.1:5000 --trusted-proxy=127.0.0.1 --trusted-proxy-count=1 --trusted-proxy-headers=x-forwarded-proto config.wsgi:application
+```
+
+Cloudflare continúa apuntando a `http://127.0.0.1:5000`. No se cambió el puerto ni
+se reiniciaron servicios ajenos. Los indicadores/plantillas requieren configuración
+real por RRHH; el código no confirma procedimientos internos ni aprobación legal.
+Para volver a la versión anterior, conservar las tablas y desplegar el código
+anterior coordinadamente. **No** ejecutar `migrate tramites zero`: borraría el historial.
+
+### Respaldo y recuperación operativa
+
+El nuevo comando `backup_portal` respalda la BD PostgreSQL completa y, por defecto,
+los archivos privados actuales y los dos orígenes históricos locales. Usa una
+instantánea consistente de la BD, verifica el dump y cada archivo del ZIP, guarda
+SHA-256 y restringe acceso al usuario que ejecuta y SYSTEM (Windows). No imprime
+contraseñas, no copia `.env` y no elimina respaldos anteriores. Si falla queda
+marcado como incompleto/fallido; nunca debe usarse como recuperación verificada.
+
+Ejemplo desde `backend`, indicando carpetas reales del servidor:
+
+```powershell
+.\.venv\Scripts\python.exe manage.py backup_portal --output-root "D:\RespaldosRRHH" --postgres-bin "C:\Program Files\PostgreSQL\18\bin" --settings=config.production
+```
+
+La carpeta destino debe existir y no estar dentro de archivos públicos ni uploads.
+Usar un cliente PostgreSQL compatible con la versión del servidor. Ejecutar en
+ventana de mantenimiento, sin escrituras del portal ni de la sincronización,
+para coordinar la BD con los archivos. El manifiesto indica qué orígenes estaban
+disponibles en esa máquina: un respaldo en una PC que no tiene los uploads del
+servidor **no** acredita su recuperación. Conservar una copia cifrada fuera del
+servidor y custodiar `.env` y claves por un canal seguro separado.
+
+Sistemas debe programar la periodicidad acordada (por ejemplo, mediante el
+Programador de tareas), responsables, alertas, retención y copia externa. No se
+instaló una tarea programada ni se fijó una política de borrado automáticamente.
+Para comprobar recuperación: verificar los hashes del manifiesto, restaurar el
+dump con `pg_restore --exit-on-error` en una **BD aislada nueva**, recuperar cada
+`root-N` del ZIP en un directorio privado de prueba según el manifiesto, configurar
+esas rutas y credenciales de prueba y comprobar acceso, historial y apertura de
+documentos. Nunca restaurar sobre producción ni conectar la prueba a Trilay.
+Registrar la fecha y el resultado; recorrer el dump no sustituye este simulacro.
+
+### Decisiones externas que siguen pendientes
+
+RRHH/Legales debe validar los textos y formalidades de declaraciones, requisitos
+por empresa, acceso confidencial, plazos de conservación y responsables. No hay
+borrado automático de documentos o evidencias. La integración con SAP requiere
+una fuente y acceso oficiales confirmados; no se implementó una conexión ficticia.
+Veotime sin API sigue mediante importación. Recibos conserva “Pendiente ·
+Próximamente su lanzamiento” y no se habilita con esta actualización.
+
+Validación: **367 pruebas Django** y **79 pruebas unitarias React** aprobadas,
+compilación y lint correctos. Se comprobaron **10 pruebas de navegador** (7 de
+regresión y 3 nuevas), incluyendo presentación → corrección → nueva presentación → aprobación,
+perfil pendiente → aprobación, acuse de lectura y PDF. Las pruebas nunca se
+ejecutan contra empleados ni documentos reales. La suite nueva del navegador se
+ejecuta en `frontend` con `npm.cmd run test:workflows`; usa puertos de prueba
+4173/8098 y no cambia el puerto productivo 5000.
+
 ## Mi perfil completo — 15/12/2026
 
 “Mi perfil” muestra las 87 columnas verificadas de `rrhh.empleados`, incluidos
@@ -11,13 +342,14 @@ se pueden plegar y el formulario tiene desplazamiento interno. Los campos técni
 consulta; el estado de alta/baja continúa bajo gestión de RRHH. Los demás datos
 se editan sobre la ficha del usuario autenticado; nunca sobre la réplica Trilay.
 
-Cada guardado con cambios genera un aviso privado a RRHH con empleado, campo,
-valor anterior y nuevo. Respeta los permisos y el alcance nominal de cada cuenta.
-Guardar sin cambios no genera avisos. Ficha, auditoría y avisos se guardan en una
-misma transacción; no se incluyen contraseñas ni valores personales en la auditoría.
+Cada guardado con cambios genera una solicitud privada de revisión para RRHH con
+empleado, campo y valor anterior/propuesto. Los datos vigentes cambian únicamente
+después de una aprobación, según el circuito anterior. Guardar sin cambios no
+genera solicitudes. Aprobación, ficha, auditoría y avisos se guardan en una misma
+transacción; no se incluyen contraseñas ni valores personales en la auditoría.
 Las cuentas sin ficha vinculada conservan sus datos en su perfil personal, sin
-crear empleados ni vincular identidades por nombre. No requiere nuevas columnas
-en la BD verificada ni modifica datos existentes durante la instalación.
+crear empleados ni vincular identidades por nombre. No agrega columnas a empleados;
+el circuito de revisión sí requiere las tablas nuevas descriptas arriba.
 
 Para publicarlo: `npm.cmd run build` en `frontend` y reiniciar el backend con el
 comando habitual de Waitress en **127.0.0.1:5000**.
@@ -55,7 +387,8 @@ habilitadas, sin exigir un rol de gestión ni permisos de módulos administrativ
 Conserva las guardas de autenticación, baja y cambio obligatorio de contraseña.
 Incluye íntegramente los 10 capítulos del texto proporcionado, con índice,
 numeración, listas, negritas y desplazamiento interno, en modo claro y oscuro.
-No agrega firmas, constancias de lectura ni edición del contenido por API.
+No agrega firmas ni edición del contenido por API. Desde el 16/12/2026 se retiró
+la constancia de lectura del manual para todos los roles; solo es de consulta.
 
 El original se conserva en `backend/core/content/worker-handbook.json`, sin
 correcciones editoriales; `content` mantiene exactamente el texto adjunto.
@@ -92,9 +425,10 @@ Las intervenciones de datos posteriores se documentan en la actualización funci
   inicio cuenta las activas dentro del alcance/filtros seleccionados, incluidas
   consultoras y PCM. Esto no habilita cuentas externas, vacaciones, recibos ni
   alertas generales para consultoras, ni modifica permisos de aprobación.
-- Publicar, editar o retirar noticias exige pertenecer a `TALCA_NEWS_PUBLISHERS`
-  (usuarios exactos separados por comas). Sin configurar esa lista, nadie publica,
-  tampoco Administrador. RRHH conserva la administración de fechas importantes.
+- RRHH, Gerencia y Administrador pueden publicar, editar y retirar noticias.
+  `TALCA_NEWS_PUBLISHERS` conserva las delegaciones nominales adicionales;
+  las restricciones individuales explícitas de RRHH/Gerencia se respetan.
+  Fechas importantes permanece en Inicio y su calendario, no como módulo del menú.
   Falta confirmar los usuarios exactos de Ignacio y Sol; no se asignan por nombre.
 - Gerencia conserva la consulta de vacaciones; la resolución final exige el permiso
   individual `vacaciones.editar` validado por RRHH, además del alcance y la revisión
@@ -214,7 +548,7 @@ El respaldo previo se conserva de forma privada en
 `.test-artifacts/company-roles-backup-*`, excluido de Git. No se cambió SQL Server.
 
 - `rrhh.empleados` es la ficha operativa y la fuente del directorio y sus fichas.
-  RRHH (incluido el rol adicional) y Administración pueden usar **Empleados →
+  RRHH (incluido el rol adicional) y Administración pueden usar **Nómina →
   Agregar empleado**. Gerencia sin RRHH conserva la consulta. Nombre y apellido
   y DNI son obligatorios; se validan DNI, CUIL y legajo únicos y catálogos activos.
   El alta es transaccional y auditada: no modifica Trilay, no crea cuentas de
@@ -359,6 +693,25 @@ Los recibos pendientes abren su ficha de firma, nunca el PDF sin autorización.
 No requiere cambios de esquema ni modificar las notificaciones existentes.
 
 ### Vacaciones personales y gestión — 04/12/2026
+
+Actualización 16/12/2026: Licencias también separa **Mis licencias** de
+**Gestión del personal**. RRHH conserva sus solicitudes propias y puede enviarlas
+igual que cualquier empleado con ficha vinculada; no puede resolver las suyas.
+Los filtros solo aparecen en gestión, para quienes ya tengan permiso de usarlos.
+Supervisión se determina por la relación explícita de la ficha maestra
+(`empleados.supervisor_id`), con respaldo de relaciones explícitas de Trilay
+cuando falte el vínculo maestro. La vista del equipo no exige un rol adicional
+si la persona tiene empleados directamente a cargo; tampoco amplía su alcance.
+
+En ambos módulos la secuencia es empleado → supervisor → RRHH (o la delegación
+expresamente validada que ya existía para vacaciones). Aprobar supervisión no
+autoriza aún la ausencia: la solicitud sigue pendiente hasta la resolución final.
+También el rechazo final de RRHH exige que se haya completado la primera etapa.
+No hay una variable de entorno que permita omitir supervisión. Si falta supervisor
+o no tiene cuenta activa, se avisa a RRHH para regularizarlo sin autoaprobar.
+La decisión final se notifica a la persona y a su supervisor, y los enlaces abren
+la vista personal o de gestión según corresponda. No se modificaron vínculos
+reales, saldos históricos ni tablas; requiere compilar frontend y reiniciar backend.
 
 Todos los roles conservan **Mis vacaciones**: saldo anual, días reservados,
 solicitudes propias y calendario histórico. RRHH, Gerencia y Administración
