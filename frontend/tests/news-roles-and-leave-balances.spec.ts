@@ -51,3 +51,30 @@ test('empleado consulta descripción, cupo y saldo personal de la licencia',asyn
   await expect(page.getByRole('alert')).toContainText('máximo permitido por solicitud');
   await expect(page.getByRole('button',{name:'Enviar solicitud',exact:true})).toBeDisabled();
 });
+
+test('la descripción utiliza el ancho de la tarjeta sin conservar cortes de línea del catálogo',async({page})=>{
+  const description=Array.from({length:14},()=> 'Descripción extensa de una licencia del catálogo de prueba.').join('\n');
+  await page.route('**/api/v1/licenses/types*',async route=>{
+    const response=await route.fetch();
+    const types=await response.json() as {description:string|null}[];
+    await route.fulfill({response,json:types.map(item=>({...item,description}))});
+  });
+  await login(page,'synthetic');
+  await page.goto('/licencias');
+  await page.getByRole('button',{name:'Solicitar licencia',exact:true}).click();
+  await page.getByRole('combobox',{name:'Tipo',exact:true}).selectOption({label:'Licencia sintética'});
+  const summary=page.getByRole('region',{name:'Cupo y saldo de la licencia'});
+  const paragraph=summary.locator('p').first();
+  await expect(paragraph).toContainText('Descripción extensa');
+  for(const width of [1440,390]) {
+    await page.setViewportSize({width,height:900});
+    await expect(paragraph).toHaveCSS('white-space','normal');
+    const layout=await paragraph.evaluate(element=>{
+      const range=document.createRange();
+      range.selectNodeContents(element);
+      return {textWidth:range.getBoundingClientRect().width,width:element.clientWidth,scrollWidth:element.scrollWidth};
+    });
+    expect(layout.textWidth).toBeGreaterThan(layout.width*.85);
+    expect(layout.scrollWidth).toBeLessThanOrEqual(layout.width);
+  }
+});

@@ -6,7 +6,7 @@ from usuarios.roles import has_role
 
 DOCUMENTS={'documento','documento_empleado','documento_rrhh'}
 LICENSES={'licencia','licencia_rrhh','licencia_supervisor','licencia_supervisor_resultado','licencia_sin_supervisor',
-          'license','license_hr','license_supervisor','license_supervisor_result','license_supervisor_resultado','license_no_supervisor'}
+          'license','license_received','license_hr','license_supervisor','license_supervisor_result','license_supervisor_resultado','license_no_supervisor'}
 
 
 def destination(item,user):

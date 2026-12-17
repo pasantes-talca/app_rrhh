@@ -1,6 +1,6 @@
 """Organigramas versionados: formato legado compatible y ramas jerárquicas."""
 
-ORGANIGRAMA = {
+LEGACY_ORGANIGRAMA = {
     'direccion': {'cargo': 'Gerente General', 'nombre': 'Sol Alonso'},
     'operaciones': {'cargo': 'Gerente de Operaciones', 'nombre': 'Ignacio Diaz'},
     'areas': [
@@ -115,3 +115,40 @@ def validate_chart(value):
 def chart_pdf(chart, updated_at=None, site_label=None):
     from .diagram import chart_diagram_pdf
     return chart_diagram_pdf(chart,updated_at,site_label)
+
+
+def separate_mendoza_areas(chart):
+    """Corrige sólo la agrupación histórica conocida, sin pisar ediciones de RRHH."""
+    from copy import deepcopy
+    result=deepcopy(chart)
+    if len(result['areas'])>37:
+        return result
+    original=validate_chart(LEGACY_ORGANIGRAMA)['areas'][-1]
+    for index,area in enumerate(result['areas']):
+        candidate=validate_chart({**result,'areas':[area]})['areas'][0]
+        if candidate.get('reporta_a')=='operaciones':
+            candidate.pop('reporta_a')
+        if candidate.get('tipo_relacion')=='jerarquica':
+            candidate.pop('tipo_relacion')
+        # Las dependencias personalizadas siempre se conservan.
+        if candidate != original:
+            continue
+        quality=deepcopy(area)
+        quality['nombre']='Calidad y Jarabe'
+        quality['equipos']=[['Operarios de Calidad y Jarabe',deepcopy(original['equipos'][1][1])]]
+        replacements=[quality,
+            {'nombre':'Higiene y Seguridad','icono':'bi-shield-check','color':'orange',
+             'responsable':['Líder de H&S','Celeste Rosales'],'equipos':[],
+             'reporta_a':'operaciones','tipo_relacion':'funcional'},
+            {'nombre':'Sistemas','icono':'bi-tools','color':'violet',
+             'responsable':['Líder de Sistemas','Daniel Rinaldi'],
+             'equipos':[['Pasantes de Sistemas',deepcopy(original['equipos'][2][1])]]},
+            {'nombre':'Legales','icono':'bi-people','color':'slate',
+             'responsable':['Legales','No informado'],'equipos':[],
+             'reporta_a':'direccion','tipo_relacion':'funcional'}]
+        result['areas'][index:index+1]=replacements
+        break
+    return result
+
+
+ORGANIGRAMA = separate_mendoza_areas(LEGACY_ORGANIGRAMA)

@@ -10,7 +10,7 @@ import { EmptyState } from "../components/common/empty-state";
 import { SectionHeading } from "../components/common/section-heading";
 import { createLeave, getCurrentUser, getLeaves, getLeaveTypes, resolveLeave } from "../api/rrhh";
 
-type Decision = {id:number;stage:"supervisor"|"hr";decision:"Aprobada"|"Rechazada";observation:string};
+type Decision = {id:number;stage:"supervisor"|"hr";decision:"Aprobada"|"Rechazada"};
 const dateLabel = (value: string) => new Date(value.slice(0,10)+"T12:00:00").toLocaleDateString("es-AR");
 
 export function LicensesPage() {
@@ -38,10 +38,10 @@ export function LicensesPage() {
   const requestedDays = from&&to&&selected?.requested_days!=null ? String(selected.requested_days) : days;
   const exceedsRequest = selected?.max_days_per_request!=null && Number(requestedDays)>selected.max_days_per_request;
   const exceedsBalance = selected?.balance?.available_days!=null && from.slice(0,4)===to.slice(0,4) && Number(requestedDays)>selected.balance.available_days;
-  const refresh = () => Promise.all(['license-types','licenses','dashboard','approval-inbox','workflows','vacation-requests','vacation-calendar','vacation-summary'].map(key=>client.invalidateQueries({queryKey:[key]})));
+  const refresh = () => Promise.all(['license-types','licenses','notifications','dashboard','approval-inbox','workflows','vacation-requests','vacation-calendar','vacation-summary'].map(key=>client.invalidateQueries({queryKey:[key]})));
   const create = useMutation({mutationFn:()=>createLeave({typeId,dateFrom:from,dateTo:to,days:Number(requestedDays),reason,...(attachment?{attachment}:{})}),onSuccess:()=>{void refresh();setView("mine");setOpen(false);setReason("");setAttachment(undefined);}});
-  const resolve = useMutation({mutationFn:(input:Decision)=>resolveLeave(input.id,input.stage,input.decision,input.observation),onSuccess:()=>{void refresh();}});
-  const decide = (input: Omit<Decision,"observation">) => {const observation=window.prompt("Observación (opcional)");if(observation!==null)resolve.mutate({...input,observation});};
+  const resolve = useMutation({mutationFn:(input:Decision)=>resolveLeave(input.id,input.stage,input.decision,""),onSuccess:()=>{void refresh();}});
+  const decide = (input:Decision) => {resolve.mutate(input);};
   const updateDates = (start:string,end:string) => {if(start&&end){const amount=Math.floor((new Date(end+"T12:00:00").getTime()-new Date(start+"T12:00:00").getTime())/86400000)+1;if(amount>0)setDays(String(amount));}};
   return <section className="mx-auto max-w-7xl space-y-6">
     <SectionHeading eyebrow="SOLICITUDES Y SEGUIMIENTO" title={scope==="team"?"Gestión de licencias":"Mis licencias"} description="Primero revisa tu supervisor y, si aprueba, pasa a RRHH. La resolución final se notifica a ambos." actions={session.data?.employee_id ? <Button onClick={()=>{setView("mine");setOpen(true);}}><Plus className="size-4"/>Solicitar licencia</Button> : undefined}/>
@@ -58,7 +58,7 @@ export function LicensesPage() {
         {types.isError && <p role="alert" className="md:col-span-2">{types.error.message} <Button type="button" variant="outline" onClick={()=>{void types.refetch();}}>Reintentar</Button></p>}
         {!types.isPending&&!types.isError&&!availableTypes.length&&<p role="status" className="rounded-xl border p-4 md:col-span-2">No hay tipos de licencia activos cargados. RRHH debe completar el catálogo de tipos de licencia.</p>}
         {selected&&<section aria-label="Cupo y saldo de la licencia" className="rounded-xl border bg-neutral-50 p-4 text-sm md:col-span-2">
-          {selected.description&&<p className="mb-3 whitespace-pre-line">{selected.description}</p>}
+          {selected.description&&<p className="mb-3 w-full whitespace-normal wrap-break-word">{selected.description}</p>}
           <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div><dt>Máximo por solicitud</dt><dd className="font-bold">{selected.max_days_per_request==null?"Sin cupo configurado":`${String(selected.max_days_per_request)} días`}</dd></div>
             <div><dt>Cupo anual · {balanceYear}</dt><dd className="font-bold">{selected.annual_allowance==null?"Sin cupo configurado":`${String(selected.annual_allowance)} días`}</dd></div>
@@ -74,7 +74,7 @@ export function LicensesPage() {
         <label>Desde<input required type="date" value={from} onChange={event=>{setFrom(event.target.value);updateDates(event.target.value,to);}} className="mt-2 w-full"/></label>
         <label>Hasta<input required type="date" min={from} value={to} onChange={event=>{setTo(event.target.value);updateDates(from,event.target.value);}} className="mt-2 w-full"/></label>
         <label className="md:col-span-2">Motivo<textarea rows={3} value={reason} onChange={event=>{setReason(event.target.value);}} className="mt-2 w-full"/></label>
-        <label className="md:col-span-2">Adjunto {selected?.attachment_required&&"(obligatorio)"}<input type="file" required={selected?.attachment_required} accept="application/pdf,.doc,.docx,image/jpeg,image/png" onChange={event=>{setAttachment(event.target.files?.[0]);}} className="mt-2 block w-full rounded-xl border p-3"/></label>
+        <label className="md:col-span-2">Adjunto (opcional)<input type="file" accept="application/pdf,.doc,.docx,image/jpeg,image/png" onChange={event=>{setAttachment(event.target.files?.[0]);}} className="mt-2 block w-full rounded-xl border p-3"/></label>
         {create.isError && <p role="alert">{create.error.message}</p>}
         {(exceedsRequest||exceedsBalance)&&<p role="alert" className="md:col-span-2">La cantidad supera {exceedsRequest?"el máximo permitido por solicitud":"tu saldo disponible"}.</p>}
         <Button disabled={create.isPending || !typeId || types.isFetching || types.isError || exceedsRequest || exceedsBalance || Number(requestedDays)<1} className="md:col-span-2">{create.isPending?"Enviando…":"Enviar solicitud"}</Button>

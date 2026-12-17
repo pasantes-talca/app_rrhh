@@ -17,33 +17,34 @@ const chart: Organization = {
     teams: [{ title: "Equipo de prueba", members: ["Persona Cuatro"] }] }],
 };
 
-function show(value = chart) {
+async function show(value = chart, sections = true) {
   vi.mocked(getOrganization).mockResolvedValue(structuredClone(value));
   render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}><OrganizationPage/></QueryClientProvider></MemoryRouter>);
+  const button=await screen.findByRole('button',{name:'Secciones y equipos'});
+  if(sections)fireEvent.click(button);
 }
 
 beforeEach(() => { vi.clearAllMocks(); });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 test("muestra nombres, acentos y descarga PDF", async () => {
-  show();
+  await show();
   expect(await screen.findByText("Área sintética")).toBeInTheDocument();
   expect(screen.getByText("Persona Cuatro")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: /Descargar PDF/ })).toHaveAttribute("href", "/api/v1/organization/pdf?site=mendoza");
 });
 
-test('recupera las tarjetas por defecto y conserva el documento original como vista opcional',async()=>{
-  show({...chart,reference:{filename:'Original.pdf',sha256:'synthetic',matches_current:false,pages:[
+test('abre el esquema por defecto y ofrece sólo tarjetas como alternativa, aunque exista un PDF de referencia',async()=>{
+  await show({...chart,reference:{filename:'Original.pdf',sha256:'synthetic',matches_current:false,pages:[
     {title:'Vista general',url:'/api/v1/organization/reference/1?site=mendoza',width:2000,height:1000},
-  ]}});
+  ]}},false);
   expect(await screen.findByText('Persona Cuatro')).toBeVisible();
   expect(screen.getByRole('searchbox')).toBeVisible();
-  expect(screen.getByRole('button',{name:'Secciones y equipos'})).toHaveAttribute('aria-pressed','true');
+  expect(screen.getByRole('button',{name:'Esquema jerárquico'})).toHaveAttribute('aria-pressed','true');
+  expect(screen.getByRole('region',{name:'Esquema con desplazamiento horizontal y vertical'})).toBeVisible();
   expect(screen.queryByRole('img')).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button',{name:'Vista del documento'}));
-  expect(screen.getByRole('img')).toHaveAttribute('src','/api/v1/organization/reference/1?site=mendoza');
-  expect(screen.getByText('Persona Cuatro')).not.toBeVisible();
-  expect(screen.getByText(/Hay una versión editable distinta/)).toBeVisible();
+  expect(screen.queryByRole('button',{name:'Vista del documento'})).not.toBeInTheDocument();
+  expect(screen.queryByRole('region',{name:/Documento original/})).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button',{name:'Secciones y equipos'}));
   expect(screen.getByText('Persona Cuatro')).toBeVisible();
   expect(screen.getByRole('button',{name:'Secciones y equipos'})).toHaveAttribute('aria-pressed','true');
@@ -52,7 +53,7 @@ test('recupera las tarjetas por defecto y conserva el documento original como vi
 test('la vista de tarjetas conserva las dependencias y las ramificaciones de la estructura actual',async()=>{
   const area=chart.areas[0];
   if(!area)throw new Error('Falta el área de prueba');
-  show({...chart,areas:[{...area,reports_to:'direccion',reporting_style:'funcional',operations_link:[0,0],teams:[{
+  await show({...chart,areas:[{...area,reports_to:'direccion',reporting_style:'funcional',operations_link:[0,0],teams:[{
     title:'Equipo principal',members:['Persona Cuatro'],children:[{title:'Subrama',members:['Persona Cinco']}],
   }]}]});
   expect(await screen.findByText('Área sintética')).toBeVisible();
@@ -65,7 +66,7 @@ test('la vista de tarjetas conserva las dependencias y las ramificaciones de la 
 });
 
 test("la búsqueda mantiene acentos, oculta áreas ajenas y permite volver al organigrama", async () => {
-  show();
+  await show();
   await screen.findByText("Área sintética");
   fireEvent.change(screen.getByRole("searchbox"), {target:{value:"sintetica"}});
   expect(screen.getByText("Persona Cuatro")).toBeInTheDocument();
@@ -77,7 +78,7 @@ test("la búsqueda mantiene acentos, oculta áreas ajenas y permite volver al or
 });
 
 test("un empleado no recibe controles de edición ni PDF", async () => {
-  show({ ...chart, can_edit: false });
+  await show({ ...chart, can_edit: false });
   await screen.findByText("Área sintética");
   expect(screen.queryByRole("button", { name: /Editar estructura/ })).not.toBeInTheDocument();
   expect(screen.queryByRole("link", { name: /Descargar PDF/ })).not.toBeInTheDocument();
@@ -85,7 +86,7 @@ test("un empleado no recibe controles de edición ni PDF", async () => {
 });
 
 test("alterna sedes sin mezclar áreas y actualiza el PDF y la sede del borrador", async () => {
-  show();
+  await show();
   await screen.findByText("Área sintética");
   const firstArea = chart.areas[0];
   if (!firstArea) throw new Error("Falta el área de prueba");
@@ -109,13 +110,13 @@ test("alterna sedes sin mezclar áreas y actualiza el PDF y la sede del borrador
 });
 
 test("sin migración no habilita publicación", async () => {
-  show({ ...chart, editor_ready: false });
+  await show({ ...chart, editor_ready: false });
   expect(await screen.findByRole("button", { name: /Editar estructura/ })).toBeDisabled();
   expect(screen.getByText(/Falta aplicar la migración/)).toBeInTheDocument();
 });
 
 test("publica los datos editados junto con la versión leída", async () => {
-  show();
+  await show();
   vi.spyOn(window, "confirm").mockReturnValue(true);
   vi.mocked(saveOrganization).mockResolvedValue({ ...chart, version: "next" });
   fireEvent.click(await screen.findByRole("button", { name: /Editar estructura/ }));
@@ -127,7 +128,7 @@ test("publica los datos editados junto con la versión leída", async () => {
 });
 
 test("RRHH puede agregar subramas e integrantes y publicarlos sin aplanar la jerarquía",async()=>{
-  show();
+  await show();
   vi.spyOn(window,'confirm').mockReturnValue(true);
   vi.mocked(saveOrganization).mockResolvedValue({...chart,version:'next'});
   fireEvent.click(await screen.findByRole('button',{name:'Editar estructura'}));
@@ -143,7 +144,7 @@ test("RRHH puede agregar subramas e integrantes y publicarlos sin aplanar la jer
 });
 
 test("un conflicto conserva el borrador y muestra un error", async () => {
-  show();
+  await show();
   vi.spyOn(window, "confirm").mockReturnValue(true);
   vi.mocked(saveOrganization).mockRejectedValue(new Error("Otra persona publicó cambios."));
   fireEvent.click(await screen.findByRole("button", { name: /Editar estructura/ }));

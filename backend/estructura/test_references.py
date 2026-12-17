@@ -28,7 +28,7 @@ class OrganizationReferenceTests(OfflineTestCase):
                 self.assertEqual(hashlib.sha256((ROOT/f'{site}.pdf').read_bytes()).hexdigest(),source['sha256'])
                 response=self.client.get('/api/v1/organization?site='+site)
                 self.assertEqual(response.status_code,200)
-                self.assertTrue(response.json()['reference']['matches_current'])
+                self.assertEqual(response.json()['reference']['matches_current'],site=='salta')
                 for page,metadata in enumerate(source['pages'],1):
                     image=self.client.get(f'/api/v1/organization/reference/{page}?site={site}')
                     self.assertEqual(image.status_code,200)
@@ -49,12 +49,20 @@ class OrganizationReferenceTests(OfflineTestCase):
         self.client.logout()
         self.assertIn(self.client.get('/api/v1/organization/reference/1?site=salta').status_code,(401,403))
 
-    def test_original_pdf_is_downloaded_unchanged_until_a_new_revision_is_published(self):
+    def test_salta_original_is_preserved_and_mendoza_exports_corrected_native_scheme(self):
         self.login(self.hr)
         for site in ['mendoza','salta']:
             response=self.client.get('/api/v1/organization/pdf?site='+site)
             self.assertEqual(response.status_code,200)
-            self.assertEqual(hashlib.sha256(b''.join(response.streaming_content)).hexdigest(),manifest()[site]['sha256'])
+            content=b''.join(response.streaming_content)
+            if site=='salta':
+                self.assertEqual(hashlib.sha256(content).hexdigest(),manifest()[site]['sha256'])
+            else:
+                from pypdf import PdfReader
+                pages=PdfReader(BytesIO(content)).pages
+                self.assertEqual(len(pages),1)
+                self.assertIn('Celeste Rosales',pages[0].extract_text())
+                self.assertIn('Daniel Rinaldi',pages[0].extract_text())
         updated=validate_chart(deepcopy(ORGANIGRAMA_SALTA))
         updated['site']='salta'
         updated['areas'][0]['nombre']='Contabilidad editada sintética'
@@ -89,6 +97,6 @@ class OrganizationReferenceTests(OfflineTestCase):
                     validate_chart(chart)
         clean=validate_chart(ORGANIGRAMA)
         for area in clean['areas']:
-            area['reporta_a']='operaciones'
-            area['tipo_relacion']='jerarquica'
+            area.setdefault('reporta_a','operaciones')
+            area.setdefault('tipo_relacion','jerarquica')
         self.assertTrue(same_chart(clean,ORGANIGRAMA))

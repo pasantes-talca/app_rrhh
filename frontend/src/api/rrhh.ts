@@ -116,6 +116,9 @@ const organizationSchema = z.object({
   leadership: z.array(organizationPersonSchema),
   areas: z.array(z.object({ name: z.string(), color: z.string(), icon: z.string(), manager: organizationPersonSchema, teams: z.array(organizationTeamSchema), reports_to:z.enum(['direccion','operaciones']).optional(), reporting_style:z.enum(['jerarquica','funcional']).optional(), operations_link:z.array(z.number().int().nonnegative()).optional() })),
   reference:z.object({filename:z.string(),sha256:z.string(),matches_current:z.boolean(),pages:z.array(z.object({title:z.string(),url:z.string(),width:z.number(),height:z.number()}))}).optional(),
+  diagram:z.object({source:z.string(),sha256:z.string(),width:z.number().positive(),height:z.number().positive(),focus_id:z.string(),
+    nodes:z.array(z.object({id:z.string(),title:z.string(),members:z.array(z.string()),x:z.number(),y:z.number(),width:z.number().positive(),height:z.number().positive()})),
+    edges:z.array(z.object({id:z.string(),source:z.string().nullable(),target:z.string().nullable(),points:z.array(z.tuple([z.number(),z.number()])),dashed:z.boolean(),arrow:z.boolean()}))}).optional(),
   total_people: z.number(),
 });
 export type Organization = z.infer<typeof organizationSchema>;

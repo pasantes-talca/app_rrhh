@@ -6,13 +6,18 @@ from .models import SolicitudLicencia, TipoLicencia
 class TipoLicenciaSerializer(serializers.ModelSerializer):
     name = serializers.CharField(source="nombre")
     description = serializers.CharField(source="descripcion", allow_null=True)
-    attachment_required = serializers.BooleanField(source="requiere_adjunto")
+    attachment_required = serializers.SerializerMethodField()
     max_days_per_request = serializers.IntegerField(source="dias_por_solicitud", allow_null=True)
     annual_allowance = serializers.IntegerField(source="saldo_anual", allow_null=True)
     exceptional_annual_allowance = serializers.IntegerField(source="saldo_anual_excepcional", allow_null=True)
     day_type = serializers.CharField(source="tipo_dias", allow_null=True)
     balance = serializers.SerializerMethodField()
     requested_days = serializers.SerializerMethodField()
+
+    def get_attachment_required(self, obj):
+        # La presentación inicial no exige documentación, aun si el catálogo
+        # histórico conserva una indicación de respaldo para este tipo.
+        return False
 
     def get_requested_days(self, obj):
         from .balances import counted_days, day_basis

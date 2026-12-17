@@ -20,11 +20,12 @@ test("conserva tabla, empleado y etapa pendiente de RRHH",async()=>{
   expect(screen.getByRole("cell",{name:"Persona sintética"})).toBeInTheDocument();
   expect(screen.getByText("Pendiente RR. HH.")).toBeInTheDocument();
 });
-test("cancelar una resolución no aprueba ni rechaza la licencia",async()=>{
-  vi.spyOn(window,"prompt").mockReturnValue(null);
+test.each(['Aprobar','Rechazar'])("%s resuelve directamente sin abrir el cuadro de observaciones",async action=>{
+  const prompt=vi.spyOn(window,"prompt");
   show();
-  fireEvent.click(await screen.findByRole("button",{name:"Aprobar"}));
-  expect(resolveLeave).not.toHaveBeenCalled();
+  fireEvent.click(await screen.findByRole("button",{name:action}));
+  await waitFor(()=>{expect(resolveLeave).toHaveBeenCalledWith(5,'hr',action==='Aprobar'?'Aprobada':'Rechazada','');});
+  expect(prompt).not.toHaveBeenCalled();
 });
 
 test('RRHH no puede resolver una licencia que todavía espera al supervisor',async()=>{
@@ -38,17 +39,18 @@ test('RRHH no puede resolver una licencia que todavía espera al supervisor',asy
 test('RRHH que también supervisa recibe la acción de la etapa correcta',async()=>{
   const previous=await getLeaves();
   vi.mocked(getLeaves).mockResolvedValue(previous.map(item=>({...item,supervisor_status:'Pendiente',can_hr_resolve:false,can_supervisor_resolve:true})));
-  vi.spyOn(window,'prompt').mockReturnValue('Revisado');
+  const prompt=vi.spyOn(window,'prompt');
   show();
   fireEvent.click(await screen.findByRole('button',{name:'Aprobar'}));
-  await waitFor(()=>{expect(resolveLeave).toHaveBeenCalledWith(5,'supervisor','Aprobada','Revisado');});
+  await waitFor(()=>{expect(resolveLeave).toHaveBeenCalledWith(5,'supervisor','Aprobada','');});
+  expect(prompt).not.toHaveBeenCalled();
 });
 
 test.each(['recursos_humanos','administrador','gerencia','empleado'])('%s conserva sus licencias personales y puede solicitarlas',async role=>{
   const user=await getCurrentUser();
   const rows=await getLeaves();
   vi.mocked(getCurrentUser).mockResolvedValue({...user,role,roles:[role],employee_id:2});
-  vi.mocked(getLeaveTypes).mockResolvedValue([{id:1,name:'Licencia de prueba',description:null,attachment_required:false},{id:2,name:'Vacaciones',description:null,attachment_required:false}]);
+  vi.mocked(getLeaveTypes).mockResolvedValue([{id:1,name:'Licencia de prueba',description:null,attachment_required:true},{id:2,name:'Vacaciones',description:null,attachment_required:false}]);
   const row=rows[0];
   if(!row) throw new Error('Falta la solicitud sintética');
   vi.mocked(createLeave).mockResolvedValue(row);
@@ -59,6 +61,7 @@ test.each(['recursos_humanos','administrador','gerencia','empleado'])('%s conser
   fireEvent.click(screen.getByRole('button',{name:'Solicitar licencia'}));
   expect(screen.queryByRole('option',{name:'Vacaciones'})).not.toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('Tipo'),{target:{value:'1'}});
+  expect(screen.getByLabelText('Adjunto (opcional)')).not.toBeRequired();
   fireEvent.change(screen.getByLabelText('Desde'),{target:{value:'2027-01-10'}});
   fireEvent.change(screen.getByLabelText('Hasta'),{target:{value:'2027-01-11'}});
   await waitFor(()=>{expect(screen.getByRole('button',{name:'Enviar solicitud'})).toBeEnabled();});

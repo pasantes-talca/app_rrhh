@@ -7,7 +7,7 @@ import { saveOrganization } from "../api/organization";
 import { Button } from "../components/ui/button";
 import { BranchEditor, TeamDiagram } from "../components/organization-branches";
 import { allTeamText, branchOptions, preserveReportingLinks } from "../lib/organization-tree";
-import { OrganizationReference } from '../components/organization-reference';
+import { OrganizationDiagram } from '../components/organization-diagram';
 
 export function OrganizationPage() {
   const client = useQueryClient();
@@ -16,11 +16,11 @@ export function OrganizationPage() {
   const site = requestedSite === "mendoza" || requestedSite === "salta" ? requestedSite : undefined;
   const result = useQuery({ queryKey: ["organization", site ?? "default"], queryFn: () => getOrganization("", site) });
   const [query, setQuery] = useState("");
-  const [presentation,setPresentation]=useState<'document'|'sections'>('sections');
+  const [presentation,setPresentation]=useState<'diagram'|'sections'>('diagram');
   const [draft, setDraft] = useState<Organization | null>(null);
   const [editError,setEditError]=useState('');
   const save = useMutation({ mutationFn: saveOrganization, onSuccess: () => {
-    setDraft(null); setPresentation('sections'); void client.invalidateQueries({ queryKey: ["organization"] });
+    setDraft(null); setPresentation('diagram'); void client.invalidateQueries({ queryKey: ["organization"] });
   } });
   const data = draft ?? result.data;
   const change = (edit: (value: Organization) => void) => {
@@ -47,15 +47,15 @@ export function OrganizationPage() {
     <header className="page-heading flex flex-wrap items-start justify-between gap-4"><div><span className="eyebrow">NUESTRA ORGANIZACIÓN · {data.site_label.toLocaleUpperCase()}</span><h1>Estructura organizacional</h1><p className="mt-2">Una vista clara de los equipos, responsables y líneas de trabajo de Talca.</p></div><div className="flex flex-wrap items-center gap-2"><span className="org-source"><CheckCircle2 size={13}/> {new Date(data.updated_at).toLocaleDateString("es-AR", {timeZone:"UTC"})}</span>{data.can_edit && <><Button variant="outline" asChild><a href={`/api/v1/organization/pdf?site=${data.site}`}><Download className="size-4"/>Descargar PDF</a></Button><Button disabled={!data.editor_ready} onClick={() => { setQuery(""); setDraft(structuredClone(data)); save.reset(); }}><Pencil className="size-4"/>Editar estructura</Button></>}</div></header>
     <div className="rounded-2xl border bg-white p-4"><nav className="flex flex-wrap items-center gap-3" aria-label="Organigramas por sede"><span className="mr-auto flex items-center gap-2 text-sm font-semibold"><Building2 size={18}/>Ver organigrama</span>{data.sites.map(option => <Button key={option.value} type="button" variant={data.site === option.value ? "default" : "outline"} aria-label={`Ver organigrama de ${option.label}`} aria-pressed={data.site === option.value} onClick={() => { setQuery(""); save.reset(); const next = new URLSearchParams(params); next.set("sede",option.value); setParams(next); }}>{option.label}</Button>)}</nav>{data.site === "salta" && <p className="mt-3 text-sm text-neutral-500">Incluye los responsables corporativos de Mendoza que figuran en el organigrama de Salta. Esta vista no cambia la plaza laboral de las personas.</p>}</div>
     {data.can_edit && !data.editor_ready && <p role="status" className="rounded-xl bg-amber-50 p-4 text-amber-900">Falta aplicar la migración de versiones del organigrama. La consulta y el PDF siguen disponibles.</p>}
-    {data.reference&&<nav className="org-view-options" aria-label="Presentación del organigrama"><Button type="button" variant={presentation==='sections'?'default':'outline'} aria-pressed={presentation==='sections'} onClick={()=>{setPresentation('sections');}}>Secciones y equipos</Button><Button type="button" variant={presentation==='document'?'default':'outline'} aria-pressed={presentation==='document'} onClick={()=>{setPresentation('document');setQuery('');}}>Vista del documento</Button></nav>}
-    {data.reference&&presentation==='document'&&<><OrganizationReference key={data.site} reference={data.reference} site={data.site_label}/>{!data.reference.matches_current&&<p role="status" className="rounded-xl border p-4 text-sm">Hay una versión editable distinta de la referencia. Consultala en «Secciones y equipos». El documento recibido se conserva íntegro.</p>}</>}
-    <div hidden={Boolean(data.reference&&presentation==='document')} className="org-sections-view">
+    <nav className="org-view-options" aria-label="Presentación del organigrama"><Button type="button" variant={presentation==='diagram'?'default':'outline'} aria-pressed={presentation==='diagram'} onClick={()=>{setPresentation('diagram');setQuery('');}}>Esquema jerárquico</Button><Button type="button" variant={presentation==='sections'?'default':'outline'} aria-pressed={presentation==='sections'} onClick={()=>{setPresentation('sections');}}>Secciones y equipos</Button></nav>
+    {presentation==='diagram'&&<OrganizationDiagram key={`${data.site}:${data.version}`} data={data}/>}
+    {presentation==='sections'&&<div className="org-sections-view">
     <div className="org-chart-search"><Search size={18}/><input type="search" aria-label="Buscar persona, cargo o área" placeholder="Buscar una persona, cargo o área" value={query} onChange={event => { setQuery(event.target.value); }}/>{query && <button type="button" aria-label="Limpiar búsqueda" onClick={() => { setQuery(""); }}><X size={16}/></button>}</div>
     {!query && <section className="org-leadership" aria-label="Dirección">{data.leadership.map((person,index) => <div key={person.title + String(index)}>{index > 0 && <span className="org-connector"/>}<article className={`org-leader ${index === 0 ? "primary" : "secondary"}`}><span className="org-avatar">{person.name.slice(0,1)}</span><div><small>{person.title}</small><strong>{person.name}</strong></div><span className="org-level">{index === 0 ? "DIRECCIÓN" : "OPERACIONES"}</span></article></div>)}</section>}
     <div className="org-chart-heading"><div><span/><h2>Áreas y equipos</h2></div><p>{data.total_people} personas representadas en el organigrama</p></div>
     <div className="org-chart-grid">{matchingAreas.map((area,index) => {const Icon=areaIcon(area.icon);return <details key={area.name + String(index)} className={`org-area org-${area.color}`} open><summary><span className="org-area-icon"><Icon size={21}/></span><span className="org-area-title"><small>ÁREA</small><strong>{area.name}</strong></span><span className="org-area-count">{area.teams.length} equipos</span><ChevronDown className="org-chevron" size={15}/></summary><div className="org-area-body"><p className="org-reporting">{area.reporting_style==='funcional'?'Vínculo funcional':'Depende de'}: {data.leadership[area.reports_to==='direccion'?0:1]?.title}</p><div className="org-responsible"><span>{area.manager.name.slice(0,1)}</span><div><small>{area.manager.title}</small><strong>{area.manager.name}</strong></div><Star size={13} fill="currentColor"/></div><TeamDiagram teams={area.teams} operationsLink={area.operations_link}/></div></details>;})}</div>
     {matchingAreas.length === 0 && <div className="module-empty"><Building2/><strong>No encontramos coincidencias</strong><p>Probá con otro nombre, cargo o área.</p><Button variant="outline" onClick={() => { setQuery(""); }}>Ver organigrama completo</Button></div>}
-    </div>
+    </div>}
   </section>;
   const field = (label: string, value: string, update: (value: string) => void) =>
     <label className="block text-sm font-semibold">{label}<input required maxLength={150} value={value} onChange={e => { update(e.target.value); }} className="mt-1 w-full rounded-xl border bg-white p-3"/></label>;

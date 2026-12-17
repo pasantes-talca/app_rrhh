@@ -1,0 +1,1634 @@
+{
+  "source": "Diagrama organigrama 08-10-2026.drawio",
+  "sha256": "12a6cd03094cd72eab7cdc63fd35d3668719c3399456e60d128187e67af4a649",
+  "width": 7524,
+  "height": 2052,
+  "focus_id": "b4K4k2bPxyqR2nurqcy7-1",
+  "nodes": [
+    {
+      "id": "b4K4k2bPxyqR2nurqcy7-1",
+      "title": "Gerente General",
+      "members": [
+        "Sol Alonso"
+      ],
+      "x": 4005,
+      "y": 45,
+      "width": 216,
+      "height": 108
+    },
+    {
+      "id": "b4K4k2bPxyqR2nurqcy7-2",
+      "title": "Gerente de Operaciones",
+      "members": [
+        "Ignacio Diaz"
+      ],
+      "x": 4005,
+      "y": 207,
+      "width": 216,
+      "height": 108
+    },
+    {
+      "id": "b4K4k2bPxyqR2nurqcy7-3",
+      "title": "Gerente de RRHH",
+      "members": [
+        "Luciana Liguori"
+      ],
+      "x": 5301,
+      "y": 513,
+      "width": 216,
+      "height": 108
+    },
+    {
+      "id": "b4K4k2bPxyqR2nurqcy7-4",
+      "title": "Gerente de Finanzas",
+      "members": [
+        "Marcos Ciaramitaro"
+      ],
+      "x": 495,
+      "y": 513,
+      "width": 216,
+      "height": 108
+    },
+    {
+      "id": "b4K4k2bPxyqR2nurqcy7-5",
+      "title": "Gerente de Contabilidad",
+      "members": [
+        "Nicastro Patricia"
+      ],
+      "x": 1827,
+      "y": 513,
+      "width": 216,
+      "height": 108
+    },
+    {
+      "id": "b4K4k2bPxyqR2nurqcy7-6",
+      "title": "Gerente Supply Chain",
+      "members": [
+        "Damian Díaz"
+      ],
+      "x": 1206,
+      "y": 513,
+      "width": 216,
+      "height": 108
+    },
+    {
+      "id": "b4K4k2bPxyqR2nurqcy7-7",
+      "title": "Gerente Comercial Nacional",
+      "members": [
+        "Juan Ignacio Distefano"
+      ],
+      "x": 4473,
+      "y": 513,
+      "width": 216,
+      "height": 108
+    },
+    {
+      "id": "b4K4k2bPxyqR2nurqcy7-8",
+      "title": "Gerente de Producción",
+      "members": [
+        "Daniel Diaz"
+      ],
+      "x": 3321,
+      "y": 513,
+      "width": 216,
+      "height": 108
+    },
+    {
+      "id": "b4K4k2bPxyqR2nurqcy7-9",
+      "title": "Lider de Sistemas",
+      "members": [
+        "Daniel Rinaldi"
+      ],
+      "x": 7119,
+      "y": 657,
+      "width": 216,
+      "height": 108
+    },
+    {
+      "id": "b4K4k2bPxyqR2nurqcy7-10",
+      "title": "Lider de Logística y Expedición",
+      "members": [
+        "Ariel Garro"
+      ],
+      "x": 6471,
+      "y": 657,
+      "width": 216,
+      "height": 108
+    },
+    {
+      "id": "b4K4k2bPxyqR2nurqcy7-11",
+      "title": "Lider de Mantenimiento",
+      "members": [
+        "Juan Pablo Longhin"
+      ],
+      "x": 3537,
+      "y": 711,
+      "width": 216,
+      "height": 108
+    },
+    {
+      "id": "b4K4k2bPxyqR2nurqcy7-12",
+      "title": "Legales",
+      "members": [],
+      "x": 4293,
+      "y": 135,
+      "width": 216,
+      "height": 108
+    },
+    {
+      "id": "b4K4k2bPxyqR2nurqcy7-18",
+      "title": "Auditor Interno",
+      "members": [
+        "Armando Viani"
+      ],
+      "x": 45,
+      "y": 1071,
+      "width": 216,
+      "height": 108
+    },
+    {
+      "id": "b4K4k2bPxyqR2nurqcy7-19",
+      "title": "Responsable de Almacén",
+      "members": [
+        "Jose Agricolo",
+        "Mauro Ticona"
+      ],
+      "x": 981,
+      "y": 891,
+      "width": 216,
+      "height": 108
+    },
+    {
+      "id": "b4K4k2bPxyqR2nurqcy7-20",
+      "title": "Responsable Mantenimiento Vehícular",
+      "members": [
+        "Adrian Tello"
+      ],
+      "x": 1323,
+      "y": 891,
+      "width": 216,
+      "height": 108
+    },
+    {
+      "id": "b4K4k2bPxyqR2nurqcy7-29",
+      "title": "",
+      "members": [
+        "Jorge Guillen"
+      ],
+      "x": 4473,
+      "y": 657,
+      "width": 216,
+      "height": 108
+    },
+    {
+      "id": "b4K4k2bPxyqR2nurqcy7-31",
+      "title": "Lider de Producción",
+      "members": [
+        "Matias Barroso"
+      ],
+      "x": 2745,
+      "y": 711,
+      "width": 216,
+      "height": 108
+    },
+    {
+      "id": "b4K4k2bPxyqR2nurqcy7-32",
+      "title": "",
+      "members": [
+        "Supervisores de ProducciónMarcelo Paez",
+        "Jorge Sotelo",
+        "Juan Sevilla",
+        "Darío Azzolina"
+      ],
+      "x": 2511,
+      "y": 891,
+      "width": 216,
+      "height": 216
+    },
+    {
+      "id": "b4K4k2bPxyqR2nurqcy7-35",
+      "title": "Supervisor de Soplado",
+      "members": [
+        "Fabian Barraquero"
+      ],
+      "x": 2980.8,
+      "y": 891,
+      "width": 216,
+      "height": 108
+    },
+    {
+      "id": "b4K4k2bPxyqR2nurqcy7-40",
+      "title": "Lider de Calidad y Jarabe",
+      "members": [
+        "Agustin Rodriguez"
+      ],
+      "x": 5733,
+      "y": 657,
+      "width": 216,
+      "height": 108
+    },
+    {
+      "id": "b4K4k2bPxyqR2nurqcy7-41",
+      "title": "Lider de H&S",
+      "members": [
+        "Celeste Rosales"
+      ],
+      "x": 6075,
+      "y": 657,
+      "width": 216,
+      "height": 108
+    },
+    {
+      "id": "b4K4k2bPxyqR2nurqcy7-43",
+      "title": "Responsable de Expedición",
+      "members": [
+        "Bagnardi Carlos"
+      ],
+      "x": 6327,
+      "y": 891,
+      "width": 216,
+      "height": 108
+    },
+    {
+      "id": "q83e9-orNUxtLjw2ndh3-2",
+      "title": "Lider de Costo y BI",
+      "members": [
+        "Diana Subia"
+      ],
+      "x": 2151,
+      "y": 657,
+      "width": 216,
+      "height": 108
+    },
+    {
+      "id": "q83e9-orNUxtLjw2ndh3-5",
+      "title": "Analista Contable",
+      "members": [
+        "Jorgelina Tonelli"
+      ],
+      "x": 1701,
+      "y": 1071,
+      "width": 216,
+      "height": 108
+    },
+    {
+      "id": "q83e9-orNUxtLjw2ndh3-6",
+      "title": "Administrativa Contable",
+      "members": [
+        "Doris Barañao"
+      ],
+      "x": 1989,
+      "y": 1431,
+      "width": 216,
+      "height": 108
+    },
+    {
+      "id": "q83e9-orNUxtLjw2ndh3-8",
+      "title": "",
+      "members": [
+        "Adrian Pamelin"
+      ],
+      "x": 351,
+      "y": 1071,
+      "width": 216,
+      "height": 108
+    },
+    {
+      "id": "q83e9-orNUxtLjw2ndh3-9",
+      "title": "Administrativo de Facturación",
+      "members": [
+        "Roberto Albornoz"
+      ],
+      "x": 3843,
+      "y": 1431,
+      "width": 216,
+      "height": 108
+    },
+    {
+      "id": "q83e9-orNUxtLjw2ndh3-10",
+      "title": "Lider Canal Minorista",
+      "members": [
+        "Miguel Barbero"
+      ],
+      "x": 4743,
+      "y": 657,
+      "width": 216,
+      "height": 108
+    },
+    {
+      "id": "q83e9-orNUxtLjw2ndh3-11",
+      "title": "Lider Canal Distribuidores",
+      "members": [
+        "Manuel Castillo"
+      ],
+      "x": 4185,
+      "y": 657,
+      "width": 216,
+      "height": 108
+    },
+    {
+      "id": "q83e9-orNUxtLjw2ndh3-12",
+      "title": "Ejecutivos Comerciales",
+      "members": [
+        "Emiliano CalleFabián Cordoba",
+        "Martin Artigas",
+        "Eduardo Juarez",
+        "Pablo Castro",
+        "Gerardo Morales"
+      ],
+      "x": 4185,
+      "y": 1071,
+      "width": 216,
+      "height": 234
+    },
+    {
+      "id": "q83e9-orNUxtLjw2ndh3-13",
+      "title": "",
+      "members": [
+        "Preventistas",
+        "Carina MarzolaGuillermo Bean",
+        "Veronica Llaneza",
+        "Maximiliano Gagliano"
+      ],
+      "x": 4473,
+      "y": 1071,
+      "width": 216,
+      "height": 162
+    },
+    {
+      "id": "q83e9-orNUxtLjw2ndh3-14",
+      "title": "Analista Junior RRHH",
+      "members": [
+        "Romina Subia"
+      ],
+      "x": 5193,
+      "y": 1071,
+      "width": 216,
+      "height": 108
+    },
+    {
+      "id": "q83e9-orNUxtLjw2ndh3-24",
+      "title": "Administrativo de RRHH",
+      "members": [
+        "Andrea Alonso"
+      ],
+      "x": 5481,
+      "y": 1431,
+      "width": 216,
+      "height": 108
+    },
+    {
+      "id": "q83e9-orNUxtLjw2ndh3-51",
+      "title": "Adminitrativo General",
+      "members": [
+        "Arancibia Emanuel"
+      ],
+      "x": 585,
+      "y": 1431,
+      "width": 216,
+      "height": 108
+    },
+    {
+      "id": "XembWuKgoIRv3rIyMO5g-1",
+      "title": "",
+      "members": [
+        "Preventistas",
+        "Julio PeraltaMartin Pereira",
+        "Angel Corales",
+        "Ruben Reynoso"
+      ],
+      "x": 4743,
+      "y": 1431,
+      "width": 216,
+      "height": 180
+    },
+    {
+      "id": "XembWuKgoIRv3rIyMO5g-3",
+      "title": "Pasante Compras",
+      "members": [
+        "Gabriel Dominguez"
+      ],
+      "x": 1215,
+      "y": 1431,
+      "width": 216,
+      "height": 108
+    },
+    {
+      "id": "XembWuKgoIRv3rIyMO5g-5",
+      "title": "Pasante de Sistemas",
+      "members": [
+        "Giuliana Bonora"
+      ],
+      "x": 6975,
+      "y": 1431,
+      "width": 216,
+      "height": 108
+    },
+    {
+      "id": "XembWuKgoIRv3rIyMO5g-6",
+      "title": "Pasante de Sistemas",
+      "members": [
+        "Adriano Rovelli"
+      ],
+      "x": 7263,
+      "y": 1431,
+      "width": 216,
+      "height": 108
+    },
+    {
+      "id": "XembWuKgoIRv3rIyMO5g-9",
+      "title": "Operarios de Soplado",
+      "members": [
+        "Marcelo Rosales",
+        "Juan Soria",
+        "Marcelo Carbone",
+        "Miguel Avila",
+        "Cristian Calderon",
+        "Jose Quiroga",
+        "Walter Aguilera"
+      ],
+      "x": 2980.8,
+      "y": 1539,
+      "width": 216,
+      "height": 270
+    },
+    {
+      "id": "XembWuKgoIRv3rIyMO5g-13",
+      "title": "Operarios de Producción",
+      "members": [
+        "Leandro Salinas",
+        "Carlos Garcia",
+        "Aldo Antonucci",
+        "Gaston Montiel",
+        "Danilo Lopez",
+        "Eduardo Albornoz",
+        "Santiago Borquez",
+        "Andres Sosa",
+        "Alejo Gauna",
+        "Alexander Gutierrez",
+        "Juan Escobar",
+        "Ernesto Gonzalez",
+        "Franco Lopez",
+        "Martin Sanchez",
+        "Felix Campillay"
+      ],
+      "x": 2511,
+      "y": 1539,
+      "width": 216,
+      "height": 468
+    },
+    {
+      "id": "XembWuKgoIRv3rIyMO5g-15",
+      "title": "Operarios de Mantenimiento",
+      "members": [
+        "Ricardo Zamora",
+        "Gustavo Muñoz",
+        "Hector Funes",
+        "Sebastian Pinti",
+        "Eduardo Mendoza",
+        "Gaspar Coria",
+        "Cristian Bertinatto",
+        "Roberto Videla",
+        "Zanabria Lucas"
+      ],
+      "x": 3537,
+      "y": 1539,
+      "width": 216,
+      "height": 342
+    },
+    {
+      "id": "XembWuKgoIRv3rIyMO5g-18",
+      "title": "Chofer Larga Distancia",
+      "members": [
+        "Alberto Olguin",
+        "Franco Mahona",
+        "Carlos Motta",
+        "Carlos Lescano"
+      ],
+      "x": 6669,
+      "y": 1413,
+      "width": 216,
+      "height": 180
+    },
+    {
+      "id": "XembWuKgoIRv3rIyMO5g-21",
+      "title": "Operario de Expedición",
+      "members": [
+        "Nestor Marin",
+        "Mauricio Montenegro",
+        "Nicolas Di Batista",
+        "Emiliano Flores",
+        "Facundo Gini"
+      ],
+      "x": 6327,
+      "y": 1539,
+      "width": 216,
+      "height": 216
+    },
+    {
+      "id": "XembWuKgoIRv3rIyMO5g-23",
+      "title": "Operario",
+      "members": [
+        "Miguel Monte"
+      ],
+      "x": 981,
+      "y": 1557,
+      "width": 216,
+      "height": 108
+    },
+    {
+      "id": "_968NHMjYxLz8yGFXFTT-1",
+      "title": "Operarios de Calidad y Jarabe",
+      "members": [
+        "Dario Alonso",
+        "Luis Moya",
+        "Renna Juan",
+        "Juan Amaya",
+        "Gustavo Funes",
+        "Carlos Videla",
+        "Carlos Abrego",
+        "Mauro Diaz"
+      ],
+      "x": 5733,
+      "y": 1539,
+      "width": 216,
+      "height": 324
+    }
+  ],
+  "edges": [
+    {
+      "id": "edge-0",
+      "source": "b4K4k2bPxyqR2nurqcy7-1",
+      "target": "b4K4k2bPxyqR2nurqcy7-2",
+      "points": [
+        [
+          4113,
+          153
+        ],
+        [
+          4113,
+          207
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    },
+    {
+      "id": "edge-1",
+      "source": null,
+      "target": "b4K4k2bPxyqR2nurqcy7-18",
+      "points": [
+        [
+          2313,
+          171
+        ],
+        [
+          153,
+          171
+        ],
+        [
+          153,
+          1071
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    },
+    {
+      "id": "edge-2",
+      "source": "b4K4k2bPxyqR2nurqcy7-1",
+      "target": "q83e9-orNUxtLjw2ndh3-2",
+      "points": [
+        [
+          4113,
+          153
+        ],
+        [
+          4113,
+          171
+        ],
+        [
+          2259,
+          171
+        ],
+        [
+          2259,
+          657
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    },
+    {
+      "id": "edge-3",
+      "source": "b4K4k2bPxyqR2nurqcy7-1",
+      "target": "b4K4k2bPxyqR2nurqcy7-5",
+      "points": [
+        [
+          4113,
+          153
+        ],
+        [
+          4113,
+          171
+        ],
+        [
+          1935,
+          171
+        ],
+        [
+          1935,
+          513
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    },
+    {
+      "id": "edge-4",
+      "source": "b4K4k2bPxyqR2nurqcy7-1",
+      "target": "b4K4k2bPxyqR2nurqcy7-6",
+      "points": [
+        [
+          4113,
+          153
+        ],
+        [
+          4113,
+          171
+        ],
+        [
+          1314,
+          171
+        ],
+        [
+          1314,
+          513
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    },
+    {
+      "id": "edge-5",
+      "source": "b4K4k2bPxyqR2nurqcy7-1",
+      "target": "b4K4k2bPxyqR2nurqcy7-4",
+      "points": [
+        [
+          4113,
+          153
+        ],
+        [
+          4113,
+          171
+        ],
+        [
+          657,
+          171
+        ],
+        [
+          657,
+          513
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    },
+    {
+      "id": "edge-6",
+      "source": "b4K4k2bPxyqR2nurqcy7-2",
+      "target": "b4K4k2bPxyqR2nurqcy7-7",
+      "points": [
+        [
+          4113,
+          315
+        ],
+        [
+          4113,
+          333
+        ],
+        [
+          4581,
+          333
+        ],
+        [
+          4581,
+          513
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    },
+    {
+      "id": "edge-7",
+      "source": null,
+      "target": "b4K4k2bPxyqR2nurqcy7-9",
+      "points": [
+        [
+          3249,
+          333
+        ],
+        [
+          4527,
+          333
+        ],
+        [
+          7227,
+          333
+        ],
+        [
+          7227,
+          657
+        ],
+        [
+          7227,
+          657
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    },
+    {
+      "id": "edge-8",
+      "source": null,
+      "target": "b4K4k2bPxyqR2nurqcy7-10",
+      "points": [
+        [
+          4365,
+          315
+        ],
+        [
+          4365,
+          333
+        ],
+        [
+          6579,
+          333
+        ],
+        [
+          6579,
+          657
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    },
+    {
+      "id": "edge-9",
+      "source": null,
+      "target": null,
+      "points": [
+        [
+          3951,
+          333
+        ],
+        [
+          4167,
+          333
+        ],
+        [
+          5841,
+          333
+        ],
+        [
+          5841,
+          657
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    },
+    {
+      "id": "edge-10",
+      "source": "b4K4k2bPxyqR2nurqcy7-2",
+      "target": "b4K4k2bPxyqR2nurqcy7-3",
+      "points": [
+        [
+          4113,
+          315
+        ],
+        [
+          4113,
+          333
+        ],
+        [
+          5409,
+          333
+        ],
+        [
+          5409,
+          513
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    },
+    {
+      "id": "edge-11",
+      "source": "b4K4k2bPxyqR2nurqcy7-2",
+      "target": "b4K4k2bPxyqR2nurqcy7-8",
+      "points": [
+        [
+          4113,
+          315
+        ],
+        [
+          4113,
+          333
+        ],
+        [
+          3429,
+          333
+        ],
+        [
+          3429,
+          513
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    },
+    {
+      "id": "edge-12",
+      "source": null,
+      "target": "q83e9-orNUxtLjw2ndh3-2",
+      "points": [
+        [
+          4095,
+          333
+        ],
+        [
+          3501,
+          333
+        ],
+        [
+          2259,
+          333
+        ],
+        [
+          2259,
+          657
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    },
+    {
+      "id": "edge-13",
+      "source": "b4K4k2bPxyqR2nurqcy7-3",
+      "target": "q83e9-orNUxtLjw2ndh3-14",
+      "points": [
+        [
+          5409,
+          621
+        ],
+        [
+          5409,
+          981
+        ],
+        [
+          5301,
+          981
+        ],
+        [
+          5301,
+          1071
+        ],
+        [
+          5301,
+          1071
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    },
+    {
+      "id": "edge-14",
+      "source": "b4K4k2bPxyqR2nurqcy7-3",
+      "target": "q83e9-orNUxtLjw2ndh3-24",
+      "points": [
+        [
+          5409,
+          621
+        ],
+        [
+          5409,
+          981
+        ],
+        [
+          5553,
+          981
+        ],
+        [
+          5589,
+          981
+        ],
+        [
+          5589,
+          1431
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    },
+    {
+      "id": "edge-15",
+      "source": "b4K4k2bPxyqR2nurqcy7-4",
+      "target": "q83e9-orNUxtLjw2ndh3-8",
+      "points": [
+        [
+          603,
+          621
+        ],
+        [
+          603,
+          1017
+        ],
+        [
+          459,
+          1017
+        ],
+        [
+          459,
+          1071
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    },
+    {
+      "id": "edge-16",
+      "source": "b4K4k2bPxyqR2nurqcy7-4",
+      "target": "q83e9-orNUxtLjw2ndh3-51",
+      "points": [
+        [
+          603,
+          621
+        ],
+        [
+          603,
+          1017
+        ],
+        [
+          693,
+          1017
+        ],
+        [
+          693,
+          1431
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    },
+    {
+      "id": "edge-17",
+      "source": "b4K4k2bPxyqR2nurqcy7-5",
+      "target": "q83e9-orNUxtLjw2ndh3-5",
+      "points": [
+        [
+          1935,
+          621
+        ],
+        [
+          1935,
+          1035
+        ],
+        [
+          1809,
+          1035
+        ],
+        [
+          1809,
+          1071
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    },
+    {
+      "id": "edge-18",
+      "source": "b4K4k2bPxyqR2nurqcy7-5",
+      "target": "q83e9-orNUxtLjw2ndh3-6",
+      "points": [
+        [
+          1935,
+          621
+        ],
+        [
+          1935,
+          1035
+        ],
+        [
+          2097,
+          1035
+        ],
+        [
+          2097,
+          1431
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    },
+    {
+      "id": "edge-19",
+      "source": "b4K4k2bPxyqR2nurqcy7-5",
+      "target": "q83e9-orNUxtLjw2ndh3-2",
+      "points": [
+        [
+          1935,
+          621
+        ],
+        [
+          1935,
+          639
+        ],
+        [
+          2259,
+          639
+        ],
+        [
+          2259,
+          657
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    },
+    {
+      "id": "edge-20",
+      "source": "b4K4k2bPxyqR2nurqcy7-6",
+      "target": "b4K4k2bPxyqR2nurqcy7-19",
+      "points": [
+        [
+          1314,
+          621
+        ],
+        [
+          1314,
+          756
+        ],
+        [
+          1089,
+          756
+        ],
+        [
+          1089,
+          891
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    },
+    {
+      "id": "edge-21",
+      "source": "b4K4k2bPxyqR2nurqcy7-6",
+      "target": "b4K4k2bPxyqR2nurqcy7-20",
+      "points": [
+        [
+          1314,
+          621
+        ],
+        [
+          1314,
+          756
+        ],
+        [
+          1431,
+          756
+        ],
+        [
+          1431,
+          891
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    },
+    {
+      "id": "edge-22",
+      "source": "b4K4k2bPxyqR2nurqcy7-6",
+      "target": null,
+      "points": [
+        [
+          1314,
+          621
+        ],
+        [
+          1314,
+          1413
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    },
+    {
+      "id": "edge-23",
+      "source": "b4K4k2bPxyqR2nurqcy7-7",
+      "target": "b4K4k2bPxyqR2nurqcy7-29",
+      "points": [
+        [
+          4581,
+          621
+        ],
+        [
+          4581,
+          657
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    },
+    {
+      "id": "edge-24",
+      "source": "b4K4k2bPxyqR2nurqcy7-7",
+      "target": "q83e9-orNUxtLjw2ndh3-11",
+      "points": [
+        [
+          4581,
+          621
+        ],
+        [
+          4581,
+          639
+        ],
+        [
+          4293,
+          639
+        ],
+        [
+          4293,
+          657
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    },
+    {
+      "id": "edge-25",
+      "source": "b4K4k2bPxyqR2nurqcy7-7",
+      "target": "q83e9-orNUxtLjw2ndh3-10",
+      "points": [
+        [
+          4581,
+          621
+        ],
+        [
+          4581,
+          639
+        ],
+        [
+          4851,
+          639
+        ],
+        [
+          4851,
+          657
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    },
+    {
+      "id": "edge-26",
+      "source": null,
+      "target": "q83e9-orNUxtLjw2ndh3-9",
+      "points": [
+        [
+          4653,
+          621
+        ],
+        [
+          4653,
+          621
+        ],
+        [
+          4581,
+          621
+        ],
+        [
+          4581,
+          639
+        ],
+        [
+          3951,
+          639
+        ],
+        [
+          3951,
+          1431
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    },
+    {
+      "id": "edge-27",
+      "source": "b4K4k2bPxyqR2nurqcy7-8",
+      "target": "b4K4k2bPxyqR2nurqcy7-11",
+      "points": [
+        [
+          3429,
+          621
+        ],
+        [
+          3429,
+          639
+        ],
+        [
+          3663,
+          639
+        ],
+        [
+          3645,
+          639
+        ],
+        [
+          3645,
+          711
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    },
+    {
+      "id": "edge-28",
+      "source": "b4K4k2bPxyqR2nurqcy7-8",
+      "target": "b4K4k2bPxyqR2nurqcy7-31",
+      "points": [
+        [
+          3429,
+          621
+        ],
+        [
+          3429,
+          639
+        ],
+        [
+          2853,
+          639
+        ],
+        [
+          2853,
+          711
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    },
+    {
+      "id": "edge-29",
+      "source": "b4K4k2bPxyqR2nurqcy7-9",
+      "target": null,
+      "points": [
+        [
+          7227,
+          765
+        ],
+        [
+          7227,
+          1107
+        ],
+        [
+          7371,
+          1107
+        ],
+        [
+          7371,
+          1431
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    },
+    {
+      "id": "edge-30",
+      "source": "b4K4k2bPxyqR2nurqcy7-10",
+      "target": "b4K4k2bPxyqR2nurqcy7-43",
+      "points": [
+        [
+          6579,
+          765
+        ],
+        [
+          6579,
+          837
+        ],
+        [
+          6435,
+          837
+        ],
+        [
+          6435,
+          891
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    },
+    {
+      "id": "edge-31",
+      "source": "b4K4k2bPxyqR2nurqcy7-10",
+      "target": "XembWuKgoIRv3rIyMO5g-18",
+      "points": [
+        [
+          6579,
+          765
+        ],
+        [
+          6579,
+          837
+        ],
+        [
+          6777,
+          837
+        ],
+        [
+          6777,
+          1413
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    },
+    {
+      "id": "edge-32",
+      "source": "b4K4k2bPxyqR2nurqcy7-11",
+      "target": "XembWuKgoIRv3rIyMO5g-15",
+      "points": [
+        [
+          3645,
+          819
+        ],
+        [
+          3645,
+          1431
+        ],
+        [
+          3645,
+          1539
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    },
+    {
+      "id": "edge-33",
+      "source": "b4K4k2bPxyqR2nurqcy7-1",
+      "target": "b4K4k2bPxyqR2nurqcy7-12",
+      "points": [
+        [
+          4113,
+          153
+        ],
+        [
+          4113,
+          189
+        ],
+        [
+          4293,
+          189
+        ]
+      ],
+      "dashed": true,
+      "arrow": false
+    },
+    {
+      "id": "edge-34",
+      "source": "b4K4k2bPxyqR2nurqcy7-19",
+      "target": "XembWuKgoIRv3rIyMO5g-23",
+      "points": [
+        [
+          1089,
+          999
+        ],
+        [
+          1089,
+          1557
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    },
+    {
+      "id": "edge-35",
+      "source": "b4K4k2bPxyqR2nurqcy7-29",
+      "target": "q83e9-orNUxtLjw2ndh3-13",
+      "points": [
+        [
+          4581,
+          765
+        ],
+        [
+          4581,
+          1071
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    },
+    {
+      "id": "edge-36",
+      "source": "b4K4k2bPxyqR2nurqcy7-31",
+      "target": "b4K4k2bPxyqR2nurqcy7-32",
+      "points": [
+        [
+          2853,
+          819
+        ],
+        [
+          2853,
+          837
+        ],
+        [
+          2619,
+          837
+        ],
+        [
+          2619,
+          891
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    },
+    {
+      "id": "edge-37",
+      "source": "b4K4k2bPxyqR2nurqcy7-31",
+      "target": "b4K4k2bPxyqR2nurqcy7-35",
+      "points": [
+        [
+          2853,
+          819
+        ],
+        [
+          2853,
+          837
+        ],
+        [
+          3088.8,
+          837
+        ],
+        [
+          3088.8,
+          891
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    },
+    {
+      "id": "edge-38",
+      "source": "b4K4k2bPxyqR2nurqcy7-35",
+      "target": "XembWuKgoIRv3rIyMO5g-9",
+      "points": [
+        [
+          3088.8,
+          999
+        ],
+        [
+          3088.8,
+          1539
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    },
+    {
+      "id": "edge-39",
+      "source": "b4K4k2bPxyqR2nurqcy7-40",
+      "target": "_968NHMjYxLz8yGFXFTT-1",
+      "points": [
+        [
+          5841,
+          765
+        ],
+        [
+          5841,
+          1539
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    },
+    {
+      "id": "edge-40",
+      "source": "b4K4k2bPxyqR2nurqcy7-43",
+      "target": null,
+      "points": [
+        [
+          6435,
+          999
+        ],
+        [
+          6435,
+          1539
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    },
+    {
+      "id": "edge-41",
+      "source": "q83e9-orNUxtLjw2ndh3-10",
+      "target": "XembWuKgoIRv3rIyMO5g-1",
+      "points": [
+        [
+          4851,
+          765
+        ],
+        [
+          4851,
+          1431
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    },
+    {
+      "id": "edge-42",
+      "source": "q83e9-orNUxtLjw2ndh3-11",
+      "target": "q83e9-orNUxtLjw2ndh3-12",
+      "points": [
+        [
+          4293,
+          765
+        ],
+        [
+          4293,
+          1071
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    },
+    {
+      "id": "edge-43",
+      "source": null,
+      "target": "b4K4k2bPxyqR2nurqcy7-41",
+      "points": [
+        [
+          4239,
+          333
+        ],
+        [
+          6183,
+          333
+        ],
+        [
+          6183,
+          657
+        ]
+      ],
+      "dashed": true,
+      "arrow": false
+    },
+    {
+      "id": "edge-44",
+      "source": "b4K4k2bPxyqR2nurqcy7-9",
+      "target": "XembWuKgoIRv3rIyMO5g-5",
+      "points": [
+        [
+          7227,
+          765
+        ],
+        [
+          7227,
+          1107
+        ],
+        [
+          7083,
+          1107
+        ],
+        [
+          7083,
+          1431
+        ],
+        [
+          7083,
+          1431
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    },
+    {
+      "id": "edge-45",
+      "source": "b4K4k2bPxyqR2nurqcy7-32",
+      "target": "XembWuKgoIRv3rIyMO5g-13",
+      "points": [
+        [
+          2619,
+          1107
+        ],
+        [
+          2619,
+          1539
+        ]
+      ],
+      "dashed": false,
+      "arrow": true
+    }
+  ]
+}

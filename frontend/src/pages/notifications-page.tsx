@@ -7,7 +7,7 @@ import { getNotifications, readAllNotifications, readNotification } from "../api
 
 export function NotificationsPage() {
   const client=useQueryClient();
-  const result=useQuery({queryKey:["notifications"],queryFn:getNotifications});
+  const result=useQuery({queryKey:["notifications"],queryFn:getNotifications,refetchOnMount:"always"});
   const [message,setMessage]=useState("");
   const refresh=()=>client.invalidateQueries({queryKey:["notifications"]});
   const read=useMutation({mutationFn:readNotification,onSuccess:()=>{void refresh();}});

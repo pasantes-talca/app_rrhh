@@ -115,8 +115,6 @@ def crear(request):
         from vacaciones.views import create_vacation
         return create_vacation(request,leave_type)
     attachment = request.FILES.get("attachment")
-    if leave_type.requiere_adjunto and not attachment:
-        return Response({"detail": "attachment_required"}, status=status.HTTP_422_UNPROCESSABLE_ENTITY)
     attachment_path = None
     if attachment:
         attachment_path, error = _save_attachment(attachment)
@@ -142,6 +140,11 @@ def crear(request):
             _notify(recipients.exclude(pk=request.user.pk), "Nueva solicitud de licencia" if supervisor_status == "Pendiente" else "Licencia sin supervisor asignado",
                     f"{item.empleado.nombre_apellido} solicitó {leave_type.nombre}." + (" RRHH debe asignar un supervisor antes de resolverla." if supervisor_status == "Sin asignar" else ""),
                     item.id, "license_supervisor" if supervisor_status == "Pendiente" else "license_no_supervisor")
+            if supervisor_status == "Pendiente":
+                _notify(users_with_roles(Usuario.objects.filter(activo=True).exclude(empleado_id=item.empleado_id), "recursos_humanos"),
+                        "Nueva licencia: pendiente de supervisión",
+                        f"{item.empleado.nombre_apellido} solicitó {leave_type.nombre}, del {item.fecha_desde:%d/%m/%Y} al {item.fecha_hasta:%d/%m/%Y}. Todavía requiere la aprobación del supervisor antes de la revisión de RRHH.",
+                        item.pk, "license_received")
             if supervisor_status == 'Pendiente' and not supervisors.exists():
                 _notify(users_with_roles(Usuario.objects.filter(activo=True),'recursos_humanos'), 'Licencia: revisar acceso del supervisor',
                         'Hay supervisor asignado, pero no tiene una cuenta activa para recibir la solicitud. Revisá la vinculación; no se omite su aprobación.', item.pk,'license_no_supervisor')

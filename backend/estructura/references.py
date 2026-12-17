@@ -29,3 +29,9 @@ def same_chart(left, right):
             area.setdefault('tipo_relacion', 'jerarquica')
         return result
     return normalized(left) == normalized(right)
+
+
+@lru_cache(maxsize=1)
+def mendoza_diagram():
+    """Texto y geometría del Draw.io aportado, sin HTML ni recursos externos."""
+    return json.loads((ROOT / 'mendoza-drawio.json').read_text(encoding='utf-8'))

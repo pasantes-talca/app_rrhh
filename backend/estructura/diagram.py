@@ -12,6 +12,41 @@ LINE=colors.HexColor('#a69a9d')
 PAPER=colors.HexColor('#fff8f6')
 
 
+def source_diagram_pdf(diagram):
+    """Una lámina vectorial con la misma geometría del Draw.io empaquetado."""
+    output=BytesIO()
+    height=diagram['height']
+    canvas=Canvas(output,pagesize=(diagram['width'],height),pageCompression=1)
+    canvas.setTitle('Organigrama TALCA Mendoza · '+diagram['source'])
+    canvas.setStrokeColor(LINE)
+    canvas.setLineWidth(1.8)
+    for edge in diagram['edges']:
+        canvas.setDash(6,5) if edge['dashed'] else canvas.setDash()
+        path=canvas.beginPath()
+        for index,(x,y) in enumerate(edge['points']):
+            if index==0:
+                path.moveTo(x,height-y)
+            else:
+                path.lineTo(x,height-y)
+        canvas.drawPath(path)
+    canvas.setDash()
+    for node in diagram['nodes']:
+        x,y,w,h=node['x'],height-node['y']-node['height'],node['width'],node['height']
+        canvas.setStrokeColor(RED if node['id']==diagram['focus_id'] else LINE)
+        canvas.setFillColor(PAPER)
+        canvas.roundRect(x,y,w,h,12,fill=1,stroke=1)
+        title,title_h=paragraph(node['title'],w-28,True,14)
+        body,body_h=paragraph('\n'.join(node['members']),w-28,size=14) if node['members'] else (None,0)
+        top=y+(h+title_h+body_h+8)/2
+        title.drawOn(canvas,x+14,top-title_h)
+        if body:
+            body.drawOn(canvas,x+14,top-title_h-8-body_h)
+    canvas.showPage()
+    canvas.save()
+    output.seek(0)
+    return output
+
+
 def paragraph(text,width,bold=False,size=11):
     style=ParagraphStyle('node',fontName='Helvetica-Bold' if bold else 'Helvetica',fontSize=size,leading=size+4,textColor=INK)
     content=Paragraph(escape(text).replace('\n','<br/>'),style)

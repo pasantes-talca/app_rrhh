@@ -12,9 +12,9 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 
 from .models import OrganigramaVersion
-from .services import ORGANIGRAMA, validate_chart, chart_pdf
+from .services import ORGANIGRAMA, LEGACY_ORGANIGRAMA, separate_mendoza_areas, validate_chart, chart_pdf
 from .salta import ORGANIGRAMA_SALTA
-from .references import ROOT, manifest, reference_view, same_chart
+from .references import ROOT, manifest, reference_view, same_chart, mendoza_diagram
 
 
 SITES = {"mendoza": "Mendoza", "salta": "Salta"}
@@ -61,7 +61,10 @@ def _load(site="mendoza"):
     latest = _site_versions(site).order_by("-publicado_en", "-id").first() if ready else None
     base = ORGANIGRAMA_SALTA if site == "salta" else ORGANIGRAMA
     initial = "initial-salta" if site == "salta" else "initial"
-    return (deepcopy(latest.contenido) if latest else deepcopy(base),
+    chart=deepcopy(latest.contenido) if latest else deepcopy(base)
+    if site=='mendoza':
+        chart=separate_mendoza_areas(chart)
+    return (chart,
             latest.id if latest else initial, latest.publicado_en if latest else None, ready)
 
 
@@ -93,7 +96,8 @@ def _view(chart, version, published, ready, user, query="", site="mendoza"):
                   for key in ("direccion", "operaciones")]
     people = {person["name"] for person in leadership}
     for area in areas:
-        people.add(area["manager"]["name"])
+        if area["manager"]["name"] != 'No informado':
+            people.add(area["manager"]["name"])
         people.update(members(area["teams"]))
     if query:
         term = query.casefold()
@@ -102,9 +106,10 @@ def _view(chart, version, published, ready, user, query="", site="mendoza"):
             *team_text(area["teams"]),
         ]).casefold()]
     base = ORGANIGRAMA_SALTA if site == 'salta' else ORGANIGRAMA
-    matches_reference = same_chart(chart, base)
+    matches_reference = same_chart(chart, ORGANIGRAMA_SALTA if site=='salta' else LEGACY_ORGANIGRAMA)
     return {"leadership": leadership, "areas": areas, "total_people": len(people),
             'reference': reference_view(site, matches_reference),
+            **({'diagram': mendoza_diagram()} if site=='mendoza' and same_chart(chart,base) else {}),
             "site": site, "site_label": SITES[site],
             "sites": [{"value": key, "label": label} for key, label in SITES.items()],
             "updated_at": published.isoformat() if published else ("2026-12-14" if site == "salta" else "2026-10-08"),
@@ -145,8 +150,12 @@ def descargar(request):
         raise PermissionDenied()
     site = _site(request)
     chart, _, published, _ = _load(site)
-    base = ORGANIGRAMA_SALTA if site == 'salta' else ORGANIGRAMA
-    document = (ROOT / f'{site}.pdf').open('rb') if same_chart(chart, base) else chart_pdf(chart, published, SITES[site])
+    base = ORGANIGRAMA_SALTA if site == 'salta' else LEGACY_ORGANIGRAMA
+    if site=='mendoza' and same_chart(chart,ORGANIGRAMA):
+        from .diagram import source_diagram_pdf
+        document=source_diagram_pdf(mendoza_diagram())
+    else:
+        document = (ROOT / f'{site}.pdf').open('rb') if same_chart(chart, base) else chart_pdf(chart, published, SITES[site])
     response = FileResponse(document, content_type="application/pdf",
                             as_attachment=True, filename=f"organigrama-talca-{site}.pdf")
     response["Cache-Control"] = "private, no-store"

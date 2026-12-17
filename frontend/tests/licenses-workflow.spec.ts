@@ -24,6 +24,8 @@ test('licencia pasa del empleado al supervisor y a RRHH, con aviso final a ambos
   const employee=await employeeContext.newPage();
   const supervisor=await supervisorContext.newPage();
   const hr=await hrContext.newPage();
+  const dialogs:string[]=[];
+  for(const person of [supervisor,hr]) person.on('dialog',dialog=>{dialogs.push(dialog.message());void dialog.dismiss();});
   let original:unknown;
   try {
     await login(employee,'synthetic');
@@ -41,7 +43,9 @@ test('licencia pasa del empleado al supervisor y a RRHH, con aviso final a ambos
     const item=await response.json() as {id:number};
     await expect(employee.getByText('Supervisor pendiente',{exact:true})).toBeVisible();
     await login(hr,'synthetic-hr');
-    await hr.goto('/licencias?vista=gestion');
+    await hr.goto('/notificaciones');
+    await hr.getByRole('link').filter({hasText:'Nueva licencia: pendiente de supervisión'}).click();
+    await expect(hr).toHaveURL(/\/licencias\?/);
     const hrRow=hr.locator(`[data-notification-record="${String(item.id)}"]`);
     await expect(hrRow.getByRole('button',{name:'Aprobar',exact:true})).toHaveCount(0);
     await login(supervisor,'synthetic-manager');
@@ -49,14 +53,13 @@ test('licencia pasa del empleado al supervisor y a RRHH, con aviso final a ambos
     await supervisor.getByRole('link').filter({hasText:'Nueva solicitud de licencia'}).click();
     await expect(supervisor).toHaveURL(/\/licencias\?/);
     const row=supervisor.locator(`[data-notification-record="${String(item.id)}"]`);
-    supervisor.once('dialog',dialog=>{void dialog.accept('Revisado por supervisión');});
     await row.getByRole('button',{name:'Aprobar',exact:true}).click();
     await expect(row).toContainText('Pendiente RR. HH.');
     await hr.goto('/notificaciones');
     await hr.getByRole('link').filter({hasText:'Licencia aprobada por supervisión'}).click();
-    hr.once('dialog',dialog=>{void dialog.accept('Revisado por RRHH');});
     await hrRow.getByRole('button',{name:'Aprobar',exact:true}).click();
     await expect(hrRow).toContainText('Aprobada');
+    expect(dialogs).toEqual([]);
     for (const person of [employee,supervisor]) {
       await person.goto('/notificaciones');
       await expect(person.getByRole('link').filter({hasText:'Licencia aprobada'})).toBeVisible();
@@ -110,10 +113,10 @@ test('RRHH solicita sus propias licencias y vacaciones sin autoaprobarse y apare
       await reviewer.goto(`${path}?vista=gestion&referencia=${String(item.id)}`);
       await expect(reviewer.getByRole('button',{name:'Aprobar',exact:true})).toHaveCount(0);
       await supervisor.goto(`${path}?vista=gestion&referencia=${String(item.id)}`);
-      supervisor.once('dialog',dialog=>{void dialog.accept('Primera aprobación');});
+      if(vacation) supervisor.once('dialog',dialog=>{void dialog.accept('Primera aprobación');});
       await supervisor.getByRole('button',{name:'Aprobar',exact:true}).click();
       await reviewer.reload();
-      reviewer.once('dialog',dialog=>{void dialog.accept('Resolución final');});
+      if(vacation) reviewer.once('dialog',dialog=>{void dialog.accept('Resolución final');});
       await reviewer.getByRole('button',{name:'Aprobar',exact:true}).click();
       await expect(reviewer.locator(`[data-notification-record="${String(item.id)}"]`)).toContainText('Aprobada');
       await own.goto(`${path}?vista=personal&referencia=${String(item.id)}`);
