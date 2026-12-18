@@ -85,7 +85,6 @@ class EmpleadoLegacy(models.Model):
     cbu = models.TextField(null=True, blank=True)
     alias = models.TextField(null=True, blank=True)
     tipo_cuenta = models.TextField(null=True, blank=True)
-    numero_tarjeta = models.TextField(null=True, blank=True)
     codigo_sucursal_bancaria = models.TextField(null=True, blank=True)
     codigo_cuenta = models.TextField(null=True, blank=True)
     id_empleado = models.BigIntegerField(null=True, blank=True)

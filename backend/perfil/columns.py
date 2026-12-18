@@ -63,7 +63,6 @@ EXTRA_FIELDS = [
     {"column": "cbu", "label": "CBU", "group": "Datos bancarios", "type": "text", "read_only": False},
     {"column": "alias", "label": "Alias", "group": "Datos bancarios", "type": "text", "read_only": False},
     {"column": "tipo_cuenta", "label": "Tipo de cuenta", "group": "Datos bancarios", "type": "text", "read_only": False},
-    {"column": "numero_tarjeta", "label": "Número de tarjeta", "group": "Datos bancarios", "type": "text", "read_only": False},
     {"column": "codigo_sucursal_bancaria", "label": "Código de sucursal bancaria", "group": "Datos bancarios", "type": "text", "read_only": False},
     {"column": "codigo_cuenta", "label": "Código de cuenta", "group": "Datos bancarios", "type": "text", "read_only": False},
     {"column": "id", "label": "ID de ficha", "group": "Información del sistema", "type": "number", "read_only": True},
