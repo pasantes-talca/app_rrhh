@@ -20,11 +20,12 @@ def frontend(request, path=""):
     if target != root and root not in target.parents:
         raise Http404()
     if target.suffix:
-        if target.suffix.lower() not in ASSET_EXTENSIONS or not target.is_file():
+        manifest = path == 'manifest.webmanifest'
+        if (target.suffix.lower() not in ASSET_EXTENSIONS and not manifest) or not target.is_file():
             raise Http404()
-        response = FileResponse(target.open("rb"))
+        response = FileResponse(target.open("rb"), content_type='application/manifest+json' if manifest else None)
         # Solo assets de Vite, con nombre versionado, pueden cachearse largo tiempo.
-        response["Cache-Control"] = "public, max-age=31536000, immutable" if value.parts[0] == "assets" else "public, max-age=3600"
+        response["Cache-Control"] = 'no-cache' if manifest else "public, max-age=31536000, immutable" if value.parts[0] == "assets" else "public, max-age=3600"
         return response
     index = root / "index.html"
     if not index.is_file():

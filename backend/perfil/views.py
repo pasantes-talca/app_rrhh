@@ -11,7 +11,7 @@ from core.audit import record
 from licencias.models import EmpleadoLegacy
 from usuarios.models import Usuario
 from .models import Empresa, Sector, Puesto, Jornada
-from .serializers import PerfilSerializer
+from .serializers import PerfilSerializer, ProfileCorrectionInput
 from .services import profile_view, apply_profile
 from .columns import EXTRA_FIELDS
 from .notifications import notify_profile_changes
@@ -27,6 +27,8 @@ def perfil(request):
         with transaction.atomic():
             user = Usuario.objects.select_for_update().get(pk=request.user.pk)
             employee = EmpleadoLegacy.objects.select_for_update().filter(pk=user.empleado_id).first() if user.empleado_id else None
+            from .policy import ensure_fill_only
+            ensure_fill_only(profile_view(user, employee), serializer.validated_data)
             if settings.PROFILE_REVIEW_REQUIRED:
                 from tramites.services import propose_profile
                 item = propose_profile(request, user, employee, serializer.validated_data)
@@ -42,6 +44,27 @@ def perfil(request):
     except IntegrityError:
         return Response({"detail": "profile_identity_conflict"}, status=409)
     return Response(profile_view(user, employee))
+
+
+@api_view(['POST'])
+def solicitar_correccion(request):
+    payload = ProfileCorrectionInput(data=request.data)
+    payload.is_valid(raise_exception=True)
+    from .policy import correction_data
+    from tramites.services import propose_profile
+    try:
+        with transaction.atomic():
+            user = Usuario.objects.select_for_update().get(pk=request.user.pk)
+            employee = EmpleadoLegacy.objects.select_for_update().filter(pk=user.empleado_id).first() if user.empleado_id else None
+            before = profile_view(user, employee)
+            data = correction_data(before, payload.validated_data['field'], payload.validated_data['value'])
+            item = propose_profile(request, user, employee, data, reason=payload.validated_data['reason'])
+            if not item:
+                raise ValidationError({'value': 'El valor propuesto es igual al dato vigente.'})
+            # Una solicitud no escribe la ficha ni habilita edición general.
+            return Response({'id': item.pk, 'status': item.estado}, status=201)
+    except IntegrityError:
+        return Response({'detail': 'profile_identity_conflict'}, status=409)
 
 
 @api_view(["GET"])

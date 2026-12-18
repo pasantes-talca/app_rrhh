@@ -13,13 +13,13 @@ from rest_framework.decorators import api_view
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from core.audit import record
-from core.personnel_policy import external_employee, external_query
+from core.personnel_policy import external_employee, external_query, external_user_ids
 from licencias.models import EmpleadoLegacy
 from usuarios.models import PermisoUsuario, Rol, Usuario
 from usuarios.passwords import hash_password
 from .models import Auditoria, Configuracion, ErrorSistema, SesionUsuario
 from .serializers import PasswordReset, PermissionInput, ReviewInput, SecurityInput, UserInput
-from .services import admin, close_user_sessions, config_int, editable, user_view
+from .services import admin, can_reset_password, close_user_sessions, config_int, editable, user_view
 
 
 def target(request, user_id):
@@ -61,7 +61,9 @@ def usuarios(request, user_id=None):
         query = request.query_params.get("q", "").strip()
         if query:
             rows = rows.filter(Q(usuario__icontains=query) | Q(nombre_mostrar__icontains=query) | Q(correo__icontains=query))
-        return Response([user_view(row, request.user) for row in rows])
+        rows = list(rows)
+        external = external_user_ids(rows)
+        return Response([user_view(row, request.user, row.pk in external) for row in rows])
     if (request.method == "PUT") != (user_id is not None):
         return Response(status=405)
     serializer = UserInput(data=request.data)
@@ -108,9 +110,9 @@ def password(request, user_id):
     if len(value) < config_int("password_min_length", 8):
         raise ValidationError("La contraseña es demasiado corta.")
     with transaction.atomic():
-        item = target(request, user_id)
-        if external_employee(item):
-            raise PermissionDenied("No se habilitan contraseñas para personal de consultoras por el momento.")
+        item = get_object_or_404(Usuario.objects.select_for_update(), pk=user_id)
+        if not can_reset_password(item, request.user):
+            raise PermissionDenied("No se permite restablecer esta cuenta. Tu propia contraseña se cambia desde Mi perfil; las cuentas de administración y consultoras mantienen sus restricciones.")
         item.password, item.debe_cambiar_password = hash_password(value), True
         item.save(update_fields=["password", "debe_cambiar_password"])
         close_user_sessions(item.pk, request.user.pk, "Contraseña restablecida")

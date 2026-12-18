@@ -196,10 +196,46 @@ class VacationManagementTests(OfflineTestCase):
         item=self.submit().json()['id']
         self.assertEqual(self.post(f'/api/v1/licenses/{item}/hr-resolution',{'decision':'Aprobada'}).status_code,403)
 
-    def test_configured_attachment_requirement_is_not_silently_bypassed(self):
+    def test_vacations_do_not_require_attachment_even_with_historical_catalog_flag(self):
         self.kind.requiere_adjunto=True
         self.kind.save()
-        self.assertEqual(self.submit().status_code,400)
+        response=self.submit()
+        self.assertEqual(response.status_code,201,response.data)
+        self.assertFalse(response.data['has_attachment'])
+        self.assertIsNone(SolicitudLicencia.objects.get(pk=response.data['id']).archivo_adjunto)
+        self.kind.refresh_from_db()
+        self.assertTrue(self.kind.requiere_adjunto)  # no se altera el catálogo compartido
+
+    def test_fourteen_days_with_exactly_fourteen_available_are_accepted(self):
+        # Mismo período y saldo que la captura reportada: no debe fallar por
+        # una diferencia entre días corridos, adjunto opcional o saldo exacto.
+        self.balance.periodo=2026
+        self.balance.dias_correspondientes=14
+        self.balance.saldo_base=14
+        self.balance.saldo_disponible=14
+        self.balance.save()
+        self.kind.requiere_adjunto=True
+        self.kind.save()
+        response=self.submit(date_from='2026-12-17',date_to='2026-12-30')
+        self.assertEqual(response.status_code,201,response.data)
+        self.assertEqual(Decimal(str(response.data['days'])),14)
+        self.assertFalse(response.data['has_attachment'])
+        totals=self.client.get('/api/v1/vacations/summary?year=2026').json()
+        self.assertEqual(Decimal(str(totals['reserved_days'])),14)
+        self.assertEqual(Decimal(str(totals['available_to_request'])),0)
+
+    def test_vacation_via_license_route_also_accepts_no_attachment(self):
+        self.kind.requiere_adjunto=True
+        self.kind.save()
+        response=self.post('/api/v1/licenses/upload', {'type_id':self.kind.pk,
+            'date_from':'2027-01-10','date_to':'2027-01-12','days':3})
+        self.assertEqual(response.status_code,201,response.data)
+        self.assertFalse(response.data['has_attachment'])
+
+    def test_optional_vacation_attachment_is_still_validated_if_provided(self):
+        response=self.client.post('/api/v1/vacations/requests', {'date_from':'2027-01-10','date_to':'2027-01-12',
+            'attachment':SimpleUploadedFile('not-allowed.exe',b'synthetic')},format='multipart',**self.headers)
+        self.assertEqual(response.status_code,400)
         self.assertFalse(SolicitudLicencia.objects.exists())
 
     def test_vacation_attachment_is_private_and_available_to_management(self):

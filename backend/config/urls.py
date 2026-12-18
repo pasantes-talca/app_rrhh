@@ -2,6 +2,7 @@ from django.urls import include, path
 from notificaciones import views as self_service_views
 
 from core.views import health
+from core.pwa import app_icon
 from core.company_views import company_scope
 from core.handbook import worker_handbook
 from empleados.views import listar as empleados_listar
@@ -18,6 +19,7 @@ from sanciones.views import listar as sanctions_listar
 from core.frontend import frontend
 
 urlpatterns = [
+    path('api/v1/app-icons/<int:size>.png', app_icon, name='app-icon'),
     path('api/v1/workflows/', include('tramites.urls')),
     path("api/v1/worker-handbook", worker_handbook),
     path("api/v1/company-scope", company_scope),

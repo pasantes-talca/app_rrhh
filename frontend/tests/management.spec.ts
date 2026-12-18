@@ -13,16 +13,6 @@ async function login(page: Page, username: string) {
 test("operario informa horas, supervisor y RRHH aprueban antes de generar planillas", async ({ page, browser }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page, "synthetic");
-  const original=await (await page.request.get('/api/v1/profile')).json() as Record<string,unknown>;
-  const saveSupervisor=async(supervisor:unknown)=>{
-    const csrf=await (await page.request.get('/api/v1/auth/csrf')).json() as {csrf_token:string};
-    const body=Object.fromEntries(Object.entries(original).filter(([key])=>!['username','has_photo','employee_id','source_employee2'].includes(key)));
-    body.employee_data=Object.fromEntries(Object.entries(body.employee_data as Record<string,unknown>).filter(([key])=>!['id','id_empleado','usuario_trilay','creado_en','actualizado_en'].includes(key)));
-    body.supervisor_id=supervisor;
-    const response=await page.request.put('/api/v1/profile',{data:body,headers:{'X-CSRF-Token':csrf.csrf_token,Origin:'http://localhost:4173'}});
-    expect(response.status()).toBe(200);
-  };
-  await saveSupervisor(2);
   await page.goto("/horas-extra");
   await page.getByRole("button", { name: "Cargar horas", exact: true }).click();
   await page.getByLabel("Cantidad de horas", { exact: true }).fill("1.25");
@@ -70,7 +60,6 @@ test("operario informa horas, supervisor y RRHH aprueban antes de generar planil
   }
   await context.close();
   await supervisorContext.close();
-  await saveSupervisor((original.employee_data as Record<string,unknown>).supervisor_id??original.supervisor_id??null);
 });
 
 test("inicio conserva identidad corporativa y menú móvil sin desbordamiento", async ({ page }) => {

@@ -8,7 +8,11 @@ for (const [username, role] of [['synthetic-hr','RRHH'],['synthetic-admin','Admi
     await page.getByRole('button',{name:'Ingresar',exact:true}).click();
     await expect(page).toHaveURL(/\/$/);
     await page.goto('/empleados');
-    await expect(page.getByLabel('Filtrar por empresas',{exact:true})).toHaveCount(0);
+    await page.getByLabel('Filtrar por empresas',{exact:true}).click();
+    if (role==='RRHH') await expect(page.getByRole('checkbox',{name:'Sin empresa',exact:true})).toBeVisible();
+    else await expect(page.getByRole('checkbox',{name:'Sin empresa',exact:true})).toHaveCount(0);
+    await expect(page.getByLabel('Incluir empleados sin empresa')).toHaveCount(0);
+    await page.getByRole('button',{name:'Listo',exact:true}).click();
     await page.getByRole('button',{name:'Agregar empleado',exact:true}).click();
     const form=page.getByRole('article',{name:'Agregar empleado',exact:true});
     const name=`Alta sintética ${role}`;
@@ -65,9 +69,33 @@ test("RRHH con Gerencia da de alta una ficha fuera del filtro y conserva los dat
   expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBeFalsy();
   await page.goto("/empleados");
   await page.getByLabel("Filtrar por empresas").click();
-  await page.getByRole('button', {name:'Quitar filtro', exact:true}).click();
   await expect(page.getByRole('checkbox', {name:'Oeste',exact:true})).toBeEnabled();
   await page.getByRole('checkbox', {name:'Oeste',exact:true}).check();
   await expect(page.getByRole("link", { name: "Alta Sintética de RRHH", exact: true })).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('RRHH filtra Sin empresa desde el desplegable de Nómina, sola o junto a Oeste',async({page})=>{
+  await page.goto('/login');
+  await page.getByLabel('Usuario',{exact:true}).fill('synthetic-hr');
+  await page.getByLabel('Contraseña',{exact:true}).fill('Synthetic!2026');
+  await page.getByRole('button',{name:'Ingresar',exact:true}).click();
+  await expect(page).toHaveURL(/\/$/);
+  const csrf=await (await page.request.get('/api/v1/auth/csrf')).json() as {csrf_token:string};
+  const response=await page.request.post('/api/v1/employees',{data:{nombre_apellido:'Ficha sintética sin empresa',dni:'SYNTH-UNASSIGNED',estado:'Inactivo',empresa_id:null},headers:{'X-CSRF-Token':csrf.csrf_token,'Origin':'http://localhost:4173'}});
+  expect(response.status(),await response.text()).toBe(201);
+  await page.goto('/nomina');
+  await expect(page.getByRole('link',{name:'Ficha sintética sin empresa',exact:true})).toHaveCount(0);
+  await page.getByLabel('Filtrar por empresas',{exact:true}).click();
+  await page.getByRole('checkbox',{name:'Sin empresa',exact:true}).check();
+  await expect(page.getByRole('link',{name:'Ficha sintética sin empresa',exact:true})).toBeVisible();
+  await expect(page.getByRole('link',{name:'Persona Sintética',exact:true})).toHaveCount(0);
+  await page.getByRole('checkbox',{name:'Oeste',exact:true}).check();
+  await expect(page.getByRole('link',{name:'Persona Sintética',exact:true})).toBeVisible();
+  await expect(page.getByRole('link',{name:'Ficha sintética sin empresa',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Listo',exact:true}).click();
+  await expect(page.getByLabel('Incluir empleados sin empresa')).toHaveCount(0);
+  await page.getByLabel('Estado laboral').selectOption('Inactivo');
+  await expect(page.getByRole('link',{name:'Persona Sintética',exact:true})).toHaveCount(0);
+  await expect(page.getByRole('link',{name:'Ficha sintética sin empresa',exact:true})).toBeVisible();
 });

@@ -35,21 +35,21 @@ class ProfileTests(OfflineTestCase):
         self.assertEqual(self.client.get("/api/v1/profile/catalogs").json()["sectors"], [{"id": sector.pk, "name": "Sistemas"}])
 
     def test_update_own_operational_profile_and_preserve_other_employee(self):
-        response = self.update(display_name="Nombre Sintético", phone="123", email="synthetic@example.invalid")
+        response = self.update(phone="123", email="synthetic@example.invalid")
         self.assertEqual(response.status_code, 200)
         self.employee.refresh_from_db()
         self.owner.refresh_from_db()
         self.other_employee.refresh_from_db()
         self.assertEqual(self.employee.telefono, "123")
-        self.assertEqual(self.employee.nombre_apellido, "Nombre Sintético")
-        self.assertEqual(self.owner.nombre_mostrar, "Nombre Sintético")
+        self.assertEqual(self.employee.nombre_apellido, "Persona Sintética")
+        self.assertEqual(self.owner.nombre_mostrar, "Persona Sintética")
         self.assertEqual(self.other_employee.nombre_apellido, "Otra Persona")
 
     def test_employee2_is_read_only_and_does_not_replace_login(self):
         source = Empleado.objects.create(nombre="Dato", apellido="Origen", numero_legajo="SOURCE")
         self.owner.empleado2_id = source.pk
         self.owner.save()
-        self.assertEqual(self.update(display_name="Visible", employee_number="TEST-NEW").status_code, 200)
+        self.assertEqual(self.update(phone="123").status_code, 200)
         source.refresh_from_db()
         self.owner.refresh_from_db()
         self.assertEqual(source.numero_legajo, "SOURCE")
@@ -60,10 +60,10 @@ class ProfileTests(OfflineTestCase):
         self.owner.empleado_id = None
         self.owner.empleado2_id = source.pk
         self.owner.save()
-        self.assertEqual(self.update(display_name="Nombre visible", phone="editado", email="source@example.invalid", birth_date="1990-05-12", address="Nuevo domicilio", gender="Femenino", postal_code="5500", driver_license="B1").status_code, 200)
+        self.assertEqual(self.update(email="source@example.invalid", birth_date="1990-05-12", address="Nuevo domicilio", gender="Femenino", postal_code="5500", driver_license="B1").status_code, 200)
         source.refresh_from_db()
         self.assertEqual(source.telefono, "original")
-        self.assertEqual(self.profile()["phone"], "editado")
+        self.assertEqual(self.profile()["phone"], "original")
         self.assertEqual(self.profile()["birth_date"], "1990-05-12")
         self.assertEqual(self.profile()["address"], "Nuevo domicilio")
         self.assertEqual(self.profile()["postal_code"], "5500")
@@ -83,16 +83,19 @@ class ProfileTests(OfflineTestCase):
         self.assertNotEqual(self.profile()["phone"], "personal-only")
 
     def test_editing_legajo_never_changes_login(self):
-        self.assertEqual(self.update(employee_number="CORRECTED").status_code, 200)
+        response = self.post('/api/v1/profile/change-request', {'field': 'employee_number', 'value': 'CORRECTED', 'reason': 'Legajo corregido'})
+        self.assertEqual(response.status_code, 201)
+        self.login(self.hr)
+        self.assertEqual(self.post(f"/api/v1/workflows/requests/{response.data['id']}/review", {'estado': 'Aprobada'}).status_code, 200)
         self.owner.refresh_from_db()
         self.assertEqual(self.owner.usuario, "persona")
 
-    def test_source_only_profile_can_clear_personal_values(self):
+    def test_source_only_profile_cannot_clear_saved_personal_values(self):
         self.owner.empleado_id = None
         self.owner.save()
         self.assertEqual(self.update(phone="123").status_code, 200)
-        self.assertEqual(self.update(phone=None).status_code, 200)
-        self.assertIsNone(self.profile()["phone"])
+        self.assertEqual(self.update(phone=None).status_code, 403)
+        self.assertEqual(self.profile()["phone"], "123")
 
     def test_cannot_assign_role_user_or_employee_via_profile(self):
         for field, value in (("role", "administrador"), ("employee_id", self.other_employee.pk), ("usuario", "otra")):
@@ -103,12 +106,13 @@ class ProfileTests(OfflineTestCase):
 
     def test_conflicts_do_not_change_data(self):
         for changes in ({"document_number": self.other_employee.dni}, {"employee_number": self.other_employee.legajo}):
-            self.assertEqual(self.update(**changes).status_code, 409)
+            self.assertEqual(self.update(**changes).status_code, 403)
         self.employee.refresh_from_db()
         self.assertEqual(self.employee.dni, "TEST-1")
 
     def test_invalid_dates_catalogs_supervisor_and_missing_identity_rejected(self):
-        for changes in ({"document_number": ""}, {"birth_date": "bad"}, {"sector_id": 999999},
+        self.assertEqual(self.update(document_number="").status_code, 403)
+        for changes in ({"birth_date": "bad"}, {"sector_id": 999999},
                         {"supervisor_id": self.employee.pk}, {"workday_hours": 25}, {"email": "invalid"}):
             self.assertEqual(self.update(**changes).status_code, 400)
 
@@ -183,7 +187,7 @@ class ProfileTests(OfflineTestCase):
         previous_hash = self.owner.password
         with patch("core.audit.Auditoria.objects.create", side_effect=ValueError("synthetic audit failure")):
             with self.assertRaises(ValueError):
-                self.update(display_name="Should roll back")
+                self.update(phone="Should roll back")
             with self.assertRaises(ValueError):
                 self.post("/api/v1/auth/password", {"current_password": "Synthetic!2026", "new_password": "New Secret!2026"})
         self.owner.refresh_from_db()
@@ -191,3 +195,4 @@ class ProfileTests(OfflineTestCase):
         self.assertEqual(self.owner.password, previous_hash)
         self.assertEqual(self.owner.nombre_mostrar, "persona")
         self.assertEqual(self.employee.nombre_apellido, "Persona Sintética")
+        self.assertIsNone(self.employee.telefono)

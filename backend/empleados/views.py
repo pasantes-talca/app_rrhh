@@ -1,5 +1,5 @@
 from django.core.paginator import Paginator
-from django.db.models import Q
+from django.db.models import Q, OuterRef, Subquery
 from django.shortcuts import get_object_or_404
 from django.db import IntegrityError, transaction
 from rest_framework.decorators import api_view, permission_classes
@@ -8,13 +8,14 @@ from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
 from django.utils import timezone
 from usuarios.models import Usuario
+from usuarios.roles import has_role
 from administracion.services import close_user_sessions
 
 from usuarios.permissions import GestionPersonas
 from core.validation import query_int
 
 from licencias.models import EmpleadoLegacy
-from core.company_scope import assigned_employees, scoped_employees
+from core.company_scope import assigned_employees, scoped_employees, can_view_unassigned
 from core.access import require
 from core.audit import record
 from .serializers import EmpleadoAltaSerializer, EmpleadoDetalleSerializer, EmpleadoListaSerializer, catalog_context
@@ -38,6 +39,10 @@ def listar(request):
     page_number = query_int(request, "page", 1, 1, 1000000)
     page_size = query_int(request, "page_size", 30, 1, 100)
     include_unassigned = request.query_params.get("include_unassigned") == "true"
+    # Compatibilidad con clientes anteriores, sin permitir eludir la opción
+    # exclusiva de RRHH enviando manualmente el parámetro antiguo.
+    if include_unassigned and not can_view_unassigned(request.user):
+        raise PermissionDenied('Sólo RRHH puede consultar empleados sin empresa.')
     queryset = (scoped_employees(request) if include_unassigned else assigned_employees(request)).order_by("nombre_apellido", "id")
     state = request.query_params.get("state", "")
     if state:
@@ -50,6 +55,10 @@ def listar(request):
             | Q(legajo__icontains=query)
             | Q(dni__icontains=query)
         )
+    if has_role(request.user, 'recursos_humanos', 'administrador'):
+        from .photos import photo_accounts
+        queryset = queryset.annotate(profile_photo_storage=Subquery(
+            photo_accounts().filter(empleado_id=OuterRef('pk')).values('foto_perfil')[:1]))
     paginator = Paginator(queryset, page_size)
     page = paginator.get_page(page_number)
     return Response({

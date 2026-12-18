@@ -1,4 +1,5 @@
 from collections.abc import Mapping
+from hashlib import sha256
 from rest_framework import serializers
 
 from licencias.models import EmpleadoLegacy
@@ -16,6 +17,14 @@ class EmpleadoListaSerializer(serializers.ModelSerializer):
     company = serializers.SerializerMethodField()
     sector = serializers.SerializerMethodField()
     position = serializers.SerializerMethodField()
+    photo_url = serializers.SerializerMethodField()
+
+    def get_photo_url(self, obj):
+        stored = getattr(obj, 'profile_photo_storage', None)
+        if not stored:
+            return None
+        version = sha256(stored.encode('utf-8')).hexdigest()[:16]
+        return f'/api/v1/employees/{obj.pk}/photo?v={version}'
 
     def get_company(self, obj):
         return self.context["empresa_id"].get(obj.empresa_id)
@@ -28,7 +37,7 @@ class EmpleadoListaSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = EmpleadoLegacy
-        fields = ["id", "employee_number", "display_name", "company", "sector", "position", "estado"]
+        fields = ["id", "employee_number", "display_name", "company", "sector", "position", "estado", "photo_url"]
 
 
 class EmpleadoDetalleSerializer(EmpleadoListaSerializer):

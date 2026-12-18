@@ -36,7 +36,7 @@ export async function downloadAddressDeclaration() {
 
 const loginSchema = z.object({ user: userSchema, csrf_token: z.string() });
 const employeePageSchema = z.object({
-  items: z.array(z.object({ id: z.number(), estado: z.string().nullable(), employee_number: z.string().nullable(), display_name: z.string(), company: z.string().nullable(), sector: z.string().nullable(), position: z.string().nullable() })),
+  items: z.array(z.object({ id: z.number(), estado: z.string().nullable(), employee_number: z.string().nullable(), display_name: z.string(), company: z.string().nullable(), sector: z.string().nullable(), position: z.string().nullable(), photo_url: z.string().nullable().optional() })),
   total: z.number(), page: z.number(), page_size: z.number(),
 });
 export type EmployeePage = z.infer<typeof employeePageSchema>;
@@ -89,7 +89,7 @@ export type ProfileCatalogs = z.infer<typeof profileCatalogsSchema>;
 const profileSchema = z.object({ username: z.string(), display_name: z.string(), email: z.string().nullable(), has_photo: z.boolean(), employee_id: z.number().nullable(), source_employee2: z.boolean(), phone: z.string().nullable(), birth_date: z.string().nullable(), gender: z.string().nullable(), address: z.string().nullable(), province: z.string().nullable(), postal_code: z.string().nullable(), driver_license: z.string().nullable(), document_number: z.string().nullable(), cuil: z.string().nullable(), employee_number: z.string().nullable(), company_id: z.number().nullable(), sector_id: z.number().nullable(), position_id: z.number().nullable(), supervisor_id: z.number().nullable(), schedule_id: z.number().nullable(), workday_hours: z.coerce.number().nullable(), start_date: z.string().nullable(), employee_state: z.string().nullable(), employee_data: z.record(z.string(), z.string().nullable()).default({}), pending_review: z.boolean().optional(), change_request_id: z.number().nullable().optional() });
 export type UserProfile = z.infer<typeof profileSchema>;
 const adminSummarySchema = z.object({ users: z.number(), active_users: z.number(), operations_30_days: z.number(), unreviewed_errors: z.number(), open_sessions: z.number() });
-const adminUserSchema = z.object({ id: z.number(), username: z.string(), display_name: z.string().nullable(), email: z.string().nullable(), employee_id: z.number().nullable(), role_id: z.number(), role: z.string(), roles: z.array(z.string()).optional(), active: z.boolean(), protected: z.boolean(), editable: z.boolean(), last_access: z.string().nullable() });
+const adminUserSchema = z.object({ id: z.number(), username: z.string(), display_name: z.string().nullable(), email: z.string().nullable(), employee_id: z.number().nullable(), role_id: z.number(), role: z.string(), roles: z.array(z.string()).optional(), active: z.boolean(), protected: z.boolean(), editable: z.boolean(), can_reset_password: z.boolean().optional(), last_access: z.string().nullable() });
 export type AdminUser = z.infer<typeof adminUserSchema>;
 const adminRoleSchema = z.object({ id: z.number(), name: z.string() }); export type AdminRole = z.infer<typeof adminRoleSchema>;
 const auditSchema = z.object({ id: z.number(), username: z.string().nullable(), module: z.string(), action: z.string(), endpoint: z.string().nullable(), method: z.string().nullable(), detail: z.string().nullable(), ip: z.string().nullable(), http_status: z.number().nullable(), created_at: z.string() });
@@ -200,10 +200,17 @@ export async function deleteImportantDate(id: number): Promise<void> {
   if (!response.ok) throw new Error("No fue posible eliminar la fecha");
 }
 
-export async function listEmployees(query = "", page = 1, state = "", includeUnassigned = false): Promise<EmployeePage> {
+export type RosterFilters = {companies:string[];plazas:string[]};
+export async function listEmployees(query = "", page = 1, state = "", filters?:RosterFilters): Promise<EmployeePage> {
   const params = new URLSearchParams({ q: query, page: String(page), page_size: "25" });
   if (state) params.set("state",state);
-  if (includeUnassigned) params.set("include_unassigned","true");
+  if (filters) {
+    params.set('filter_context','roster');
+    if(filters.companies.length) filters.companies.forEach(value=>{params.append('companies',value);});
+    else params.set('company','');
+    if(filters.plazas.length) filters.plazas.forEach(value=>{params.append('plazas',value);});
+    else params.set('plazas','');
+  }
   const response = await request("/api/v1/employees?" + params.toString());
   if (!response.ok) throw new Error(response.status === 403 ? "No tenés permiso para consultar empleados" : "No fue posible cargar los empleados");
   return employeePageSchema.parse(await response.json());
@@ -267,11 +274,24 @@ export async function getVacationRequests(scope:string, employeeId?:number) {
   if (!response.ok) throw new Error("No fue posible consultar las solicitudes.");
   return z.array(leaveSchema).parse(await response.json());
 }
+function vacationErrors(value: unknown, depth = 0): string[] {
+  if (depth > 5) return [];
+  if (typeof value === 'string') return value.trim() ? [value] : [];
+  if (Array.isArray(value)) return value.flatMap(item => vacationErrors(item, depth + 1));
+  if (!value || typeof value !== 'object') return [];
+  const labels: Record<string, string> = {date_from: 'Desde', date_to: 'Hasta', reason: 'Motivo', attachment: 'Adjunto', detail: '', non_field_errors: ''};
+  return Object.entries(value).flatMap(([key, item]) => vacationErrors(item, depth + 1).map(message => {
+    const label = labels[key] ?? key;
+    return label ? `${label}: ${message}` : message;
+  }));
+}
+
 async function vacationResult(response:Response) {
   if (!response.ok) {
     const body:unknown=await response.json().catch(()=>null);
-    const error=z.object({detail:z.union([z.string(),z.array(z.string())])}).safeParse(body);
-    throw new Error(error.success?Array.isArray(error.data.detail)?error.data.detail.join(" "):error.data.detail:"No fue posible guardar las vacaciones. Revisá los datos y permisos.");
+    if (response.status === 401) throw new Error('Tu sesión no es válida. Volvé a iniciar sesión antes de enviar la solicitud.');
+    const messages = vacationErrors(body);
+    throw new Error(messages.length ? messages.join(' · ') : `No fue posible guardar las vacaciones (HTTP ${String(response.status)}). Si el problema continúa, informá este código a Sistemas.`);
   }
   return leaveSchema.parse(await response.json());
 }
@@ -492,11 +512,35 @@ export async function getProfileCatalogs(): Promise<ProfileCatalogs> {
   const response = await request("/api/v1/profile/catalogs"); if (!response.ok) throw new Error("No fue posible cargar las opciones"); return profileCatalogsSchema.parse(await response.json());
 }
 
-export async function updateProfile(profile: UserProfile): Promise<UserProfile> {
-  const protectedColumns = new Set(["id", "id_empleado", "usuario_trilay", "creado_en", "actualizado_en"]);
+export async function updateProfile(profile: UserProfile, baseline?: UserProfile): Promise<UserProfile> {
+  const protectedColumns = new Set(["id", "id_empleado", "usuario_trilay", "creado_en", "actualizado_en", "supervisor"]);
   const employee_data = Object.fromEntries(Object.entries(profile.employee_data).filter(([key]) => !protectedColumns.has(key)));
-const body = { employee_data, display_name: profile.display_name, email: profile.email, phone: profile.phone, birth_date: profile.birth_date, gender: profile.gender, address: profile.address, province: profile.province, postal_code: profile.postal_code, driver_license: profile.driver_license, document_number: profile.document_number, cuil: profile.cuil, employee_number: profile.employee_number, company_id: profile.company_id, sector_id: profile.sector_id, position_id: profile.position_id, supervisor_id: profile.supervisor_id, schedule_id: profile.schedule_id, workday_hours: profile.workday_hours, start_date: profile.start_date, employee_state: profile.employee_state };
-  const response = await request("/api/v1/profile", { method: "PUT", body: JSON.stringify(body) }); if (!response.ok) throw new Error(response.status === 409 ? "Hay un correo, DNI, CUIL o legajo ya utilizado" : "No fue posible guardar el perfil"); return profileSchema.parse(await response.json());
+const body = { employee_data, display_name: profile.display_name, email: profile.email, phone: profile.phone, birth_date: profile.birth_date, gender: profile.gender, address: profile.address, province: profile.province, postal_code: profile.postal_code, driver_license: profile.driver_license, document_number: profile.document_number, cuil: profile.cuil, employee_number: profile.employee_number, company_id: profile.company_id, sector_id: profile.sector_id, position_id: profile.position_id, schedule_id: profile.schedule_id, workday_hours: profile.workday_hours, start_date: profile.start_date, employee_state: profile.employee_state };
+  const changed: Record<string, unknown> = {display_name: profile.display_name};
+  if (baseline) {
+    for (const [key, value] of Object.entries(body)) {
+      if (key === 'employee_data') {
+        const extra = Object.fromEntries(Object.entries(employee_data).filter(([column, item]) => item !== baseline.employee_data[column]));
+        if (Object.keys(extra).length) changed.employee_data = extra;
+      } else if (value !== baseline[key as keyof UserProfile]) changed[key] = value;
+    }
+  }
+  const response = await request("/api/v1/profile", { method: "PUT", body: JSON.stringify(baseline ? changed : body) });
+  if (!response.ok) {
+    const error = z.object({detail: z.string()}).safeParse(await response.json().catch(() => null));
+    throw new Error(error.success ? error.data.detail : response.status === 409 ? "Hay un correo, DNI, CUIL o legajo ya utilizado" : "No fue posible guardar el perfil");
+  }
+  return profileSchema.parse(await response.json());
+}
+
+export async function requestProfileCorrection(data: {field: string; value: string | number | null; reason: string}): Promise<{id: number; status: string}> {
+  const response = await request('/api/v1/profile/change-request', {method: 'POST', body: JSON.stringify(data)});
+  const body: unknown = await response.json();
+  if (!response.ok) {
+    const messages = (value: unknown): string[] => typeof value === 'string' ? [value] : Array.isArray(value) ? value.flatMap(messages) : value && typeof value === 'object' ? Object.values(value).flatMap(messages) : [];
+    throw new Error(messages(body).join(' ') || 'No fue posible solicitar el cambio.');
+  }
+  return z.object({id: z.number(), status: z.string()}).parse(body);
 }
 
 export async function uploadProfilePhoto(photo: File): Promise<UserProfile> { const data = new FormData(); data.set("photo", photo); const response = await request("/api/v1/profile/photo", { method: "POST", body: data }); if (!response.ok) throw new Error("No fue posible guardar la foto"); return profileSchema.parse(await response.json()); }
@@ -523,7 +567,7 @@ export async function resetAdminPassword(id: number, password: string) {
     const messages: Record<number, string> = {
       400: "La contraseña no cumple la política de seguridad. Revisá la longitud mínima indicada.",
       401: "Tu sesión venció. Volvé a iniciar sesión como administrador.",
-      403: "La cuenta está protegida o no tenés autorización. Si tu sesión venció, volvé a iniciar sesión.",
+      403: "No tenés autorización para restablecer esta cuenta. Tu propia contraseña se cambia en Mi perfil; las cuentas de administración y consultoras mantienen sus restricciones.",
       404: "La cuenta ya no está disponible. Actualizá la lista de usuarios.",
       429: "Demasiados intentos. Esperá unos minutos antes de volver a intentar.",
     };

@@ -1,0 +1,69 @@
+import json
+from io import BytesIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from django.conf import settings
+from django.test import SimpleTestCase
+from PIL import Image
+from .pwa import _icon
+
+
+class AppInstallationTests(SimpleTestCase):
+    def setUp(self):
+        self.temp = TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.override = self.settings(FRONTEND_DIST=self.root)
+        self.override.enable()
+        self.addCleanup(self.override.disable)
+        self.addCleanup(_icon.cache_clear)
+        self.public = settings.BASE_DIR.parent / 'frontend' / 'public'
+        (self.root / 'manifest.webmanifest').write_bytes((self.public / 'manifest.webmanifest').read_bytes())
+        Image.new('RGBA', (600, 300), '#ed1c24').save(self.root / 'logo-talca.png')
+
+    def test_manifest_and_icons_are_public_without_authentication_or_database(self):
+        response = self.client.get('/manifest.webmanifest')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Content-Type'], 'application/manifest+json')
+        self.assertEqual(response['Cache-Control'], 'no-cache')
+        manifest = json.loads(b''.join(response.streaming_content))
+        response.close()
+        self.assertEqual(manifest['name'], 'Talca Personas')
+        self.assertEqual(manifest['id'], '/')
+        self.assertEqual(manifest['scope'], '/')
+        self.assertEqual(manifest['start_url'], '/')
+        self.assertEqual(manifest['display'], 'standalone')
+        self.assertEqual({icon['sizes'] for icon in manifest['icons']}, {'192x192', '512x512'})
+        for icon in manifest['icons']:
+            result = self.client.get(icon['src'])
+            self.assertEqual(result.status_code, 200)
+            self.assertEqual(result['Content-Type'], 'image/png')
+            image = Image.open(BytesIO(result.content))
+            self.assertEqual(image.size, tuple(map(int, icon['sizes'].split('x'))))
+            self.assertEqual(image.mode, 'RGB')
+        self.assertEqual(Image.open(BytesIO(self.client.get('/api/v1/app-icons/180.png').content)).size, (180, 180))
+
+    def test_only_explicit_public_files_sizes_and_safe_methods_are_served(self):
+        for path in ('/other.webmanifest', '/secrets.json', '/api/v1/app-icons/999999.png', '/api/v1/app-icons/0.png', '/sw.js'):
+            self.assertEqual(self.client.get(path).status_code, 404, path)
+        self.assertEqual(self.client.post('/manifest.webmanifest').status_code, 405)
+        self.assertEqual(self.client.post('/api/v1/app-icons/192.png').status_code, 405)
+        response = self.client.head('/manifest.webmanifest')
+        self.assertEqual(response.status_code, 200)
+        response.close()
+
+    def test_apple_metadata_and_relative_same_origin_manifest_are_in_html(self):
+        html = (settings.BASE_DIR.parent / 'frontend' / 'index.html').read_text(encoding='utf-8')
+        self.assertIn('rel="manifest" href="/manifest.webmanifest"', html)
+        self.assertIn('rel="apple-touch-icon"', html)
+        self.assertIn('/api/v1/app-icons/180.png', html)
+        self.assertIn('apple-mobile-web-app-capable', html)
+
+    def test_icon_generation_does_not_touch_source_and_missing_logo_is_404(self):
+        before = (self.root / 'logo-talca.png').read_bytes()
+        for _ in range(2):
+            self.assertEqual(self.client.get('/api/v1/app-icons/192.png').status_code, 200)
+        self.assertEqual(_icon.cache_info().hits, 1)
+        self.assertEqual((self.root / 'logo-talca.png').read_bytes(), before)
+        with self.settings(FRONTEND_DIST=self.root / 'missing'):
+            self.assertEqual(self.client.get('/api/v1/app-icons/192.png').status_code, 404)

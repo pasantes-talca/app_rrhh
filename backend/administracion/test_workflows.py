@@ -29,7 +29,9 @@ class AdministrationTests(OfflineTestCase):
         for route in ("summary", "users", "roles", "audit", "reports/activity", "errors", "security", "sessions", "system", "audit.csv", "reports/activity.csv"):
             self.assertEqual(self.client.get("/api/v1/administration/" + route).status_code, 200, route)
         self.assertEqual(len(self.client.get("/api/v1/administration/users").json()), 4)
-        self.assertNotIn("password", self.client.get("/api/v1/administration/users").content.decode())
+        for row in self.client.get("/api/v1/administration/users").json():
+            self.assertNotIn("password", row)
+            self.assertNotIn("password_hash", row)
 
     def test_create_user_argon_hash_and_duplicate(self):
         self.login(self.admin)

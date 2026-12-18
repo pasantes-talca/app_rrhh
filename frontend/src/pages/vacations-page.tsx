@@ -80,7 +80,7 @@ export function VacationsPage() {
       <label>Hasta<input required type="date" min={from} className="mt-2 w-full" value={to} onChange={event => { setTo(event.target.value); }}/></label>
       <p className="text-sm text-neutral-500 sm:col-span-2">{requestedDays > 0 ? String(requestedDays) + " días corridos solicitados. El saldo se valida al enviar." : "Seleccioná las fechas del período dentro del mismo año."}</p>
       <label className="sm:col-span-2">Motivo u observación<textarea rows={3} maxLength={2000} className="mt-2 w-full" value={reason} onChange={event => { setReason(event.target.value); }}/></label>
-      <label className="sm:col-span-2">Adjunto, si corresponde<input type="file" accept="application/pdf,.doc,.docx,image/jpeg,image/png" className="mt-2 block w-full rounded-xl border p-3" onChange={event=>{setAttachment(event.target.files?.[0]);}}/><small>PDF, Word o imagen. Máximo 10 MB.</small></label>
+      <label className="sm:col-span-2">Adjunto (opcional)<input type="file" accept="application/pdf,.doc,.docx,image/jpeg,image/png" className="mt-2 block w-full rounded-xl border p-3" onChange={event=>{setAttachment(event.target.files?.[0]);}}/><small>Podés enviar la solicitud sin adjuntar documentación. PDF, Word o imagen. Máximo 10 MB.</small></label>
       {create.isError && <p role="alert" className="text-talca-600 sm:col-span-2">{create.error.message}</p>}
       <div className="flex flex-wrap gap-2 sm:col-span-2"><Button disabled={create.isPending || requestedDays <= 0}>Enviar solicitud</Button><Button type="button" variant="outline" onClick={() => { setOpen(false); }}>Cancelar</Button></div>
     </form></article>}

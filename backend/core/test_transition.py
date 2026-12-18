@@ -100,7 +100,7 @@ class TransitionTests(SimpleTestCase):
         (self.dist / "index.html").write_text("synthetic-react", encoding="utf-8")
         with self.settings(SETTINGS_MODULE="config.production"), patch("waitress.serve") as serve:
             call_command("serve", stdout=StringIO())
-        self.assertEqual(serve.call_args.kwargs["listen"], "127.0.0.1:8000")
+        self.assertEqual(serve.call_args.kwargs["listen"], "127.0.0.1:5000")
         self.assertEqual(serve.call_args.kwargs["trusted_proxy"], "127.0.0.1")
         self.assertTrue(serve.call_args.kwargs["clear_untrusted_proxy_headers"])
 

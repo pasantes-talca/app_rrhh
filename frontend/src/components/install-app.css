@@ -1,0 +1,22 @@
+.talca-install {
+  position: fixed; z-index: 1050; right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom)); box-sizing: border-box;
+  width: min(360px, calc(100vw - 32px)); padding: 20px;
+  border: 1px solid #e5dcdc; border-radius: 18px; background: #fff; color: #2a2222;
+  box-shadow: 0 8px 32px #0003; font: 14px/1.5 Inter, system-ui, sans-serif;
+  max-height: calc(100dvh - 48px); overflow-y: auto;
+}
+.talca-install-title { display: flex; align-items: center; gap: 10px; padding-right: 28px; }
+.talca-install-title svg { flex-shrink: 0; color: #ed1c24; }
+.talca-install p { margin: 12px 0; }
+.talca-install a { color: #bb1720; text-decoration: underline; font-weight: 600; }
+.talca-install-close { position: absolute; top: 8px; right: 8px; min-width: 44px; min-height: 44px; display: grid; place-items: center; border: 0; background: transparent; color: inherit; cursor: pointer; }
+.talca-install-action { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 14px; border: 0; border-radius: 12px; background: #ed1c24; color: white; font: inherit; font-weight: 700; cursor: pointer; }
+.talca-install-action:disabled { opacity: .65; cursor: wait; }
+.talca-install button:focus-visible, .talca-install a:focus-visible { outline: 3px solid #f6b718; outline-offset: 3px; }
+.talca-install-help { font-size: 13px; border-top: 1px solid #ddd; margin-top: 14px; }
+.talca-install-help svg { display: inline; vertical-align: middle; }
+.talca-install-collapsed { width: auto; padding: 0; border: 0; background: transparent; border-radius: 12px; }
+.dark .talca-install:not(.talca-install-collapsed) { background: #261f1f; color: #f7f1f1; border-color: #544646; }
+.dark .talca-install a { color: #ff8f95; }
+@media print { .talca-install { display: none; } }

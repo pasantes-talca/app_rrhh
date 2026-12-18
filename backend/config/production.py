@@ -24,3 +24,8 @@ SECURE_PROXY_SSL_HEADER = None  # Waitress valida el proxy antes de fijar wsgi.u
 WEBAUTHN_ORIGIN = PUBLIC_ORIGIN
 WEBAUTHN_RP_ID = origin.hostname
 MIDDLEWARE = [*MIDDLEWARE, "core.middleware.ProductionHeaders"]
+
+# Datos del listener LAN opcional. No lo habilitan en el proceso público.
+LAN_HTTP_ENABLED = False
+LAN_HTTP_HOST = env('TALCA_LAN_HOST',default='10.242.4.13')
+LAN_HTTP_ALLOWED_NETWORKS = env.list('TALCA_LAN_ALLOWED_NETWORKS') if 'TALCA_LAN_ALLOWED_NETWORKS' in env.ENVIRON else None

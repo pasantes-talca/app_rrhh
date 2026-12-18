@@ -41,12 +41,10 @@ class CompleteProfileTests(OfflineTestCase):
         self.assertIn('«Sin informar» → «Dato sintético banco»', notice.mensaje)
 
     def test_notice_has_employee_and_actual_before_after_only_for_changes(self):
-        self.employee.telefono = 'Anterior'
-        self.employee.save(update_fields=['telefono'])
         self.assertEqual(self.update(phone='Nuevo').status_code, 200)
         item = Notificacion.objects.get(tipo='cambio_perfil_rrhh')
         self.assertIn('Persona Sintética (@persona, ficha', item.mensaje)
-        self.assertIn('Teléfono: «Anterior» → «Nuevo»', item.mensaje)
+        self.assertIn('Teléfono: «Sin informar» → «Nuevo»', item.mensaje)
         self.assertNotIn('DNI:', item.mensaje)
         self.assertNotIn('TEST-1', item.mensaje)
         self.assertNotIn('Synthetic!', item.mensaje)
@@ -58,7 +56,8 @@ class CompleteProfileTests(OfflineTestCase):
         self.assertEqual(self.update().status_code, 200)
         self.assertFalse(Notificacion.objects.exists())
         self.assertEqual(self.update(phone='Uno').status_code, 200)
-        self.assertEqual(self.update(phone='Dos').status_code, 200)
+        self.assertEqual(self.update(phone='Dos').status_code, 403)
+        self.assertEqual(self.update(address='Nuevo domicilio').status_code, 200)
         self.assertEqual(Notificacion.objects.count(), 2)
 
     def test_notification_failure_rolls_back_employee_and_user(self):
@@ -76,12 +75,12 @@ class CompleteProfileTests(OfflineTestCase):
         self.assertEqual(self.update(employee_state='Baja').status_code, 400)
         self.assertFalse(Notificacion.objects.exists())
 
-    def test_nullable_legajo_can_be_saved_and_cleared(self):
+    def test_nullable_legajo_can_be_filled_but_not_cleared_without_approval(self):
         self.employee.legajo = None
         self.employee.save(update_fields=['legajo'])
         self.assertEqual(self.update(phone='123').status_code, 200)
         self.assertEqual(self.update(employee_number='NEW').status_code, 200)
-        self.assertEqual(self.update(employee_number=None).status_code, 200)
+        self.assertEqual(self.update(employee_number=None).status_code, 403)
 
     def test_invalid_extra_date_and_foreign_profile_id_do_not_save(self):
         self.assertEqual(self.update(employee_data={'fecha_egreso': 'invalid'}).status_code, 400)

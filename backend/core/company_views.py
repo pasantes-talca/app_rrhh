@@ -4,7 +4,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from .company_scope import (COMPANY_NAMES, PLAZAS, REGIONS, REGION_PLAZAS, can_filter,
                             selected_company, selected_plaza, selected_regions, selected_plazas,
-                            company_options, plaza_options, company_ids)
+                            company_options, plaza_options, company_ids, roster_filter)
 from .personnel_policy import limited_management, management_company_keys
 
 
@@ -32,6 +32,14 @@ class CompanySelection(serializers.Serializer):
 
 @api_view(["GET", "POST"])
 def company_scope(request):
+    if request.query_params.get('filter_context')=='roster':
+        if not roster_filter(request) or request.method!='GET':
+            raise PermissionDenied()
+        from .access import require
+        require(request.user,'empleados','consultar')
+        return Response({'selected':[], 'selected_plazas':[],
+                         'companies':[{'value':key,'label':label} for key,label in company_options(request).items()],
+                         'plazas':[{'value':key,'label':label} for key,label in plaza_options(request).items()]})
     if not can_filter(request.user):
         raise PermissionDenied()
     modern = request.query_params.get("filter_version") == "plazas"

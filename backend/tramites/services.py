@@ -17,6 +17,7 @@ from perfil.columns import EDITABLE_EXTRA
 from perfil.notifications import LABELS, _value, profile_notice_employee_ids
 from perfil.services import profile_view, apply_profile, validate_profile
 from perfil.serializers import PerfilSerializer
+from perfil.policy import equivalent
 from .models import Tramite, EventoTramite, RequisitoLegajo
 
 OPEN = ['Pendiente', 'En revisión', 'Falta documentación']
@@ -69,7 +70,7 @@ def event(item, actor, note=''):
     EventoTramite.objects.create(tramite=item, actor_id=actor.pk, estado=item.estado, observacion=note)
 
 
-def propose_profile(request, user, employee, data):
+def propose_profile(request, user, employee, data, *, reason=''):
     ensure_ready()
     conflict = validate_profile(user, employee, data)
     if conflict:
@@ -77,13 +78,13 @@ def propose_profile(request, user, employee, data):
     before = plain(profile_view(user, employee))
     changes, payload = [], {}
     for key, label in LABELS.items():
-        if key in data and plain(data[key] or None) != (before.get(key) or None):
+        if key in data and not equivalent(plain(data[key]), before.get(key)):
             payload[key] = plain(data[key])
             changes.append({'key': key, 'label': label, 'before': before.get(key), 'after': plain(data[key]),
                             'before_label': _value(key, before.get(key)), 'after_label': _value(key, data[key])})
     for key, value in data.get('employee_data', {}).items():
         old = before['employee_data'].get(key)
-        if plain(value or None) != (old or None):
+        if not equivalent(plain(value), old):
             payload.setdefault('employee_data', {})[key] = plain(value)
             changes.append({'key': key, 'extra': True, 'label': EDITABLE_EXTRA[key]['label'], 'before': old, 'after': plain(value),
                             'before_label': _value(key, old), 'after_label': _value(key, value)})
@@ -91,9 +92,9 @@ def propose_profile(request, user, employee, data):
         return None
     if Tramite.objects.filter(usuario_id=user.pk, clase='perfil', estado__in=OPEN).exists():
         raise Conflict('Ya tenés una actualización de datos pendiente. Consultala en Mis solicitudes o cancelala antes de enviar otra.')
-    item = Tramite.objects.create(clase='perfil', titulo='Actualización de datos personales', usuario_id=user.pk,
-        empleado_id=user.empleado_id, datos={'payload': payload, 'employee_name': before['display_name']}, cambios=changes)
-    event(item, user)
+    item = Tramite.objects.create(clase='perfil', titulo='Solicitud de corrección de datos' if reason else 'Actualización de datos personales', usuario_id=user.pk,
+        empleado_id=user.empleado_id, datos={'payload': payload, 'employee_name': before['display_name'], **({'reason': reason} if reason else {})}, cambios=changes)
+    event(item, user, reason)
     notify(item, hr=True)
     record(request, 'perfil', 'cambio_solicitado', item.pk)
     return item
@@ -161,7 +162,7 @@ def resolve_request(request, item, state, note):
         current = plain(profile_view(user, employee))
         for change in item.cambios:
             value = current['employee_data'].get(change['key']) if change.get('extra') else current.get(change['key'])
-            if (value or None) != (change['before'] or None):
+            if not equivalent(value, change['before']):
                 raise Conflict('La ficha cambió después de la solicitud. No se sobrescribió ningún dato; pedí una actualización nueva.')
         payload = deepcopy(item.datos['payload'])
         payload.setdefault('display_name', current['display_name'])

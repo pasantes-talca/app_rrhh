@@ -3,6 +3,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { request } from "../../api/rrhh";
 import { CompanyFilter } from "./company-filter";
+import { useState } from 'react';
+import type { RosterFilters } from '../../api/rrhh';
 
 vi.mock("../../api/rrhh", () => ({ request: vi.fn() }));
 const companies = [{ value: "1", label: "Oeste" }, { value: "2", label: "Oelsas" }, { value: "3", label: "Consultora Officient" }, { value: "4", label: "Consultora Bakim" }, {value:"5",label:"PCM"}];
@@ -78,4 +80,24 @@ test("si el servidor rechaza el cambio mantiene la selección anterior y muestra
   expect(await screen.findByRole("alert")).toHaveTextContent("No fue posible cambiar");
   expect(screen.getByRole('checkbox', { name: 'Oeste' })).toBeChecked();
   expect(bakim).not.toBeChecked();
+});
+
+test('Nómina permite elegir Sin empresa junto a otras sin escribir los filtros globales',async()=>{
+  vi.mocked(request).mockResolvedValue(Response.json({selected:[],companies:[...companies,{value:'unassigned',label:'Sin empresa'}],plazas:[]}));
+  function Roster(){const [value,onChange]=useState<RosterFilters>({companies:[],plazas:[]});return <CompanyFilter roster={{value,onChange}}/>;}
+  render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><Roster/></QueryClientProvider>);
+  await waitFor(()=>{expect(screen.getByLabelText('Filtrar por empresas')).toHaveTextContent('Todas las empresas');});
+  fireEvent.click(screen.getByLabelText('Filtrar por empresas'));
+  const empty=await screen.findByRole('checkbox',{name:'Sin empresa'});
+  fireEvent.click(empty);
+  expect(empty).toBeChecked();
+  expect(screen.getByLabelText('Filtrar por empresas')).toHaveTextContent('Sin empresa');
+  fireEvent.click(screen.getByRole('checkbox',{name:'Oeste'}));
+  expect(empty).toBeChecked();
+  expect(screen.getByRole('checkbox',{name:'Oeste'})).toBeChecked();
+  expect(screen.getByLabelText('Filtrar por empresas')).toHaveTextContent('2 empresas seleccionadas');
+  fireEvent.click(screen.getByRole('button',{name:'Quitar filtro'}));
+  expect(empty).not.toBeChecked();
+  expect(request).toHaveBeenCalledTimes(1);
+  expect(request).toHaveBeenCalledWith('/api/v1/company-scope?filter_version=plazas&filter_context=roster');
 });

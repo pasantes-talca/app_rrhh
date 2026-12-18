@@ -16,12 +16,6 @@ test("empleado solicita vacaciones y Gerencia las gestiona sin perder su vista p
   const manager=await managerContext.newPage();
   try {
     await login(employee,"synthetic");
-    const original=await (await employee.request.get('/api/v1/profile')).json() as Record<string,unknown>;
-    const csrf=await (await employee.request.get('/api/v1/auth/csrf')).json() as {csrf_token:string};
-    const body=Object.fromEntries(Object.entries(original).filter(([key])=>!['username','has_photo','employee_id','source_employee2'].includes(key)));
-    body.employee_data=Object.fromEntries(Object.entries(body.employee_data as Record<string,unknown>).filter(([key])=>!['id','id_empleado','usuario_trilay','creado_en','actualizado_en'].includes(key)));
-    const assigned=await employee.request.put('/api/v1/profile',{data:{...body,supervisor_id:2},headers:{'X-CSRF-Token':csrf.csrf_token,Origin:'http://localhost:4173'}});
-    expect(assigned.status(),await assigned.text()).toBe(200);
     await expect(employee.getByRole("heading",{name:"Mis vacaciones",exact:true})).toBeVisible();
     await expect(employee.getByRole("button",{name:"Gestión del personal",exact:true})).toHaveCount(0);
     await employee.getByRole("button",{name:"Solicitar mis vacaciones",exact:true}).click();

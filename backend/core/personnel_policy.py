@@ -59,3 +59,23 @@ def external_employee(user):
         ids = Empresa.objects.filter(company_names).values_list("pk", flat=True)
         return Empleado.objects.filter(pk=user.empleado2_id).filter(names | Q(empresa__in=[str(pk) for pk in ids])).exists()
     return False
+
+
+def external_user_ids(users):
+    """Misma precedencia de external_employee, en lote para el listado administrativo."""
+    from licencias.models import EmpleadoLegacy
+    from empleados.models import Empleado
+    from perfil.models import Empresa
+    users = list(users)
+    company_names = Q()
+    for name in EXTERNAL_COMPANIES:
+        company_names |= Q(nombre__iexact=name)
+    companies = set(Empresa.objects.filter(company_names).values_list('pk', flat=True))
+    masters = dict(EmpleadoLegacy.objects.filter(pk__in=[u.empleado_id for u in users if u.empleado_id])
+                   .values_list('pk', 'empresa_id'))
+    fallback = [u.empleado2_id for u in users if u.empleado2_id and masters.get(u.empleado_id) is None]
+    names = {name.casefold() for name in EXTERNAL_COMPANIES} | {str(pk) for pk in companies}
+    sources = {pk for pk, company in Empleado.objects.filter(pk__in=fallback).values_list('pk', 'empresa')
+               if (company or '').casefold() in names}
+    return {u.pk for u in users if (masters[u.empleado_id] in companies if masters.get(u.empleado_id) is not None
+                                    else u.empleado2_id in sources)}

@@ -8,14 +8,6 @@ async function login(page:Page,user:string) {
   await expect(page).toHaveURL(/\/$/);
 }
 
-async function profile(page:Page,data:unknown) {
-  const csrf=await (await page.request.get('/api/v1/auth/csrf')).json() as {csrf_token:string};
-  const body=Object.fromEntries(Object.entries(data as Record<string,unknown>).filter(([key])=>!['username','has_photo','employee_id','source_employee2'].includes(key)));
-  body.employee_data=Object.fromEntries(Object.entries(body.employee_data as Record<string,unknown>).filter(([key])=>!['id','id_empleado','usuario_trilay','creado_en','actualizado_en'].includes(key)));
-  const result=await page.request.put('/api/v1/profile',{data:body,headers:{'X-CSRF-Token':csrf.csrf_token,'Origin':'http://localhost:4173'}});
-  expect(result.status(),await result.text()).toBe(200);
-}
-
 test('licencia pasa del empleado al supervisor y a RRHH, con aviso final a ambos',async({browser})=>{
   test.setTimeout(60000);
   const employeeContext=await browser.newContext();
@@ -26,11 +18,8 @@ test('licencia pasa del empleado al supervisor y a RRHH, con aviso final a ambos
   const hr=await hrContext.newPage();
   const dialogs:string[]=[];
   for(const person of [supervisor,hr]) person.on('dialog',dialog=>{dialogs.push(dialog.message());void dialog.dismiss();});
-  let original:unknown;
   try {
     await login(employee,'synthetic');
-    original=await (await employee.request.get('/api/v1/profile')).json();
-    await profile(employee,{...(original as Record<string,unknown>),supervisor_id:2});
     await employee.goto('/licencias');
     await employee.getByRole('button',{name:'Solicitar licencia',exact:true}).click();
     await employee.getByRole('combobox',{name:'Tipo',exact:true}).selectOption({label:'Licencia sintética'});
@@ -65,7 +54,6 @@ test('licencia pasa del empleado al supervisor y a RRHH, con aviso final a ambos
       await expect(person.getByRole('link').filter({hasText:'Licencia aprobada'})).toBeVisible();
     }
   } finally {
-    if(original) await profile(employee,original);
     await employeeContext.close();
     await supervisorContext.close();
     await hrContext.close();
@@ -76,7 +64,6 @@ test('RRHH solicita sus propias licencias y vacaciones sin autoaprobarse y apare
   test.setTimeout(90000);
   const contexts=await Promise.all(Array.from({length:4},()=>browser.newContext()));
   const [own,supervisor,reviewer,admin]=await Promise.all(contexts.map(context=>context.newPage()));
-  let original:unknown;
   let originalAccount:{id:number;username:string;display_name:string;employee_id:number|null;role_id:number;active:boolean}|undefined;
   const headers=async(page:Page)=>{
     const csrf=await (await page.request.get('/api/v1/auth/csrf')).json() as {csrf_token:string};
@@ -92,8 +79,6 @@ test('RRHH solicita sus propias licencias y vacaciones sin autoaprobarse y apare
     const linked=await admin.request.put(`/api/v1/administration/users/${String(originalAccount.id)}`,{data:{...originalAccount,employee_id:1},headers:await headers(admin)});
     expect(linked.status(),await linked.text()).toBe(200);
     await login(own,'synthetic-hr');
-    original=await (await own.request.get('/api/v1/profile')).json();
-    await profile(own,{...(original as Record<string,unknown>),supervisor_id:2});
     await login(supervisor,'synthetic-manager');
     await login(reviewer,'synthetic-admin');
     for(const vacation of [false,true]) {
@@ -127,7 +112,6 @@ test('RRHH solicita sus propias licencias y vacaciones sin autoaprobarse y apare
       }
     }
   } finally {
-    if(original) await profile(own,original);
     if(originalAccount) {
       const restored=await admin.request.put(`/api/v1/administration/users/${String(originalAccount.id)}`,{data:originalAccount,headers:await headers(admin)});
       expect(restored.status(),await restored.text()).toBe(200);

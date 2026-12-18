@@ -18,7 +18,7 @@ EXTRA_FIELDS = [
     {"column": "departamento", "label": "Departamento", "group": "Datos laborales", "type": "text", "read_only": False},
     {"column": "sector", "label": "Sector (texto de origen)", "group": "Datos laborales", "type": "text", "read_only": False},
     {"column": "categoria", "label": "Categoría", "group": "Datos laborales", "type": "text", "read_only": False},
-    {"column": "supervisor", "label": "Supervisor (texto de origen)", "group": "Datos laborales", "type": "text", "read_only": False},
+    {"column": "supervisor", "label": "Supervisor (texto de origen)", "group": "Datos laborales", "type": "text", "read_only": True},
     {"column": "fecha_egreso", "label": "Fecha de egreso", "group": "Datos laborales", "type": "date", "read_only": False},
     {"column": "jornada_laboral", "label": "Jornada laboral (texto de origen)", "group": "Datos laborales", "type": "text", "read_only": False},
     {"column": "trabajador_convencionado", "label": "Trabajador convencionado", "group": "Datos laborales", "type": "text", "read_only": False},

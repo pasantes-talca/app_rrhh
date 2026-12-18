@@ -44,6 +44,12 @@ def profile_view(user, employee=None, source=None):
 
 
 def validate_profile(user, employee, data):
+    # El perfil personal nunca cambia la jerarquía, tampoco mediante un trámite
+    # sujeto a revisión. RRHH utiliza la asignación administrativa de supervisor.
+    if 'supervisor_id' in data and data['supervisor_id'] != (employee.supervisor_id if employee else None):
+        raise ValidationError({'supervisor_id': 'Solo RRHH puede cambiar el supervisor desde la gestión del personal.'})
+    if 'supervisor' in data.get('employee_data', {}):
+        raise ValidationError({'employee_data': 'El supervisor es de solo lectura; su asignación corresponde a RRHH.'})
     email = data.get("email", employee.correo if employee else user.correo) or None
     if email and Usuario.objects.filter(correo=email).exclude(pk=user.pk).exists():
         return "email_already_used"
@@ -59,18 +65,6 @@ def validate_profile(user, employee, data):
         for key, model in (("company_id", Empresa), ("sector_id", Sector), ("position_id", Puesto), ("schedule_id", Jornada)):
             if data.get(key) and data[key] != getattr(employee, WORK_FIELDS[key]) and not model.objects.filter(pk=data[key], activo=True).exists():
                 raise ValidationError({key: "Seleccioná una opción válida."})
-        if data.get("supervisor_id") and (data["supervisor_id"] == employee.pk or not EmpleadoLegacy.objects.filter(pk=data["supervisor_id"]).exists()):
-            raise ValidationError({"supervisor_id": "Seleccioná otro empleado como supervisor."})
-        if data.get('supervisor_id') and data['supervisor_id'] != employee.supervisor_id:
-            # Serializar la validación y escritura del grafo dentro de la
-            # transacción del perfil; también impide ciclos indirectos.
-            graph = dict(EmpleadoLegacy.objects.select_for_update().order_by('pk').values_list('pk', 'supervisor_id'))
-            seen, current = {employee.pk}, data['supervisor_id']
-            while current:
-                if current in seen:
-                    raise ValidationError({'supervisor_id': 'Esta asignación generaría una relación circular de supervisión.'})
-                seen.add(current)
-                current = graph.get(current)
     return None
 
 

@@ -167,10 +167,10 @@ class VacationInput(serializers.Serializer):
 
 
 @contextmanager
-def vacation_attachment(request, vacation_type):
+def vacation_attachment(request):
     upload=request.FILES.get('attachment')
-    if vacation_type.requiere_adjunto and not upload:
-        raise ValidationError('Este tipo de vacaciones requiere adjuntar un documento.')
+    # El adjunto de vacaciones siempre es opcional, también si el catálogo
+    # conserva una configuración histórica de requiere_adjunto=True.
     path=None
     if upload:
         path,error=_save_attachment(upload)
@@ -216,7 +216,7 @@ def create_vacation(request,leave_type=None):
     vacation_type=leave_type or next((kind for kind in TipoLicencia.objects.filter(activo=True).order_by('pk') if is_vacation(kind.nombre)),None)
     if not vacation_type:
         raise ValidationError('RRHH debe habilitar el tipo de licencia Vacaciones.')
-    with vacation_attachment(request,vacation_type) as attachment_path, transaction.atomic():
+    with vacation_attachment(request) as attachment_path, transaction.atomic():
         employee=get_object_or_404(EmpleadoLegacy.objects.select_for_update(),pk=request.user.empleado_id)
         if vacation_requests().filter(empleado_id=employee.pk,estado__in=['Pendiente','Aprobada'],fecha_desde__lte=end,fecha_hasta__gte=start).exists():
             raise ValidationError('Ya tenés una solicitud pendiente o aprobada que se superpone con esas fechas.')

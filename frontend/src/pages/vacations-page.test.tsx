@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { getCurrentUser, getVacationCalendar, getVacationSummary, getVacationPeople, getVacationRequests, resolveLeave, resolveVacation } from '../api/rrhh';
+import { getCurrentUser, getVacationCalendar, getVacationSummary, getVacationPeople, getVacationRequests, requestVacation, resolveLeave, resolveVacation } from '../api/rrhh';
 import { VacationsPage } from './vacations-page';
 
 vi.mock('../api/rrhh', () => ({getCurrentUser:vi.fn(),getVacationCalendar:vi.fn(),getVacationSummary:vi.fn(),getVacationPeople:vi.fn(),getVacationRequests:vi.fn(),requestVacation:vi.fn(),resolveVacation:vi.fn(),resolveLeave:vi.fn()}));
@@ -29,6 +29,21 @@ test('Mis vacaciones no muestra filtros ni consulta el listado del personal', as
   expect(getVacationPeople).not.toHaveBeenCalled();
   await waitFor(() => { expect(getVacationRequests).toHaveBeenCalledWith('mine',undefined); });
   expect(getVacationSummary).toHaveBeenCalledWith(expect.any(Number),undefined);
+});
+
+test('permite enviar vacaciones sin seleccionar un adjunto', async () => {
+  vi.mocked(requestVacation).mockResolvedValue({id:20,employee_id:1,employee_name:'Persona',type_id:1,type_name:'Vacaciones',date_from:'2027-01-10',date_to:'2027-01-12',days:3,reason:null,status:'Pendiente',supervisor_status:'Pendiente',hr_observation:null,supervisor_observation:null,has_attachment:false,created_at:'2026-12-18'});
+  show();
+  fireEvent.click(await screen.findByRole('button',{name:'Solicitar mis vacaciones'}));
+  const attachment=screen.getByLabelText(/Adjunto \(opcional\)/);
+  expect(attachment).not.toBeRequired();
+  fireEvent.change(screen.getByLabelText('Desde'),{target:{value:'2027-01-10'}});
+  fireEvent.change(screen.getByLabelText('Hasta'),{target:{value:'2027-01-12'}});
+  const send=screen.getByRole('button',{name:'Enviar solicitud'});
+  expect(send).toBeEnabled();
+  fireEvent.click(send);
+  await waitFor(()=>{expect(requestVacation).toHaveBeenCalledWith('2027-01-10','2027-01-12','',undefined);});
+  await waitFor(()=>{expect(screen.queryByRole('button',{name:'Enviar solicitud'})).not.toBeInTheDocument();});
 });
 
 test('los filtros están debajo de las pestañas solo en Gestión del personal y se ocultan al volver', async () => {

@@ -2,6 +2,17 @@ from rest_framework import serializers
 from .columns import EDITABLE_EXTRA
 
 
+class ProfileCorrectionInput(serializers.Serializer):
+    field = serializers.CharField(max_length=100)
+    value = serializers.JSONField(allow_null=True)
+    reason = serializers.CharField(min_length=5, max_length=2000)
+
+    def to_internal_value(self, data):
+        if not isinstance(data, dict) or set(data) - set(self.fields):
+            raise serializers.ValidationError({'detail': 'La solicitud contiene campos no permitidos.'})
+        return super().to_internal_value(data)
+
+
 class EmployeeDataSerializer(serializers.Serializer):
     def get_fields(self):
         return {key: (serializers.DateField(allow_null=True, required=False) if field['type'] == 'date'
@@ -15,7 +26,7 @@ class EmployeeDataSerializer(serializers.Serializer):
 
 
 class PerfilSerializer(serializers.Serializer):
-    display_name = serializers.CharField(max_length=150)
+    display_name = serializers.CharField(max_length=150, trim_whitespace=False)
     email = serializers.EmailField(max_length=150, allow_null=True, allow_blank=True, required=False)
     phone = serializers.CharField(max_length=50, allow_null=True, allow_blank=True, required=False)
     birth_date = serializers.DateField(allow_null=True, required=False)

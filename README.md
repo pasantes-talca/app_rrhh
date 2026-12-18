@@ -2,6 +2,165 @@
 
 Sistema interno de Recursos Humanos de TALCA.
 
+## Vacaciones: adjunto opcional — 18/12/2026
+
+La solicitud de vacaciones se puede enviar sin documento, incluso si el tipo
+Vacaciones conserva `requiere_adjunto=true` en el catálogo histórico. El formulario
+lo indica como opcional. Si se adjunta un archivo, se mantienen la validación de
+formato/tamaño, privacidad y limpieza ante errores. No cambia el catálogo, los
+saldos ni el circuito supervisor → RRHH. Actualizar backend y frontend compilado
+y reiniciar el arranque habitual para publicar; no requiere migraciones.
+
+## Nómina: Sin empresa dentro del selector — 18/12/2026
+
+No hay botón ni casilla independiente para incluir empleados sin empresa.
+En Nómina, RRHH elige «Sin empresa» desde el mismo desplegable de empresas,
+sola o combinada con otras empresas; se pueden cruzar estado y plaza.
+La opción no aparece en otros roles, incluido Administrador sin rol adicional
+de RRHH. Se mantienen los alcances particulares de las cuentas restringidas.
+El servidor también impide que esos roles eludan la restricción mediante el
+parámetro antiguo `include_unassigned=true`. No se crea una empresa ficticia
+ni se reasignan fichas. Por defecto, se muestran sólo empleados con empresa.
+
+Si aún se ve el botón anterior, actualizar también la copia desplegada del
+frontend, ejecutar allí `npm.cmd run build`, actualizar backend, reiniciar el
+arranque habitual y recargar con Ctrl+F5. Compilar en otra PC no actualiza el
+servidor. Este cambio no necesita migraciones ni cambios en Cloudflare/puertos.
+
+## Mi perfil: completar vacíos y solicitar correcciones — 18/12/2026
+
+Los datos ya cargados se muestran como solo lectura. Se pueden completar los
+campos vacíos, pero no reemplazar ni borrar valores existentes desde el formulario
+personal. El servidor valida la misma regla, incluso si se intenta evitar la interfaz.
+Cero es un dato cargado; sólo `null` y texto vacío/en blanco se consideran vacíos.
+
+«Solicitar cambio a RRHH» permite elegir un dato cargado, proponer su nuevo valor
+y explicar el motivo. Siempre genera un trámite privado: no desbloquea la ficha ni
+aplica el valor antes de que otra persona autorizada de RRHH lo apruebe. RRHH recibe
+la notificación y ve el valor anterior, el propuesto y el motivo en el trámite.
+Un rechazo o cancelación conserva el dato actual. Si la ficha cambió mientras se
+revisaba, se impide sobrescribirla silenciosamente. No se permiten autoaprobaciones.
+
+Supervisor, estado laboral y campos técnicos mantienen sus restricciones previas;
+no se pueden solicitar cambios de supervisor por este circuito. Foto y contraseña
+conservan sus controles propios. La carga inicial de vacíos conserva el circuito
+existente de revisión configurado en `PROFILE_REVIEW_REQUIRED`.
+
+No se modifican datos existentes ni se agregan tablas. Se reutilizan las tablas de
+trámites ya instaladas; si faltan, las correcciones fallan sin guardar cambios.
+Para publicar: actualizar backend/frontend, compilar con `npm.cmd run build`
+en `frontend` y reiniciar el arranque habitual. No se cambia el puerto 5000.
+
+## Instalar en el celular — 17/12/2026
+
+Abrir `https://rrhh.talca.com.ar` desde el navegador del celular y tocar
+«Instalar aplicación». Cuando el navegador lo permite, abre su confirmación
+nativa. En iPhone muestra los pasos de Safari → Compartir → Agregar a pantalla
+de inicio → Agregar (activar «Abrir como app web» si está disponible).
+Si el navegador no ofrece diálogo automático, se muestran las instrucciones
+para su menú. Dentro de la app instalada el acceso de instalación se oculta.
+
+Usa el logo TALCA, manifiesto público y apertura sin barra de navegador.
+Es una app web instalable, no un APK ni una publicación en las tiendas.
+Requiere Internet, el mismo usuario y los mismos permisos que la web.
+No registra service workers, no guarda datos privados para uso sin conexión
+y no agrega notificaciones push ni permisos del dispositivo.
+
+La IP HTTP interna sigue funcionando como web, pero la instalación debe hacerse
+desde el dominio HTTPS. No se cambian Cloudflare, el puerto 5000, cookies ni BD.
+Para desplegar: actualizar backend, ejecutar `npm.cmd run build` en frontend,
+y reiniciar el arranque habitual. Los iconos PNG se generan únicamente desde
+el logo corporativo público; no se usan fotos de empleados.
+
+## Restablecimiento administrativo de contraseñas — 17/12/2026
+
+Administración → Usuarios ofrece «Restablecer contraseña» también en cuentas
+protegidas de empleados, RRHH y gerencia, sin permitir editar sus roles o datos
+protegidos. Sólo un administrador puede hacerlo. Se conserva la política de
+contraseñas, auditoría, cierre de sesiones y cambio obligatorio al ingresar.
+No habilita cuentas de consultoras ni restablece cuentas técnicas de administrador;
+la propia contraseña se cambia desde Mi perfil. Este cambio no restablece ninguna
+contraseña automáticamente ni requiere migraciones.
+
+## Supervisor: gestión exclusiva de RRHH — 17/12/2026
+
+En Mi perfil, tanto el supervisor asignado como el texto de origen son de solo
+lectura. No se aceptan cambios por la API personal, ni solicitudes para cambiarlo
+mediante la revisión de datos. Los trámites anteriores tampoco pueden aplicar
+esos cambios. Se conserva la asignación administrativa autorizada de RRHH con
+validación de alcance y de ciclos; no se cambian supervisores existentes.
+
+## Arranque Windows: dominio HTTPS e IP interna — 17/12/2026
+
+Desde la raíz del proyecto actualizado en el servidor, en PowerShell o CMD:
+
+```powershell
+.\ejecutar_rrhh.bat
+```
+
+Primero detener con Ctrl+C el Waitress anterior que ocupa el puerto 5000.
+Si se actualizó React, compilar una vez desde `frontend` con `npm.cmd run build`.
+No hace falta instalar herramientas nuevas ni ejecutar migraciones por este cambio.
+No alcanza con copiar sólo el `.bat`: necesita los archivos actualizados de `backend`.
+
+El lanzador inicia dos procesos propios y conserva **el puerto 5000**:
+
+- `127.0.0.1:5000`, con `config.production`: Cloudflare sigue apuntando a
+  `http://127.0.0.1:5000` y los usuarios usan `https://rrhh.talca.com.ar`.
+  Se mantienen HTTPS obligatorio, cookies Secure, HSTS y el origen de passkeys.
+- `10.242.4.13:5000`, con `config.production_lan`: permite
+  `http://10.242.4.13:5000` desde la subred `10.242.4.0/24` de forma predeterminada.
+  Es HTTP **sin cifrado**, autorizado para uso interno: usuarios, contraseñas y
+  datos pueden ser observados por alguien con acceso al tráfico de esa red.
+  Tiene cookies y firma de sesión separadas; las cookies LAN no sirven para
+  autenticarse en el dominio. Passkeys/Face ID no se habilitan por IP HTTP.
+
+No se escucha en `0.0.0.0`, no se confía en encabezados de proxy enviados al
+listener LAN y se rechazan IPs de origen fuera de la lista autorizada, aunque
+falsifiquen `X-Forwarded-For`. El dominio no acepta el perfil HTTP interno.
+Ambas entradas conservan los mismos permisos, cuentas y datos de la aplicación.
+
+La consola debe permanecer abierta. Ctrl+C detiene únicamente los dos procesos
+creados por ese arranque. Si uno falla, se cierran ambos y se informa el error.
+No se inicia el sincronizador de Trilay, no se toca la BD y no se modifican
+Cloudflare, servicios de Windows, tareas programadas ni reglas de firewall.
+
+Comando equivalente, desde `backend`:
+
+```powershell
+.\.venv\Scripts\python.exe manage.py servir_rrhh --lan --settings=config.production
+```
+
+Para conservar únicamente el acceso HTTPS anterior, omitir `--lan`.
+El alias `manage.py serve --settings=config.production` también usa ahora
+`127.0.0.1:5000`, no el antiguo puerto 8000.
+
+Si la IP o las subredes de clientes son distintas, Sistemas puede configurar en
+el `.env` privado del servidor (sin cambiar secretos existentes):
+
+```dotenv
+TALCA_LAN_HOST=10.242.4.13
+TALCA_LAN_ALLOWED_NETWORKS=10.242.4.0/24
+```
+
+Se admiten varias subredes privadas CIDR separadas por comas, verificadas con
+Sistemas; por ejemplo, agregar `192.168.10.0/24` sólo si es realmente la red de
+los equipos autorizados. No usar redes públicas, comodines ni `0.0.0.0/0`.
+No agregar `TALCA_LAN_HTTP_ENABLED=true` al `.env` general: el lanzador lo
+habilita solamente en el proceso LAN cuando se solicita `--lan`.
+
+Si el dominio funciona y desde otro equipo la IP sigue rechazando la conexión,
+verificar el firewall del servidor. Esta regla **opcional** se ejecuta una sola
+vez en PowerShell como administrador, y sólo si Sistemas autoriza esa subred:
+
+```powershell
+New-NetFirewallRule -DisplayName "TALCA RRHH HTTP LAN 5000" -Direction Inbound -Action Allow -Protocol TCP -LocalAddress 10.242.4.13 -LocalPort 5000 -RemoteAddress 10.242.4.0/24 -Profile Domain,Private
+```
+
+No abrir el puerto a Internet ni cambiar el perfil de red de Windows sin revisión.
+Una regla para una subred distinta debe coincidir con la lista autorizada del
+proceso LAN. La aplicación no crea estas reglas automáticamente.
+
 ## Dos circuitos de horas extra y planillas — 16/12/2026
 
 - Manual: operario habilitado informa fecha y cantidad → supervisor actual aprueba
@@ -339,8 +498,9 @@ ejecuta en `frontend` con `npm.cmd run test:workflows`; usa puertos de prueba
 contacto de emergencia, formación, salud, cobertura y datos bancarios. Los bloques
 se pueden plegar y el formulario tiene desplazamiento interno. Los campos técnicos
 (`id`, `id_empleado`, `usuario_trilay`, fechas de creación/actualización) son de
-consulta; el estado de alta/baja continúa bajo gestión de RRHH. Los demás datos
-se editan sobre la ficha del usuario autenticado; nunca sobre la réplica Trilay.
+consulta; el estado de alta/baja continúa bajo gestión de RRHH. Desde el 18/12,
+los demás datos sólo se completan si están vacíos; las correcciones requieren
+solicitud y aprobación de RRHH sobre la ficha propia, nunca sobre la réplica Trilay.
 
 Cada guardado con cambios genera una solicitud privada de revisión para RRHH con
 empleado, campo y valor anterior/propuesto. Los datos vigentes cambian únicamente

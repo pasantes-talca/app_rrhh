@@ -31,6 +31,22 @@ def can_filter(user):
     return has_role(user, "gerencia")
 
 
+def roster_filter(request):
+    """Autogestión del directorio de RRHH, sin ampliar los filtros globales."""
+    return bool(request and request.query_params.get('filter_context')=='roster'
+                and getattr(request,'path','').rstrip('/') in {'/api/v1/employees','/api/v1/company-scope'}
+                and has_role(request.user,'recursos_humanos','administrador'))
+
+
+def can_filter_request(request):
+    return can_filter(request.user) or roster_filter(request)
+
+
+def can_view_unassigned(user):
+    """Sin empresa es una opción exclusiva de RRHH, dentro de su alcance."""
+    return has_role(user, 'recursos_humanos') and not limited_management(user)
+
+
 def company_options(request):
     """IDs reales del catálogo que tienen fichas, dentro del alcance autorizado."""
     if request is not None and hasattr(request, "_available_company_options"):
@@ -41,6 +57,8 @@ def company_options(request):
     if request is not None and limited_management(request.user):
         rows = rows.filter(names_query("nombre", management_company_keys(request.user)))
     choices = {str(pk): name for pk, name in rows.order_by("nombre", "pk").values_list("pk", "nombre")}
+    if roster_filter(request) and can_view_unassigned(request.user):
+        choices['unassigned']='Sin empresa'
     if request is not None:
         request._available_company_options = choices
     return choices
@@ -52,7 +70,7 @@ def plaza_options(request):
         return request._available_plaza_options
     from licencias.models import EmpleadoLegacy
     from perfil.models import Empresa
-    rows = EmpleadoLegacy.objects.exclude(empresa_id=None)
+    rows = EmpleadoLegacy.objects.all() if roster_filter(request) and can_view_unassigned(request.user) else EmpleadoLegacy.objects.exclude(empresa_id=None)
     if request is not None and limited_management(request.user):
         rows = rows.filter(empresa_id__in=Empresa.objects.filter(names_query("nombre", management_company_keys(request.user))).values("pk"))
     names = rows.annotate(scope_place=Trim("plaza")).exclude(scope_place=None).exclude(scope_place="").values_list("scope_place", flat=True).order_by("scope_place").distinct()
@@ -66,10 +84,12 @@ def selected_plazas(request):
     if request is None:
         return ()
     params = request.query_params
-    value = params.getlist("plazas") if "plazas" in params and hasattr(params, "getlist") else params.get("plazas", request.session.get("plazas_scope", []))
+    value = params.getlist("plazas") if "plazas" in params and hasattr(params, "getlist") else params.get("plazas", [] if roster_filter(request) else request.session.get("plazas_scope", []))
     if isinstance(value, str):
         value = value.split(",") if value else []
-    if not can_filter(request.user):
+    if value==['']:
+        value=[]
+    if not can_filter_request(request):
         if params.get("plazas"):
             raise PermissionDenied("El filtro por plaza corresponde al rol Gerencia.")
         return ()
@@ -88,10 +108,10 @@ def selected_company(request):
     if "companies" in params:
         value = params.getlist("companies") if hasattr(params, "getlist") else params["companies"]
     else:
-        value = params.get("company", request.session.get("company_scope", []))
+        value = params.get("company", [] if roster_filter(request) else request.session.get("company_scope", []))
     if isinstance(value, str):
         value = value.split(",") if value else []
-    if not can_filter(request.user):
+    if not can_filter_request(request):
         if params.get("company") or params.get("companies"):
             raise PermissionDenied("El filtro por empresa corresponde al rol Gerencia.")
         return ()
@@ -124,6 +144,8 @@ def company_ids(request):
 def selected_regions(request):
     if request is None:
         return ()
+    if roster_filter(request):
+        return ()
     params = request.query_params
     value = params.getlist("regions") if "regions" in params and hasattr(params, "getlist") else params.get("regions", request.session.get("region_scope", []))
     if isinstance(value, str):
@@ -140,6 +162,8 @@ def selected_regions(request):
 def selected_plaza(request):
     if request is None:
         return ""
+    if roster_filter(request):
+        return ""
     value = request.query_params.get("plaza", request.session.get("plaza_scope", ""))
     if not can_filter(request.user):
         if request.query_params.get("plaza"):
@@ -150,14 +174,23 @@ def selected_plaza(request):
     return value or ""
 
 
-def scoped_employees(request):
+def authorized_employees(user):
+    """Alcance obligatorio de la cuenta, independiente de filtros de presentación."""
     from licencias.models import EmpleadoLegacy
     rows = EmpleadoLegacy.objects.all()
-    if request is not None and limited_management(request.user):
+    if user is not None and limited_management(user):
         from perfil.models import Empresa
-        rows = rows.filter(empresa_id__in=Empresa.objects.filter(names_query("nombre", management_company_keys(request.user))).values("pk"))
+        rows = rows.filter(empresa_id__in=Empresa.objects.filter(names_query("nombre", management_company_keys(user))).values("pk"))
+    return rows
+
+
+def scoped_employees(request):
+    rows = authorized_employees(request.user if request is not None else None)
     if selected_company(request):
-        rows = rows.filter(empresa_id__in=company_ids(request))
+        choices=Q(empresa_id__in=company_ids(request))
+        if 'unassigned' in selected_company(request):
+            choices |= Q(empresa_id__isnull=True)
+        rows = rows.filter(choices)
     plaza = selected_plaza(request)
     if plaza:
         rows = rows.filter(plaza__iexact=PLAZAS[plaza])
@@ -180,7 +213,8 @@ def scoped_employees(request):
 
 def assigned_employees(request):
     """Directorio/conteo de fichas con empresa, sin habilitar acceso al portal externo."""
-    return scoped_employees(request).exclude(empresa_id=None)
+    rows=scoped_employees(request)
+    return rows if 'unassigned' in selected_company(request) else rows.exclude(empresa_id=None)
 
 
 def operational(queryset, request, field="empleado_id"):

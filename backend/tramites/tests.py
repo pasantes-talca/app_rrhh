@@ -106,7 +106,7 @@ class WorkflowTests(OfflineTestCase):
         self.assertEqual(self.employee.banco,'Banco vigente')
 
     def test_current_uniqueness_is_rechecked_when_approving(self):
-        pk=self.profile_change(document_number='AVAILABLE').data['change_request_id']
+        pk=self.post('/api/v1/profile/change-request', {'field':'document_number','value':'AVAILABLE','reason':'Corrección solicitada'}).data['id']
         self.other_employee.dni='AVAILABLE'
         self.other_employee.save(update_fields=['dni'])
         self.assertEqual(self.review(pk).status_code,409)

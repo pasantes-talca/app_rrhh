@@ -8,6 +8,7 @@ const fields: ProfileEmployeeField[] = [
   {column:'banco',label:'Banco',group:'Datos bancarios',type:'text',read_only:false},
   {column:'fecha_egreso',label:'Fecha de egreso',group:'Datos laborales',type:'date',read_only:false},
   {column:'id_empleado',label:'ID del empleado de origen',group:'Información del sistema',type:'number',read_only:true},
+  {column:'supervisor',label:'Supervisor (texto de origen)',group:'Datos laborales',type:'text',read_only:true},
 ];
 
 test('muestra columnas agrupadas, valores, fechas y campos técnicos no editables',()=>{
@@ -17,6 +18,8 @@ test('muestra columnas agrupadas, valores, fechas y campos técnicos no editable
   expect(screen.getByLabelText('Fecha de egreso')).toHaveAttribute('type','date');
   expect(screen.getByLabelText('ID del empleado de origen')).toHaveAttribute('readonly');
   expect(screen.getByLabelText('ID del empleado de origen')).toHaveValue('123');
+  expect(screen.getByLabelText('Supervisor (texto de origen)')).toHaveAttribute('readonly');
+  expect(screen.getByText('Solo RRHH puede modificar el supervisor.')).toBeVisible();
 });
 
 test('actualiza solo la columna indicada y permite vaciar valores',()=>{

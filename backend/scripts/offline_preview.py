@@ -101,6 +101,9 @@ def main():
         managed_employee=EmpleadoLegacy.objects.get(dni="SYNTHETIC-2")
         managed_employee.fecha_ingreso=date(2015,1,1)
         managed_employee.save(update_fields=["fecha_ingreso"])
+        # La jerarquía es un fixture, nunca una edición de autogestión del empleado.
+        employee.supervisor_id = managed_employee.pk
+        employee.save(update_fields=['supervisor_id'])
         manager = Usuario.objects.create(usuario="synthetic-manager",rol=manager_role,empleado_id=managed_employee.pk,
             empleado2_id=Empleado.objects.get(id_usuario=2).pk,nombre_mostrar="Gerente Sintético",activo=True,
             password=generate_password_hash("Synthetic!2026"),creado_en=now)
