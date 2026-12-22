@@ -1,3 +1,4 @@
+import { SearchableSelect } from '../ui/searchable-select';
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { createEmployee, getProfileCatalogs, type EmployeeInput, type ProfileCatalogs } from "../../api/rrhh";
@@ -41,10 +42,10 @@ export function EmployeeCreate({ onClose }: { onClose: () => void }) {
     }}>
       <fieldset disabled={create.isPending} className="grid min-w-0 gap-4 sm:grid-cols-2">
         {textFields.map(([name, label, type, max]) => <label key={name} className="min-w-0 space-y-2 text-sm font-semibold">{label}{name === "nombre_apellido" || name === "dni" ? " *" : ""}<input name={name} type={type} maxLength={max || undefined} required={name === "nombre_apellido" || name === "dni"} className="block w-full min-w-0 rounded-xl border p-3"/></label>)}
-        {selects.map(([name, label, catalog]) => <label key={name} className="min-w-0 space-y-2 text-sm font-semibold">{label}<select aria-label={label} name={name} defaultValue="" disabled={!catalogs.data} className="block w-full min-w-0 rounded-xl border p-3"><option value="">Sin informar</option>{catalogs.data?.[catalog].map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>)}
+        {selects.map(([name, label, catalog]) => <label key={name} className="min-w-0 space-y-2 text-sm font-semibold">{label}<SearchableSelect aria-label={label} name={name} defaultValue="" disabled={!catalogs.data} className="block w-full min-w-0 rounded-xl border p-3"><option value="">Sin informar</option>{catalogs.data?.[catalog].map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</SearchableSelect></label>)}
         <label className="space-y-2 text-sm font-semibold">Horas de jornada<input name="jornada_horas" type="number" min="0" max="99.99" step="0.01" className="block w-full rounded-xl border p-3"/></label>
-        <label className="space-y-2 text-sm font-semibold">Género<select name="genero" defaultValue="" className="block w-full rounded-xl border p-3">{["", "Masculino", "Femenino", "Otro", "Prefiere no informar"].map(value => <option key={value} value={value}>{value || "Sin informar"}</option>)}</select></label>
-        <label className="space-y-2 text-sm font-semibold">Estado<select name="estado" defaultValue="Activo" className="block w-full rounded-xl border p-3">{["Activo", "Inactivo", "Baja"].map(value => <option key={value} value={value}>{value === "Baja" ? "Dado de baja" : value}</option>)}</select></label>
+        <label className="space-y-2 text-sm font-semibold">Género<SearchableSelect name="genero" defaultValue="" className="block w-full rounded-xl border p-3">{["", "Masculino", "Femenino", "Otro", "Prefiere no informar"].map(value => <option key={value} value={value}>{value || "Sin informar"}</option>)}</SearchableSelect></label>
+        <label className="space-y-2 text-sm font-semibold">Estado<SearchableSelect name="estado" defaultValue="Activo" className="block w-full rounded-xl border p-3">{["Activo", "Inactivo", "Baja"].map(value => <option key={value} value={value}>{value === "Baja" ? "Dado de baja" : value}</option>)}</SearchableSelect></label>
       </fieldset>
       {create.isError && <p role="alert" className="rounded-xl bg-talca-50 p-4 text-sm text-talca-600">{create.error.message}</p>}
       <div className="flex flex-wrap gap-3"><Button type="submit" disabled={create.isPending || !catalogs.data}>{create.isPending ? "Guardando…" : "Guardar empleado"}</Button><Button type="button" variant="outline" disabled={create.isPending} onClick={onClose}>Cancelar</Button></div>

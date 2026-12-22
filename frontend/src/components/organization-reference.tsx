@@ -1,3 +1,4 @@
+import { SearchableSelect } from './ui/searchable-select';
 import { ChevronLeft, ChevronRight, Maximize2 } from 'lucide-react';
 import { useState } from 'react';
 import type { Organization } from '../api/rrhh';
@@ -14,8 +15,8 @@ export function OrganizationReference({reference,site}:{reference:NonNullable<Or
     <header className="org-reference-toolbar">
       <div><h2>Organigrama de {site}</h2><p>Vista fiel del PDF recibido · Se conservan todas sus secciones y conexiones.</p></div>
       <div className="org-reference-controls">
-        <label>Página / sección<select aria-label="Página o sección del documento" value={page} onChange={event=>{changePage(Number(event.target.value));}}>{reference.pages.map((item,index)=><option key={item.url} value={index}>{index+1}. {item.title}</option>)}</select></label>
-        <label>Vista<select aria-label="Ampliación del organigrama" value={zoom} onChange={event=>{setZoom(event.target.value);}}><option value="fit">Ajustar al ancho</option><option value="100">Tamaño original</option><option value="150">Ampliar 150%</option><option value="200">Ampliar 200%</option></select></label>
+        <label>Página / sección<SearchableSelect aria-label="Página o sección del documento" value={page} onChange={event=>{changePage(Number(event.target.value));}}>{reference.pages.map((item,index)=><option key={item.url} value={index}>{index+1}. {item.title}</option>)}</SearchableSelect></label>
+        <label>Vista<SearchableSelect aria-label="Ampliación del organigrama" value={zoom} onChange={event=>{setZoom(event.target.value);}}><option value="fit">Ajustar al ancho</option><option value="100">Tamaño original</option><option value="150">Ampliar 150%</option><option value="200">Ampliar 200%</option></SearchableSelect></label>
         <Button type="button" variant="outline" onClick={()=>{setZoom(zoom==='fit'?'100':'fit');}}><Maximize2 size={16}/>{zoom==='fit'?'Ampliar':'Ajustar'}</Button>
       </div>
     </header>

@@ -1,11 +1,30 @@
 import { Maximize2, Minimize2, Move, RotateCcw, Search, ZoomIn, ZoomOut } from 'lucide-react';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Organization } from '../api/rrhh';
 import { normalizeDiagramText, organizationDiagram, type DiagramNode } from '../lib/organization-diagram';
 import { Button } from './ui/button';
 
-export function OrganizationDiagram({data}: {data: Organization}) {
-  const diagram = useMemo(() => organizationDiagram(data), [data]);
+function DiagramCard({node,fixed,root,match}:{node:DiagramNode;fixed:boolean;root:boolean;match:boolean}) {
+  const content=useRef<HTMLDivElement>(null);
+  useLayoutEffect(()=>{
+    const element=content.current;
+    if(!fixed||!element?.clientWidth)return;
+    let size=14;
+    element.style.fontSize=`${String(size)}px`;
+    // Fit edited captions inside the saved rectangle, not by moving its lines.
+    while(size>2&&element.scrollHeight>node.height-24){
+      size-=.5;
+      element.style.fontSize=`${String(size)}px`;
+    }
+  },[node,fixed]);
+  return <article data-diagram-node={node.id} className={`org-scheme-node${root?' org-scheme-root':''}${match?' org-scheme-match':''}`} style={{left:node.x,top:node.y,width:node.width,minHeight:node.height,height:fixed?node.height:undefined}}><div ref={content} className="org-scheme-node-content">{node.title&&<strong>{node.title}</strong>}{node.members.map((name,index)=><span key={index}>{name}</span>)}</div></article>;
+}
+
+export function OrganizationDiagram({data, layout='source', onLayoutChange}: {data: Organization; layout?:'source'|'published'; onLayoutChange?:(layout:'source'|'published')=>void}) {
+  const diagram = useMemo(() => data.layout_diagram??(layout==='source'&&data.reference_diagram ? data.reference_diagram : organizationDiagram(data)), [data,layout]);
+  const sourceLayout = !data.layout_diagram&&layout==='source'&&Boolean(data.reference_diagram);
+  const originalGeometry = sourceLayout||Boolean(data.diagram)||Boolean(data.layout_diagram);
+  const overview = sourceLayout||Boolean(data.layout_diagram?.sha256);
   const [zoom, setZoom] = useState(1);
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState(false);
@@ -23,17 +42,22 @@ export function OrganizationDiagram({data}: {data: Organization}) {
     const element = viewport.current;
     const node = diagram.nodes.find(item => item.id === diagram.focus_id);
     if (!element || !node) return;
-    element.scrollLeft = node.x + node.width / 2 - element.clientWidth / 2;
+    const initialScale = overview ? Math.max(.025,Math.min(1, (element.clientWidth-32)/diagram.width, (element.clientHeight-32)/diagram.height)) : 1;
+    const initial = requestAnimationFrame(() => {
+      setZoom(initialScale);
+      element.scrollLeft = (node.x + node.width / 2)*initialScale - element.clientWidth / 2;
+      element.scrollTop = 0;
+    });
     let previousWidth = element.clientWidth;
-    if (typeof ResizeObserver === 'undefined') return;
+    if (typeof ResizeObserver === 'undefined') return () => {cancelAnimationFrame(initial);};
     const observer = new ResizeObserver(() => {
       const width = element.clientWidth;
       if (width !== previousWidth) element.scrollLeft += (previousWidth - width) / 2;
       previousWidth = width;
     });
     observer.observe(element);
-    return () => { observer.disconnect(); };
-  }, [diagram]);
+    return () => { cancelAnimationFrame(initial); observer.disconnect(); };
+  }, [diagram,overview]);
   useEffect(() => {
     if (!expanded) return;
     const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') setExpanded(false); };
@@ -50,7 +74,7 @@ export function OrganizationDiagram({data}: {data: Organization}) {
   };
   return <section className={`org-scheme card no-hover${expanded ? ' org-scheme-expanded' : ''}`} aria-label={`Esquema jerárquico de ${data.site_label}`}>
     <header className="org-scheme-toolbar">
-      <div><h2>Organigrama de {data.site_label}</h2><p>Cuadros y conexiones · Arrastrá el esquema o usá las barras para recorrerlo.</p></div>
+      <div><h2>Organigrama de {data.site_label}</h2><p>{sourceLayout?'Distribución original del Draw.io · ':''}Arrastrá el esquema o usá las barras para recorrerlo.</p></div>
       <div className="org-scheme-actions">
         <Button type="button" variant="outline" aria-label="Alejar organigrama" disabled={zoom <= .025} onClick={() => { changeZoom(zoom - .25); }}><ZoomOut size={17}/></Button>
         <output aria-label="Nivel de zoom">{Math.round(zoom * 100)}%</output>
@@ -60,6 +84,13 @@ export function OrganizationDiagram({data}: {data: Organization}) {
         <Button type="button" variant="outline" aria-pressed={expanded} onClick={() => { setExpanded(!expanded); }}>{expanded ? <Minimize2 size={16}/> : <Maximize2 size={16}/>} {expanded ? 'Reducir ventana' : 'Ampliar ventana'}</Button>
       </div>
     </header>
+    {!data.layout_diagram&&data.reference_diagram&&onLayoutChange&&<div className="org-scheme-layout">
+      <div role="group" aria-label="Distribución del organigrama">
+        <Button type="button" variant={sourceLayout?'default':'outline'} aria-pressed={sourceLayout} onClick={()=>{onLayoutChange('source');}}>Según el Draw.io</Button>
+        <Button type="button" variant={!sourceLayout?'default':'outline'} aria-pressed={!sourceLayout} onClick={()=>{onLayoutChange('published');}}>Versión publicada por RRHH</Button>
+      </div>
+      <p>{sourceLayout?'Se respetan los cuadros, nombres y conexiones del archivo recibido.':'Se muestran las áreas, personas y dependencias de la versión publicada por RRHH.'}{sourceLayout&&!data.diagram?' Hay cambios publicados por RRHH; podés consultarlos con el botón de al lado.':''}</p>
+    </div>}
     <div className="org-scheme-search"><Search size={17}/><label className="sr-only" htmlFor={`${marker}-search`}>Buscar en el esquema</label><input id={`${marker}-search`} type="search" value={query} placeholder="Buscar persona o cargo sin ocultar su jerarquía" onChange={event => { const value = event.target.value; setQuery(value); if(value.trim()) focus(diagram.nodes.find(node => normalizeDiagramText([node.title,...node.members].join(' ')).includes(normalizeDiagramText(value.trim())))); }}/>{query.trim() && <span role="status" aria-label="Resultados de búsqueda">{matches.length} {matches.length===1?'coincidencia':'coincidencias'}</span>}</div>
     <div ref={viewport} className="org-scheme-viewport" role="region" aria-label="Esquema con desplazamiento horizontal y vertical" tabIndex={0}
       onPointerDown={event => { if (event.pointerType !== 'mouse' || event.button !== 0) return; const element = event.currentTarget; drag.current = {id:event.pointerId,x:event.clientX,y:event.clientY,left:element.scrollLeft,top:element.scrollTop};element.setPointerCapture(event.pointerId);element.classList.add('is-dragging'); }}
@@ -68,13 +99,16 @@ export function OrganizationDiagram({data}: {data: Organization}) {
       onPointerCancel={event => {drag.current=null;event.currentTarget.classList.remove('is-dragging');}}
       onLostPointerCapture={event => {drag.current=null;event.currentTarget.classList.remove('is-dragging');}}>
       <div className="org-scheme-space" style={{width:diagram.width*zoom,height:diagram.height*zoom}}>
-        <div className="org-scheme-stage" style={{width:diagram.width,height:diagram.height,transform:`scale(${String(zoom)})`}}>
-          <svg className="org-scheme-lines" width={diagram.width} height={diagram.height} aria-hidden="true"><defs><marker id={marker} markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M 0 0 L 8 4 L 0 8 z" fill="currentColor"/></marker></defs>{diagram.edges.map(edge => <polyline key={edge.id} data-source={edge.source??undefined} data-target={edge.target??undefined} points={edge.points.map(pair=>pair.join(',')).join(' ')} fill="none" stroke="currentColor" strokeWidth="1.8" strokeDasharray={edge.dashed?'6 5':undefined} markerEnd={edge.arrow?`url(#${marker})`:undefined}/>)}</svg>
-          {diagram.nodes.map(node => <article key={node.id} data-diagram-node={node.id} className={`org-scheme-node${node.id===diagram.focus_id?' org-scheme-root':''}${matches.includes(node)?' org-scheme-match':''}`} style={{left:node.x,top:node.y,width:node.width,minHeight:node.height}}><strong>{node.title}</strong>{node.members.map((name,index)=><span key={index}>{name}</span>)}</article>)}
+        <div className={`org-scheme-stage${originalGeometry?' org-scheme-stage-source':''}`} style={{width:diagram.width,height:diagram.height,transform:`scale(${String(zoom)})`}}>
+          <svg className="org-scheme-lines" width={diagram.width} height={diagram.height} aria-hidden="true">
+            <defs><marker id={marker} markerUnits="userSpaceOnUse" markerWidth="9" markerHeight="7" refX="9" refY="3.5" orient="auto" viewBox="0 0 9 7"><path d="M 0 0 L 9 3.5 L 0 7 L 2 3.5 Z" fill="currentColor"/></marker></defs>
+            {diagram.edges.map(edge => <polyline key={edge.id} className={`org-scheme-edge${edge.dashed?' org-scheme-edge-functional':''}`} data-source={edge.source??undefined} data-target={edge.target??undefined} points={edge.points.map(pair=>pair.join(',')).join(' ')} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="butt" strokeDasharray={edge.dashed?'3 6':undefined} markerEnd={edge.arrow?`url(#${marker})`:undefined}/>)}
+          </svg>
+          {diagram.nodes.map(node => <DiagramCard key={node.id} node={node} fixed={originalGeometry} root={node.id===diagram.focus_id} match={matches.includes(node)}/>)}
         </div>
       </div>
     </div>
-    <footer><span><Move size={14}/>Mouse: arrastrar · Celular: deslizar · Teclado: flechas al enfocar el esquema.</span><span>Línea continua: dependencia · Línea punteada: vínculo funcional.</span></footer>
-    <p className="org-scheme-source">{data.diagram ? `Distribución y conexiones del archivo ${diagram.source}.` : 'Esquema de la versión actual: conserva las ramas, dependencias y vínculos adicionales publicados por RRHH.'}</p>
+    <footer><span><Move size={14}/>Mouse: arrastrar · Celular: deslizar · Teclado: flechas al enfocar el esquema.</span><span>Línea continua con flecha: dependencia · Línea roja discontinua: vínculo funcional.</span></footer>
+    <p className="org-scheme-source">{data.layout_diagram?'Versión publicada por RRHH. La ubicación de los cuadros y el recorrido de las líneas se conservan al editar los datos.':originalGeometry ? `Distribución y conexiones del archivo ${diagram.source}.` : 'Esquema de la versión actual: conserva las ramas, dependencias y vínculos adicionales publicados por RRHH.'}</p>
   </section>;
 }

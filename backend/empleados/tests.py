@@ -40,6 +40,31 @@ class OperationalEmployeesTests(OfflineTestCase):
         self.assertEqual(Empleado.objects.count(), sources)
         self.assertEqual(Auditoria.objects.filter(modulo="empleados", accion="crear").count(), 1)
 
+    def test_hr_finds_new_unassigned_employee_by_name_and_dni_without_creating_a_duplicate(self):
+        self.employee.empresa_id = self.company.pk
+        self.employee.save(update_fields=['empresa_id'])
+        payload = {'nombre_apellido': 'prueba 1 sintética', 'dni': 'SYNTH-UNASSIGNED', 'empresa_id': None}
+        created = self.post('/api/v1/employees', payload)
+        self.assertEqual(created.status_code, 201, created.data)
+        employee_id = created.data['id']
+        for query in ('prueba 1', payload['dni']):
+            response = self.client.get('/api/v1/employees', {'filter_context': 'roster', 'q': query, 'company': '', 'plazas': ''})
+            self.assertEqual(response.status_code, 200)
+            self.assertTrue(response.json()['includes_unassigned'])
+            self.assertEqual([row['id'] for row in response.json()['items']], [employee_id])
+            self.assertIsNone(response.json()['items'][0]['company'])
+        selected = self.client.get('/api/v1/employees', {'filter_context': 'roster', 'q': 'prueba 1', 'company': str(self.company.pk)})
+        self.assertEqual(selected.json()['total'], 0)
+        self.assertFalse(selected.json()['includes_unassigned'])
+        unassigned = self.client.get('/api/v1/employees', {'filter_context': 'roster', 'q': 'prueba 1', 'company': 'unassigned'})
+        self.assertEqual([row['id'] for row in unassigned.json()['items']], [employee_id])
+        duplicate = self.post('/api/v1/employees', payload)
+        self.assertEqual(duplicate.status_code, 400)
+        self.assertIn('Ya existe un empleado con ese DNI', str(duplicate.data['dni']))
+        self.assertNotIn('legacy', str(duplicate.data['dni']))
+        self.assertEqual(EmpleadoLegacy.objects.filter(dni=payload['dni']).count(), 1)
+        self.assertEqual(Auditoria.objects.filter(modulo='empleados', accion='crear').count(), 1)
+
     def test_duplicate_identities_and_invalid_inputs_do_not_create(self):
         for field, value in (("dni", self.employee.dni), ("legajo", self.employee.legajo),
                              ("empresa_id", 999999), ("correo", "invalid"), ("nombre_apellido", "  "),

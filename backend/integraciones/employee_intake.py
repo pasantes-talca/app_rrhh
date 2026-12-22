@@ -17,11 +17,16 @@ def document(value):
     return re.sub(r'\D', '', value) or None
 
 
+def identity_value(value, *, numeric=False):
+    value = ' '.join(str(value or '').split()).casefold()
+    return (document(value) or value) if numeric else value
+
+
 def intake_new_employees(records):
     """Retorna cantidades y vinculos comprobados para las cuentas del alta."""
     result = {'fichas_creadas': 0, 'fichas_ya_existentes': 0, 'fichas_para_revision': 0}
     links = {}
-    existing = list(EmpleadoLegacy.objects.all())
+    existing = list(EmpleadoLegacy.objects.only('id', 'dni', 'cuil', 'legajo'))
     documents = {}
     for employee in existing:
         key = document(employee.dni)
@@ -37,11 +42,19 @@ def intake_new_employees(records):
             continue
         matches = documents.get(key, [])
         if matches:
-            # No modificar ni vincular automaticamente fichas preexistentes:
-            # RRHH es dueña de los datos cargados desde el Excel.
+            # El DNI único permite reutilizar la ficha sin sobrescribir los datos
+            # de RRHH. Un legajo/CUIL perteneciente a otra persona exige revisión.
+            conflicts = [employee for employee in existing if employee not in matches and (
+                (legajo and identity_value(employee.legajo) == identity_value(legajo)) or
+                (cuil and identity_value(employee.cuil, numeric=True) == identity_value(cuil, numeric=True)))]
+            if len(matches) != 1 or conflicts:
+                result['fichas_para_revision'] += 1
+                continue
             result['fichas_ya_existentes'] += 1
+            links[row['id_usuario']] = matches[0].pk
             continue
-        if (legajo and EmpleadoLegacy.objects.filter(legajo=legajo).exists()) or (cuil and EmpleadoLegacy.objects.filter(cuil=cuil).exists()):
+        if any((legajo and identity_value(employee.legajo) == identity_value(legajo)) or
+               (cuil and identity_value(employee.cuil, numeric=True) == identity_value(cuil, numeric=True)) for employee in existing):
             result['fichas_para_revision'] += 1
             continue
         def source(field, maximum):
@@ -54,12 +67,15 @@ def intake_new_employees(records):
             if address and len(address) > 200:
                 raise ValueError('Domicilio demasiado largo')
             ended = row.get('fecha_egreso')
+            state = {'baja':'Baja','dado de baja':'Baja','inactivo':'Inactivo'}.get(identity_value(row.get('estado')),'Activo')
             payload = dict(nombre_apellido=name, dni=key, legajo=legajo, cuil=cuil,
+                           nombre=source('nombre', 150), apellido=source('apellido', 150),
+                           usuario_trilay=source('cod_usuario', 100), fecha_egreso=ended,
                            fecha_nacimiento=row.get('fecha_nacimiento'), fecha_ingreso=row.get('fecha_ingreso'),
                            domicilio=address, telefono=source('telefono', 50), correo=source('correo', 150),
                            provincia=source('provincia', 100),
                            genero={'M': 'Masculino', 'F': 'Femenino'}.get(str(row.get('sexo') or '').upper()),
-                           estado='Baja' if ended and ended <= date.today() else 'Activo')
+                           estado='Baja' if ended and ended <= date.today() else state)
             # Savepoint: una carrera con un alta manual no rompe la instantanea.
             with transaction.atomic():
                 employee = EmpleadoLegacy.objects.create(**payload)
@@ -67,6 +83,7 @@ def intake_new_employees(records):
             result['fichas_para_revision'] += 1
             continue
         documents[key] = [employee]
+        existing.append(employee)
         links[row['id_usuario']] = employee.pk
         result['fichas_creadas'] += 1
     return result, links

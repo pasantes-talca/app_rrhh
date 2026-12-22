@@ -49,20 +49,22 @@ class OrganizationReferenceTests(OfflineTestCase):
         self.client.logout()
         self.assertIn(self.client.get('/api/v1/organization/reference/1?site=salta').status_code,(401,403))
 
-    def test_salta_original_is_preserved_and_mendoza_exports_corrected_native_scheme(self):
+    def test_both_sites_export_native_scheme_and_original_salta_remains_available_explicitly(self):
         self.login(self.hr)
         for site in ['mendoza','salta']:
             response=self.client.get('/api/v1/organization/pdf?site='+site)
             self.assertEqual(response.status_code,200)
             content=b''.join(response.streaming_content)
-            if site=='salta':
-                self.assertEqual(hashlib.sha256(content).hexdigest(),manifest()[site]['sha256'])
-            else:
-                from pypdf import PdfReader
-                pages=PdfReader(BytesIO(content)).pages
-                self.assertEqual(len(pages),1)
+            from pypdf import PdfReader
+            pages=PdfReader(BytesIO(content)).pages
+            self.assertEqual(len(pages),1)
+            if site=='mendoza':
                 self.assertIn('Celeste Rosales',pages[0].extract_text())
                 self.assertIn('Daniel Rinaldi',pages[0].extract_text())
+            else:
+                self.assertIn('Adolfo Li',pages[0].extract_text())
+                original=self.client.get('/api/v1/organization/pdf?site=salta&layout=source')
+                self.assertEqual(hashlib.sha256(b''.join(original.streaming_content)).hexdigest(),manifest()[site]['sha256'])
         updated=validate_chart(deepcopy(ORGANIGRAMA_SALTA))
         updated['site']='salta'
         updated['areas'][0]['nombre']='Contabilidad editada sintética'

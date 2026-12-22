@@ -150,6 +150,8 @@ def selected_regions(request):
     value = params.getlist("regions") if "regions" in params and hasattr(params, "getlist") else params.get("regions", request.session.get("region_scope", []))
     if isinstance(value, str):
         value = value.split(",") if value else []
+    if value == ['']:
+        value = []
     if not can_filter(request.user):
         if params.get("regions"):
             raise PermissionDenied("El filtro por región corresponde al rol Gerencia.")

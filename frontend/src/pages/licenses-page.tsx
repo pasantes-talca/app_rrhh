@@ -1,3 +1,4 @@
+import { SearchableSelect } from '../components/ui/searchable-select';
 import { SectionCompanyFilter } from "../components/common/section-company-filter";
 import { useNotificationFocus } from "../components/common/notification-focus";
 import { hasRole } from "../lib/roles";
@@ -53,7 +54,7 @@ export function LicensesPage() {
     {scope==="mine" && session.data && !session.data.employee_id && <p role="status" className="rounded-xl border p-4">RRHH debe vincular tu cuenta con tu ficha de empleado para solicitar licencias.</p>}
     {open && <article className="rounded-2xl border bg-white p-6 shadow-sm"><header className="mb-5 flex justify-between"><h2>Nueva solicitud</h2><Button variant="ghost" aria-label="Cerrar solicitud" onClick={()=>{setOpen(false);}}><X className="size-4"/></Button></header>
       <form className="grid gap-4 md:grid-cols-2" onSubmit={event=>{event.preventDefault();create.mutate();}}>
-        <label>Tipo<select required disabled={types.isPending||!availableTypes.length} value={typeId} onChange={event=>{setTypeId(Number(event.target.value));}} className="mt-2 w-full"><option value={0}>{types.isPending?"Cargando licencias…":"Seleccionar"}</option>{availableTypes.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+        <label>Tipo<SearchableSelect required disabled={types.isPending||!availableTypes.length} value={typeId} onChange={event=>{setTypeId(Number(event.target.value));}} className="mt-2 w-full"><option value={0}>{types.isPending?"Cargando licencias…":"Seleccionar"}</option>{availableTypes.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</SearchableSelect></label>
         <label>Cantidad de días<input required type="number" min="1" max={selected?.max_days_per_request??365} step="0.5" value={requestedDays} readOnly={Boolean(from&&to&&selected?.requested_days!=null)} onChange={event=>{setDays(event.target.value);}} className="mt-2 w-full"/></label>
         {types.isError && <p role="alert" className="md:col-span-2">{types.error.message} <Button type="button" variant="outline" onClick={()=>{void types.refetch();}}>Reintentar</Button></p>}
         {!types.isPending&&!types.isError&&!availableTypes.length&&<p role="status" className="rounded-xl border p-4 md:col-span-2">No hay tipos de licencia activos cargados. RRHH debe completar el catálogo de tipos de licencia.</p>}

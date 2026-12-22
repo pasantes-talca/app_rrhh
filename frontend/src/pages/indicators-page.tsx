@@ -1,3 +1,4 @@
+import { SearchableSelect } from '../components/ui/searchable-select';
 import { SectionCompanyFilter } from "../components/common/section-company-filter";
 import { useQuery } from "@tanstack/react-query";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -42,7 +43,7 @@ export function IndicatorsPage() {
     {(view === "absence" || view === "trend") && <div className="flex gap-3" role="group" aria-label="Detalle de ausentismo"><button type="button" className="rounded-xl border bg-white px-4 py-2 text-sm" aria-pressed={view === "absence"} onClick={()=>{setView("absence");}}>Resumen del período</button><button type="button" className="rounded-xl border bg-white px-4 py-2 text-sm" aria-pressed={view === "trend"} onClick={()=>{setView("trend");}}>Tendencia anual</button></div>}
     <div className="grid gap-3 rounded-2xl border bg-white p-4 sm:grid-cols-3">
       <label className="text-sm font-semibold">Año<input aria-label="Año" type="number" min={2000} max={2200} value={year} onChange={e => { const value = Number(e.target.value); if (value >= 2000 && value <= 2200) setYear(value); }} className="mt-2 w-full rounded-xl border p-3"/></label>
-      <label className="text-sm font-semibold">Mes<select aria-label="Mes" disabled={view === "trend"} value={month} onChange={e => { setMonth(Number(e.target.value)); }} className="mt-2 w-full rounded-xl border bg-white p-3"><option value={0}>Todo el año</option>{Array.from({ length: 12 }, (_, index) => <option key={index} value={index + 1}>{new Date(2026, index, 1).toLocaleDateString("es-AR", {month:"long"})}</option>)}</select></label>
+      <label className="text-sm font-semibold">Mes<SearchableSelect aria-label="Mes" disabled={view === "trend"} value={month} onChange={e => { setMonth(Number(e.target.value)); }} className="mt-2 w-full rounded-xl border bg-white p-3"><option value={0}>Todo el año</option>{Array.from({ length: 12 }, (_, index) => <option key={index} value={index + 1}>{new Date(2026, index, 1).toLocaleDateString("es-AR", {month:"long"})}</option>)}</SearchableSelect></label>
       <label className="text-sm font-semibold">Planta<input aria-label="Planta" disabled={view === "overtime"} value={plant} maxLength={150} placeholder={view === "overtime" ? "Usar los filtros de empresa y región" : "Todas las plantas"} onChange={e => { setPlant(e.target.value); }} className="mt-2 w-full rounded-xl border p-3"/></label>
     </div>
     {current.isLoading && <p role="status">Cargando indicadores…</p>}

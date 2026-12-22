@@ -15,6 +15,7 @@ from .models import OrganigramaVersion
 from .services import ORGANIGRAMA, LEGACY_ORGANIGRAMA, separate_mendoza_areas, validate_chart, chart_pdf
 from .salta import ORGANIGRAMA_SALTA
 from .references import ROOT, manifest, reference_view, same_chart, mendoza_diagram
+from .layout import layout_ids, saved_layout, update_layout
 
 
 SITES = {"mendoza": "Mendoza", "salta": "Salta"}
@@ -62,17 +63,18 @@ def _load(site="mendoza"):
     base = ORGANIGRAMA_SALTA if site == "salta" else ORGANIGRAMA
     initial = "initial-salta" if site == "salta" else "initial"
     chart=deepcopy(latest.contenido) if latest else deepcopy(base)
-    if site=='mendoza':
+    if site=='mendoza' and not chart.get('saved_layout'):
         chart=separate_mendoza_areas(chart)
     return (chart,
             latest.id if latest else initial, latest.publicado_en if latest else None, ready)
 
 
 def _view(chart, version, published, ready, user, query="", site="mendoza"):
-    def team_view(team):
-        result={"title":team[0],"members":team[1]}
+    ids=layout_ids(chart)
+    def team_view(team,path):
+        result={"title":team[0],"members":team[1],"layout_id":ids[path]}
         if len(team)>2 and team[2]:
-            result['children']=[team_view(child) for child in team[2]]
+            result['children']=[team_view(child,f'{path}-team-{i}') for i,child in enumerate(team[2])]
         return result
 
     def team_text(teams):
@@ -85,13 +87,13 @@ def _view(chart, version, published, ready, user, query="", site="mendoza"):
         for team in teams:
             yield from team['members']
             yield from members(team.get('children',[]))
-    areas = [{"name": area["nombre"], "color": area["color"], "icon": area["icono"],
+    areas = [{"name": area["nombre"], "color": area["color"], "icon": area["icono"],"layout_id":ids[f'area-{ai}'],
               "manager": {"title": area["responsable"][0], "name": area["responsable"][1]},
               'reports_to': area.get('reporta_a', 'operaciones'),
               'reporting_style': area.get('tipo_relacion', 'jerarquica'),
               **({'operations_link': area['vinculo_operaciones']} if 'vinculo_operaciones' in area else {}),
-              "teams": [team_view(team) for team in area["equipos"]]}
-             for area in chart["areas"]]
+              "teams": [team_view(team,f'area-{ai}-team-{ti}') for ti,team in enumerate(area["equipos"])]}
+             for ai,area in enumerate(chart["areas"])]
     leadership = [{"title": chart[key]["cargo"], "name": chart[key]["nombre"]}
                   for key in ("direccion", "operaciones")]
     people = {person["name"] for person in leadership}
@@ -108,7 +110,11 @@ def _view(chart, version, published, ready, user, query="", site="mendoza"):
     base = ORGANIGRAMA_SALTA if site == 'salta' else ORGANIGRAMA
     matches_reference = same_chart(chart, ORGANIGRAMA_SALTA if site=='salta' else LEGACY_ORGANIGRAMA)
     return {"leadership": leadership, "areas": areas, "total_people": len(people),
+            'layout_diagram':saved_layout(chart,site)['diagram'],
             'reference': reference_view(site, matches_reference),
+            # El archivo aportado sigue disponible aunque RRHH publique cambios.
+            # No confundir sus coordenadas con la jerarquía de esa revisión.
+            **({'reference_diagram': mendoza_diagram()} if site=='mendoza' else {}),
             **({'diagram': mendoza_diagram()} if site=='mendoza' and same_chart(chart,base) else {}),
             "site": site, "site_label": SITES[site],
             "sites": [{"value": key, "label": label} for key, label in SITES.items()],
@@ -128,7 +134,13 @@ def estructura(request):
         if request.data.get("version") != version:
             return Response({"detail": "organization_version_conflict"}, status=409)
         try:
-            chart = validate_chart(request.data.get("chart"))
+            previous=chart
+            payload=request.data.get("chart")
+            chart = validate_chart(payload)
+            chart['layout_ids']=layout_ids(chart,payload.get('layout_ids',{}))
+            # Never accept client geometry: derive it from the previous trusted
+            # revision and keep it in the same versioned JSON, without DDL.
+            chart['saved_layout']=update_layout(previous,chart,site)
         except (ValueError, TypeError, RecursionError) as error:
             raise ValidationError({"detail": str(error)}) from error
         published = timezone.now()
@@ -149,11 +161,19 @@ def descargar(request):
     if not _can_edit(request.user):
         raise PermissionDenied()
     site = _site(request)
+    layout = request.query_params.get('layout', 'published')
+    if layout not in ('source', 'published'):
+        raise ValidationError({'layout': 'Elegí la distribución del archivo o la versión publicada.'})
     chart, _, published, _ = _load(site)
     base = ORGANIGRAMA_SALTA if site == 'salta' else LEGACY_ORGANIGRAMA
-    if site=='mendoza' and same_chart(chart,ORGANIGRAMA):
+    if layout=='published' or chart.get('saved_layout'):
+        from .diagram import source_diagram_pdf
+        document=source_diagram_pdf(saved_layout(chart,site)['diagram'],SITES[site])
+    elif site=='mendoza' and (layout=='source' or same_chart(chart,ORGANIGRAMA)):
         from .diagram import source_diagram_pdf
         document=source_diagram_pdf(mendoza_diagram())
+    elif layout=='source':
+        document=(ROOT / f'{site}.pdf').open('rb')
     else:
         document = (ROOT / f'{site}.pdf').open('rb') if same_chart(chart, base) else chart_pdf(chart, published, SITES[site])
     response = FileResponse(document, content_type="application/pdf",

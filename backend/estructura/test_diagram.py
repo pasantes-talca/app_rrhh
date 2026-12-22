@@ -1,10 +1,11 @@
 from copy import deepcopy
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from django.utils import timezone
 from core.testing import OfflineTestCase
 from .models import OrganigramaVersion
 from .references import mendoza_diagram
+from .diagram import connector, source_diagram_pdf
 from .services import LEGACY_ORGANIGRAMA, ORGANIGRAMA, separate_mendoza_areas, validate_chart
 
 
@@ -70,8 +71,56 @@ class OrganizationDiagramTests(OfflineTestCase):
             publicado_por=self.hr.pk,publicado_en=timezone.now())
         data=self.client.get('/api/v1/organization?site=mendoza').json()
         self.assertNotIn('diagram',data)
+        self.assertEqual(data['reference_diagram'],mendoza_diagram())
         self.assertEqual(data['areas'][0]['name'],'Área publicada de prueba')
         salta=self.client.get('/api/v1/organization?site=salta').json()
         self.assertEqual(salta['version'],'initial-salta')
         self.assertNotIn('diagram',salta)
         self.assertIn('Adolfo Li',str(salta['areas']))
+        self.assertNotIn('reference_diagram',salta)
+
+    def test_drawio_text_keeps_titles_and_individual_names_without_merging_html_blocks(self):
+        nodes={node['id']:node for node in mendoza_diagram()['nodes']}
+        self.assertEqual(nodes['b4K4k2bPxyqR2nurqcy7-32']['title'],'Supervisores de Producción')
+        self.assertEqual(nodes['b4K4k2bPxyqR2nurqcy7-32']['members'],['Marcelo Paez','Jorge Sotelo','Juan Sevilla','Darío Azzolina'])
+        self.assertEqual(nodes['q83e9-orNUxtLjw2ndh3-12']['members'][:2],['Emiliano Calle','Fabián Cordoba'])
+        self.assertEqual(nodes['b4K4k2bPxyqR2nurqcy7-29']['title'],'Gerente Canal Supermercados')
+
+    def test_source_pdf_uses_exact_drawio_even_with_an_independent_published_revision(self):
+        custom=validate_chart(deepcopy(ORGANIGRAMA))
+        custom['areas'][0]['nombre']='Área publicada de prueba'
+        revision=OrganigramaVersion.objects.create(id='custom-pdf',anterior='initial',contenido=custom,
+            publicado_por=self.hr.pk,publicado_en=timezone.now())
+        self.login(self.hr)
+        with patch('estructura.diagram.source_diagram_pdf',wraps=source_diagram_pdf) as render:
+            response=self.client.get('/api/v1/organization/pdf?site=mendoza&layout=source')
+            self.assertEqual(response.status_code,200)
+            self.assertEqual(b''.join(response.streaming_content)[:4],b'%PDF')
+            render.assert_called_once_with(mendoza_diagram())
+        revision.refresh_from_db()
+        self.assertEqual(revision.contenido,custom)
+        self.assertEqual(self.client.get('/api/v1/organization/pdf?site=mendoza&layout=invalid').status_code,400)
+        self.login(self.owner)
+        self.assertEqual(self.client.get('/api/v1/organization/pdf?site=mendoza&layout=source').status_code,403)
+
+    def test_pdf_preserves_every_original_connection_and_its_arrow_style(self):
+        diagram=mendoza_diagram()
+        with patch('estructura.diagram.connector') as draw:
+            document=source_diagram_pdf(diagram)
+        self.assertEqual(document.getvalue()[:4],b'%PDF')
+        self.assertEqual(draw.call_count,len(diagram['edges']))
+        for call,edge in zip(draw.call_args_list,diagram['edges']):
+            self.assertEqual(call.args[1],[(x,diagram['height']-y) for x,y in edge['points']])
+            self.assertEqual(call.kwargs,{'dashed':edge['dashed'],'arrow':edge['arrow']})
+
+    def test_pdf_connector_draws_small_classic_tip_only_for_arrowed_relationships(self):
+        canvas=MagicMock()
+        connector(canvas,[(0,0),(0,20)])
+        self.assertEqual(canvas.drawPath.call_count,2)
+        self.assertEqual(canvas.drawPath.call_args.kwargs,{'fill':1,'stroke':0})
+        canvas.beginPath.return_value.lineTo.assert_any_call(0,20)
+        canvas.restoreState.assert_called_once()
+        canvas.reset_mock()
+        connector(canvas,[(0,0),(0,20),(0,20)],dashed=True,arrow=False)
+        canvas.setDash.assert_called_once_with(3,6)
+        self.assertEqual(canvas.drawPath.call_count,1)

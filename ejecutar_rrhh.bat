@@ -12,7 +12,7 @@ if not exist "frontend\dist\index.html" (
   exit /b 1
 )
 cd backend
-".venv\Scripts\python.exe" manage.py servir_rrhh --lan --settings=config.production
+".venv\Scripts\python.exe" manage.py servir_rrhh --lan --sync-trilay --settings=config.production
 set "RRHH_EXIT_CODE=%errorlevel%"
 if not "%RRHH_EXIT_CODE%"=="0" pause
 exit /b %RRHH_EXIT_CODE%

@@ -15,7 +15,7 @@ from usuarios.permissions import GestionPersonas
 from core.validation import query_int
 
 from licencias.models import EmpleadoLegacy
-from core.company_scope import assigned_employees, scoped_employees, can_view_unassigned
+from core.company_scope import assigned_employees, scoped_employees, can_view_unassigned, roster_filter, selected_company
 from core.access import require
 from core.audit import record
 from .serializers import EmpleadoAltaSerializer, EmpleadoDetalleSerializer, EmpleadoListaSerializer, catalog_context
@@ -43,7 +43,12 @@ def listar(request):
     # exclusiva de RRHH enviando manualmente el parámetro antiguo.
     if include_unassigned and not can_view_unassigned(request.user):
         raise PermissionDenied('Sólo RRHH puede consultar empleados sin empresa.')
-    queryset = (scoped_employees(request) if include_unassigned else assigned_employees(request)).order_by("nombre_apellido", "id")
+    # En la nómina completa de RRHH, «Todas» incluye también las fichas aún
+    # pendientes de empresa. No ampliar directorios globales ni otros roles.
+    companies = selected_company(request)
+    all_hr_roster = roster_filter(request) and can_view_unassigned(request.user) and not companies
+    includes_unassigned = include_unassigned or all_hr_roster or 'unassigned' in companies
+    queryset = (scoped_employees(request) if includes_unassigned else assigned_employees(request)).order_by("nombre_apellido", "id")
     state = request.query_params.get("state", "")
     if state:
         if state not in {"Activo", "Inactivo", "Baja"}:
@@ -66,6 +71,7 @@ def listar(request):
         "total": paginator.count,
         "page": page.number,
         "page_size": page_size,
+        "includes_unassigned": includes_unassigned,
     })
 
 

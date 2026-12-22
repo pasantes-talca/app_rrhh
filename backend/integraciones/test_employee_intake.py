@@ -27,6 +27,8 @@ class EmployeeIntakeTests(OfflineTestCase):
         self.assertEqual(employee.nombre_apellido, 'Nueva Persona')
         self.assertEqual(employee.fecha_ingreso, date(2026, 12, 3))
         self.assertEqual(employee.genero, 'Femenino')
+        self.assertEqual(employee.nombre, 'Persona')
+        self.assertEqual(employee.apellido, 'Nueva')
         self.assertIsNone(employee.empresa_id)
         self.assertIsNone(employee.supervisor_id)
         self.assertEqual(Usuario.objects.count(), 3)
@@ -41,7 +43,7 @@ class EmployeeIntakeTests(OfflineTestCase):
         result, links = intake_new_employees([self.record(nombre='No reemplazar')])
         employee.refresh_from_db()
         self.assertEqual(result['fichas_ya_existentes'], 1)
-        self.assertEqual(links, {})
+        self.assertEqual(links, {8001: employee.pk})
         self.assertEqual(employee.nombre_apellido, 'Dato corregido por RRHH')
         self.assertEqual(employee.estado, 'Baja')
 
@@ -95,3 +97,11 @@ class EmployeeIntakeTests(OfflineTestCase):
     def test_end_date_marks_employee_baja_without_activating_them(self):
         _, links = intake_new_employees([self.record(fecha_egreso=date(2020, 1, 1))])
         self.assertEqual(EmpleadoLegacy.objects.get(pk=links[8001]).estado, 'Baja')
+
+    def test_existing_document_with_another_persons_legajo_is_not_linked(self):
+        self.employee.dni='31234567'
+        self.employee.save()
+        result,links=intake_new_employees([self.record(numero_legajo=self.other_employee.legajo)])
+        self.assertEqual(result['fichas_para_revision'],1)
+        self.assertEqual(links,{})
+        self.assertEqual(EmpleadoLegacy.objects.count(),2)

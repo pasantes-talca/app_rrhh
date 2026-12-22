@@ -37,6 +37,32 @@ class Command(BaseCommand):
 
     def add_arguments(self,parser):
         parser.add_argument('--lan',action='store_true',help='Habilitar también la IP privada interna:5000 (HTTP, sin cifrado).')
+        parser.add_argument('--sync-trilay',action='store_true',help='Iniciar además el worker de altas si TRILAY_SYNC_ENABLED está habilitado.')
+
+    def start_trilay_worker(self, enabled):
+        if not enabled:
+            return None
+        if getattr(settings,'OFFLINE_TESTING',False):
+            raise CommandError('No se inicia el worker corporativo desde pruebas aisladas.')
+        from config.settings import env
+        if not env.bool('TRILAY_SYNC_ENABLED',default=False):
+            self.stdout.write('Trilay: sincronización desactivada en la configuración; no se inició el worker.')
+            return None
+        required=('TRILAY_SQLSERVER_HOST','TRILAY_SQLSERVER_DATABASE','TRILAY_SQLSERVER_USER',
+                  'TRILAY_SQLSERVER_PASSWORD','TRILAY_NEW_USER_PASSWORD')
+        if any(not env(key,default='') for key in required):
+            self.stderr.write('Trilay: falta configuración de conexión o contraseña temporal; el portal continúa sin sincronización.')
+            return None
+        child_env={**os.environ,'DJANGO_SETTINGS_MODULE':'config.production','PYTHONUNBUFFERED':'1'}
+        child_env.pop('TALCA_LAN_HTTP_ENABLED',None)
+        try:
+            worker=subprocess.Popen([sys.executable,str(settings.BASE_DIR/'manage.py'),'sync_trilay',
+                '--apply','--worker','--settings=config.production'],cwd=settings.BASE_DIR,env=child_env)
+        except OSError:
+            self.stderr.write('Trilay: no se pudo iniciar el worker; el portal continúa sin sincronización.')
+            return None
+        self.stdout.write('Trilay: worker de altas iniciado. Consulta inicial y luego cada hora como mínimo; Ctrl+C también lo detiene.')
+        return worker
 
     def handle(self,*args,**options):
         if settings.SETTINGS_MODULE!='config.production':
@@ -49,9 +75,13 @@ class Command(BaseCommand):
             raise CommandError('Instalá las dependencias de backend/requirements.txt.') from None
         if not options['lan']:
             self.stdout.write('React + Django en 127.0.0.1:5000, detrás de Cloudflare/HTTPS. Ctrl+C para detener.')
-            serve(get_wsgi_application(),listen='127.0.0.1:5000',threads=4,trusted_proxy='127.0.0.1',
-                  trusted_proxy_count=1,trusted_proxy_headers={'x-forwarded-proto'},clear_untrusted_proxy_headers=True,
-                  max_request_body_size=25*1024*1024,channel_timeout=60)
+            sync=self.start_trilay_worker(options['sync_trilay'])
+            try:
+                serve(get_wsgi_application(),listen='127.0.0.1:5000',threads=4,trusted_proxy='127.0.0.1',
+                      trusted_proxy_count=1,trusted_proxy_headers={'x-forwarded-proto'},clear_untrusted_proxy_headers=True,
+                      max_request_body_size=25*1024*1024,channel_timeout=60)
+            finally:
+                stop_workers([sync] if sync else [])
             return
         host,networks=lan_access(getattr(settings,'LAN_HTTP_HOST','10.242.4.13'),
             getattr(settings,'LAN_HTTP_ALLOWED_NETWORKS',None))
@@ -66,6 +96,7 @@ class Command(BaseCommand):
         self.stdout.write(f'Iniciando {settings.PUBLIC_ORIGIN} mediante 127.0.0.1:5000 y http://{host}:5000.')
         self.stdout.write('HTTP interno sin cifrado. Redes autorizadas: '+', '.join(networks)+'. Ctrl+C detiene ambas entradas.')
         workers=[]
+        sync=None
         try:
             for public,address in ((True,'127.0.0.1'),(False,host)):
                 child_env={**os.environ,'DJANGO_SETTINGS_MODULE':'config.production' if public else 'config.production_lan','PYTHONUNBUFFERED':'1'}
@@ -74,13 +105,17 @@ class Command(BaseCommand):
                 else:
                     child_env.pop('TALCA_LAN_HTTP_ENABLED',None)
                 workers.append(subprocess.Popen(worker_command(address,public),cwd=settings.BASE_DIR,env=child_env))
+            sync=self.start_trilay_worker(options['sync_trilay'])
             while True:
                 if any(worker.poll() is not None for worker in workers):
                     raise CommandError('Una de las entradas terminó. Revisá el error anterior; se cierran únicamente los procesos de este arranque para no dejar una ejecución parcial.')
+                if sync is not None and sync.poll() is not None:
+                    self.stderr.write('El worker de Trilay se detuvo. Revisá su configuración; el portal sigue disponible.')
+                    sync=None
                 time.sleep(.5)
         except KeyboardInterrupt:
             self.stdout.write('\nDeteniendo RRHH…')
         except OSError:
             raise CommandError('No se pudo iniciar uno de los procesos de RRHH. Revisá Python y Waitress.') from None
         finally:
-            stop_workers(workers)
+            stop_workers([*workers,*([sync] if sync else [])])

@@ -2,6 +2,95 @@
 
 Sistema interno de Recursos Humanos de TALCA.
 
+## Nómina completa de RRHH: fichas sin empresa — 22/12/2026
+
+En Nómina, «Todas las empresas» incluye también las fichas sin empresa para
+RRHH autorizado, de modo que un alta sin empresa no desaparezca al buscarla por
+nombre o DNI. «Sin empresa» sigue siendo una opción del desplegable, combinable
+con otras empresas. Elegir una empresa concreta, plaza o estado conserva esos
+filtros. Esto sólo afecta al contexto `roster`: no amplía el directorio global,
+el inicio, Administración sin RRHH, Gerencia sola ni cuentas nominalmente
+restringidas. No asigna empresas ficticias ni crea registros o cuentas nuevas.
+Los errores de DNI/CUIL/legajo duplicados indican revisar la ficha existente,
+sin mostrar nombres internos del modelo. No requiere migración de BD.
+
+## Altas automáticas de Trilay — 22/12/2026
+
+`ejecutar_rrhh.bat` inicia las dos entradas web y un único worker de sincronización
+cuando `TRILAY_SYNC_ENABLED=true` y están configuradas las variables privadas
+`TRILAY_SQLSERVER_*` y `TRILAY_NEW_USER_PASSWORD`. Hace la consulta inicial y luego
+cada hora como mínimo. No instala un servicio de Windows: al cerrar el lanzador
+se detienen sus procesos. Una falla del worker no detiene el portal.
+
+Para cada ID **nuevo** en la réplica, el proceso crea o reutiliza una ficha de
+`rrhh.empleados` por identidad comprobada y vincula la cuenta de `rrhh.usuarios`
+con esa ficha y con `rrhh.empleados_trilay`. El nombre de acceso es `codUsuario`
+(con las excepciones locales existentes), rol Empleado y contraseña temporal
+configurada, con cambio obligatorio. Nunca copia contraseñas de Trilay ni
+restablece contraseñas, roles o estados de las cuentas existentes.
+
+Según lo confirmado por RRHH, las altas nuevas quedan **sin empresa y sin plaza**,
+sin inferirlas del domicilio o la jerarquía. Se consultan en Nómina → empresas →
+Sin empresa (solo RRHH), hasta su clasificación. La lista abierta de Nómina se
+actualiza cada minuto; esto no cambia la consulta horaria a Trilay. No se conceden
+cuentas nuevas a bajas, inactivos ni personal identificado como consultora.
+Conflictos de DNI/CUIL/legajo, cuentas duplicadas o identidades sin ficha quedan
+en los contadores de revisión, sin crear cuentas huérfanas o fusionar personas.
+No se reimportan las fichas históricas excluidas ni se modifican datos en SQL Server.
+
+Cada incorporación nueva con ficha comprobada genera un aviso interno a las
+cuentas activas de RRHH y Administración autorizadas a consultar esa ficha,
+incluidos roles adicionales. Informa nombre, DNI/CUIL, legajo, fecha de ingreso,
+contacto, estado, empresa/plaza pendientes y usuario vinculado; nunca contraseñas
+ni datos bancarios o de salud. El aviso abre la ficha sin heredar filtros de
+presentación, pero conserva el alcance obligatorio y los permisos de la cuenta.
+Se revalidan al consultar/abrir notificaciones; no se envía a Gerencia sola,
+cuentas inactivas o destinatarios nominalmente restringidos fuera de su alcance.
+Las ejecuciones repetidas no reenvían el mismo aviso. Ficha, cuenta y aviso se
+confirman juntos en la transacción; una simulación no notifica y un fallo no
+anuncia altas que no se guardaron. No requiere nuevas tablas ni migraciones.
+
+Se verificó el circuito con datos sintéticos. Esta modificación no ejecutó una
+sincronización ni creó cuentas en la BD corporativa. Para activarla en el servidor,
+actualizar el proyecto y arrancar el nuevo `ejecutar_rrhh.bat`; no ejecutar además
+otro worker o el sincronizador Flask antiguo.
+
+## Organigramas: editar sin redistribuir el esquema — 22/12/2026
+
+Cada versión conserva la geometría en `contenido.saved_layout` y las identidades
+de áreas/ramas en `contenido.layout_ids`. Modificar nombres, cargos o integrantes
+actualiza los cuadros existentes sin recalcular sus posiciones ni conexiones.
+El esquema muestra siempre los datos publicados, no un documento original viejo.
+Mendoza parte de los 45 cuadros y 46 conexiones del Draw.io; Salta conserva su
+árbol independiente. Las revisiones antiguas sin geometría se adaptan en lectura,
+sin reemplazarlas ni cambiar empleados o supervisores.
+
+Reordenar una lista no cambia las posiciones de los cuadros. Una rama nueva se
+ubica en espacio libre a la derecha sin desplazar las anteriores; se puede
+recorrer con zoom y barras. Cambiar expresamente una dependencia reemplaza su
+conector, evitando atravesar cuadros, sin redistribuir el resto. El PDF publicado
+usa la misma geometría y los textos vigentes. Los textos largos se ajustan al
+cuadro para mantener sus puntos de conexión. Las posiciones no provienen del
+cliente: el backend las deriva de la versión anterior y mantiene los controles
+de permisos y conflictos de publicación.
+
+Para desplegar: actualizar el código, compilar `frontend` con `npm.cmd run build`
+y reiniciar el backend. No requiere migraciones de BD.
+
+## Organigrama: lectura de JSON histórico — 22/12/2026
+
+El error 500 `the JSON object must be str, bytes or bytearray, not dict` al
+consultar `/api/v1/organization` ocurre cuando PostgreSQL devuelve `contenido`
+ya decodificado desde una columna JSON histórica. El modelo del organigrama usa
+ahora `LegacyJSONField`, compatible con objetos ya decodificados y con el texto
+JSON de JSONB/SQLite. Se conserva el cast usado para filtrar las versiones por sede.
+No requiere migración, ALTER TABLE ni reemplazar el organigrama guardado.
+
+Publicar el código actualizado y reiniciar el backend con el lanzador habitual.
+Los errores 403 de sesión/acceso son independientes: volver a ingresar y, si
+persisten, revisar la respuesta del servidor; no desactivar los controles de acceso
+ni la política CSP para intentar corregir un error del organigrama.
+
 ## Columna numero_tarjeta retirada de empleados — 22/12/2026
 
 La BD corporativa ya no contiene `rrhh.empleados.numero_tarjeta` por decisión
@@ -765,8 +854,9 @@ sobre una base en uso ni eliminar filas para volver atrás.
 
 ### Mantener las altas de Trilay actualizadas en el servidor
 
-Actualizar el código y el `.env` privado del servidor. Desde `backend`, en una
-terminal PowerShell adicional que debe permanecer abierta:
+El lanzador actualizado `ejecutar_rrhh.bat` lo inicia automáticamente si está
+habilitado y configurado. Como alternativa, sin usar ese arranque automático,
+desde `backend` en una terminal PowerShell adicional que debe permanecer abierta:
 
 ```powershell
 .\.venv\Scripts\python.exe manage.py sync_trilay --apply --worker
@@ -778,13 +868,14 @@ SQL Server. No ejecutar simultáneamente un worker Flask antiguo. El renombrado
 conserva consultas antiguas, pero los upserts con `ON CONFLICT` requieren el código
 actualizado y la tabla física nueva. Para servicio permanente o inicio con Windows,
 configurar ese mismo comando en el servidor con Sistemas. Esta sesión no instaló
-ni activó tareas o servicios en el servidor; iniciar el frontend/backend no inicia
-automáticamente la sincronización.
+ni activó tareas o servicios en el servidor. `runserver`, Vite y Waitress directos
+no inician el worker; el lanzador lo hace mediante `servir_rrhh --sync-trilay`.
 
 El worker también crea una ficha en `rrhh.empleados` para cada ID de Trilay
 **nuevo en la réplica**. No vuelve a cargar los registros históricos excluidos
 del Excel ni sobrescribe fichas existentes, bajas o correcciones de RRHH. El DNI
-se comprueba sin puntos/separadores. Si ya existe, no duplica la persona; si
+se comprueba sin puntos/separadores. Si ya existe y no hay contradicciones, se
+vincula sin duplicar ni sobrescribir la persona; si
 faltan nombre/DNI o hay un conflicto de legajo/CUIL, informa cantidades en
 `fichas_para_revision` y no inventa datos. Esos casos requieren revisión de RRHH;
 corregir posteriormente una ficha ya existente en la réplica no dispara un alta.

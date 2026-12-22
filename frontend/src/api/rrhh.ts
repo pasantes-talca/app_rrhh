@@ -38,6 +38,7 @@ const loginSchema = z.object({ user: userSchema, csrf_token: z.string() });
 const employeePageSchema = z.object({
   items: z.array(z.object({ id: z.number(), estado: z.string().nullable(), employee_number: z.string().nullable(), display_name: z.string(), company: z.string().nullable(), sector: z.string().nullable(), position: z.string().nullable(), photo_url: z.string().nullable().optional() })),
   total: z.number(), page: z.number(), page_size: z.number(),
+  includes_unassigned: z.boolean().optional(),
 });
 export type EmployeePage = z.infer<typeof employeePageSchema>;
 const employeeDetailSchema = z.object({ id:z.number(), estado:z.string().nullable(), numero_legajo:z.string().nullable(), numero_documento:z.string().nullable(), nombre:z.string().nullable(), apellido:z.string().nullable(), nombre_completo:z.string().nullable(), empresa:z.string().nullable(), sector:z.string().nullable(), puesto:z.string().nullable(), fecha_ingreso:z.string().nullable(), correo:z.string().nullable(), telefono:z.string().nullable(), fecha_nacimiento:z.string().nullable(), sexo:z.string().nullable(), domicilio:z.string().nullable(), provincia:z.string().nullable(), codigo_postal:z.string().nullable(), cuil:z.string().nullable(), licencia_conducir:z.string().nullable() });
@@ -107,18 +108,21 @@ const leaveTypeSchema = z.object({
 }); export type LeaveType = z.infer<typeof leaveTypeSchema>;
 const leaveSchema = z.object({ id: z.number(), employee_id: z.number(), employee_name: z.string(), type_id: z.number(), type_name: z.string(), date_from: z.string(), date_to: z.string(), days: z.coerce.number().nullable(), reason: z.string().nullable(), status: z.string(), supervisor_status: z.string(), hr_observation: z.string().nullable(), supervisor_observation: z.string().nullable(), has_attachment: z.boolean(), created_at: z.string(), can_supervisor_resolve:z.boolean().optional(), can_hr_resolve:z.boolean().optional() }); export type Leave = z.infer<typeof leaveSchema>;
 const organizationPersonSchema = z.object({ title: z.string(), name: z.string() });
-export type OrganizationTeam = {title:string;members:string[];children?:OrganizationTeam[] | undefined};
-const organizationTeamSchema: z.ZodType<OrganizationTeam> = z.lazy(()=>z.object({ title: z.string(), members: z.array(z.string()), children:z.array(organizationTeamSchema).optional() }));
+export type OrganizationTeam = {title:string;members:string[];layout_id?:string | undefined;children?:OrganizationTeam[] | undefined};
+const organizationTeamSchema: z.ZodType<OrganizationTeam> = z.lazy(()=>z.object({ title: z.string(), members: z.array(z.string()), layout_id:z.string().optional(), children:z.array(organizationTeamSchema).optional() }));
+const organizationDiagramSchema = z.object({source:z.string(),sha256:z.string(),width:z.number().positive(),height:z.number().positive(),focus_id:z.string(),
+  nodes:z.array(z.object({id:z.string(),title:z.string(),members:z.array(z.string()),x:z.number(),y:z.number(),width:z.number().positive(),height:z.number().positive()})),
+  edges:z.array(z.object({id:z.string(),source:z.string().nullable(),target:z.string().nullable(),points:z.array(z.tuple([z.number(),z.number()])),dashed:z.boolean(),arrow:z.boolean()}))});
 const organizationSchema = z.object({
   site: z.enum(["mendoza", "salta"]), site_label: z.string(),
   sites: z.array(z.object({value:z.enum(["mendoza", "salta"]),label:z.string()})),
   updated_at: z.string(), version: z.string(), can_edit: z.boolean(), editor_ready: z.boolean(),
   leadership: z.array(organizationPersonSchema),
-  areas: z.array(z.object({ name: z.string(), color: z.string(), icon: z.string(), manager: organizationPersonSchema, teams: z.array(organizationTeamSchema), reports_to:z.enum(['direccion','operaciones']).optional(), reporting_style:z.enum(['jerarquica','funcional']).optional(), operations_link:z.array(z.number().int().nonnegative()).optional() })),
+  areas: z.array(z.object({ name: z.string(), color: z.string(), icon: z.string(), layout_id:z.string().optional(), manager: organizationPersonSchema, teams: z.array(organizationTeamSchema), reports_to:z.enum(['direccion','operaciones']).optional(), reporting_style:z.enum(['jerarquica','funcional']).optional(), operations_link:z.array(z.number().int().nonnegative()).optional() })),
   reference:z.object({filename:z.string(),sha256:z.string(),matches_current:z.boolean(),pages:z.array(z.object({title:z.string(),url:z.string(),width:z.number(),height:z.number()}))}).optional(),
-  diagram:z.object({source:z.string(),sha256:z.string(),width:z.number().positive(),height:z.number().positive(),focus_id:z.string(),
-    nodes:z.array(z.object({id:z.string(),title:z.string(),members:z.array(z.string()),x:z.number(),y:z.number(),width:z.number().positive(),height:z.number().positive()})),
-    edges:z.array(z.object({id:z.string(),source:z.string().nullable(),target:z.string().nullable(),points:z.array(z.tuple([z.number(),z.number()])),dashed:z.boolean(),arrow:z.boolean()}))}).optional(),
+  diagram:organizationDiagramSchema.optional(),
+  reference_diagram:organizationDiagramSchema.optional(),
+  layout_diagram:organizationDiagramSchema.optional(),
   total_people: z.number(),
 });
 export type Organization = z.infer<typeof organizationSchema>;
@@ -218,7 +222,7 @@ export async function listEmployees(query = "", page = 1, state = "", filters?:R
 
 export async function getEmployee(id: number, company?: string): Promise<EmployeeDetail> {
   // El alta abre la ficha creada sin los filtros de consulta de la pantalla anterior.
-  const response = await request(`/api/v1/employees/${String(id)}${company === undefined ? "" : "?" + new URLSearchParams(company === "" ? { company, plaza: "" } : { company }).toString()}`);
+  const response = await request(`/api/v1/employees/${String(id)}${company === undefined ? "" : "?" + new URLSearchParams(company === "" ? { company, plaza: "", regions: "", plazas: "" } : { company }).toString()}`);
   if (!response.ok) throw new Error(response.status === 404 ? "Empleado no encontrado" : "No fue posible cargar la ficha");
   return employeeDetailSchema.parse(await response.json());
 }

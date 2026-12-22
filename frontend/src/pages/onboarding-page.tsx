@@ -1,3 +1,4 @@
+import { SearchableSelect } from '../components/ui/searchable-select';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import { getCurrentUser } from '../api/rrhh';
@@ -17,7 +18,7 @@ export function OnboardingPage() {
   const canManage=hasRole(session.data,'recursos_humanos','administrador');
   return <section className="mx-auto max-w-6xl space-y-6"><header><p className="eyebrow">INCORPORACIÓN Y DOCUMENTACIÓN</p><h1 className="text-3xl font-black">{manage?'Seguimiento de legajos':'Mi legajo de ingreso'}</h1><p className="mt-2 text-neutral-500">Datos personales, formularios, declaraciones juradas y documentos requeridos por RRHH.</p></header>
     {canManage&&<nav aria-label="Vistas de legajo" className="flex flex-wrap gap-2"><Button variant={!manage?'default':'outline'} onClick={()=>{setParams({});}}>Mi legajo</Button><Button variant={manage?'default':'outline'} onClick={()=>{setParams({vista:'gestion'});}}>Gestión de RRHH</Button><Button variant="outline" asChild><Link to="/requisitos-legajo">Configurar requisitos</Link></Button></nav>}
-    {manage&&<><SectionCompanyFilter/><label className="block rounded-2xl border bg-white p-5 font-semibold">Empleado<select aria-label="Empleado del legajo" value={id??''} onChange={e=>{setParams({vista:'gestion',empleado:e.target.value});}} className="mt-2 w-full rounded-xl border p-3"><option value="">Seleccionar persona</option>{catalogs.data?.people.map(p=><option key={p.id} value={p.id}>{p.nombre_apellido}</option>)}</select></label></>}
+    {manage&&<><SectionCompanyFilter/><label className="block rounded-2xl border bg-white p-5 font-semibold">Empleado<SearchableSelect aria-label="Empleado del legajo" value={id??''} onChange={e=>{setParams({vista:'gestion',empleado:e.target.value});}} className="mt-2 w-full rounded-xl border p-3"><option value="">Seleccionar persona</option>{catalogs.data?.people.map(p=><option key={p.id} value={p.id}>{p.nombre_apellido}</option>)}</SearchableSelect></label></>}
     {[result,catalogs].filter(q=>q.isError).map((q,i)=><p key={i} role="alert" className="rounded-xl border p-4 text-talca-600">{q.error.message}</p>)}
     {!manage&&!session.data?.employee_id&&<p>RRHH debe vincular tu cuenta con tu ficha para presentar el legajo.</p>}
     {id&&result.isPending&&<p role="status">Cargando legajo…</p>}

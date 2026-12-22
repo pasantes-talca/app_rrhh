@@ -1,6 +1,7 @@
 from collections.abc import Mapping
 from hashlib import sha256
 from rest_framework import serializers
+from rest_framework.validators import UniqueValidator
 
 from licencias.models import EmpleadoLegacy
 from perfil.models import Empresa, Sector, Puesto, Jornada
@@ -69,6 +70,14 @@ class EmpleadoDetalleSerializer(EmpleadoListaSerializer):
 class EmpleadoAltaSerializer(serializers.ModelSerializer):
     correo = serializers.EmailField(max_length=150, required=False, allow_null=True, allow_blank=True)
     estado = serializers.ChoiceField(choices=["Activo", "Inactivo", "Baja"], default="Activo")
+
+    def get_fields(self):
+        fields = super().get_fields()
+        for name, label in [('dni', 'DNI'), ('cuil', 'CUIL'), ('legajo', 'legajo')]:
+            for validator in fields[name].validators:
+                if isinstance(validator, UniqueValidator):
+                    validator.message = f'Ya existe un empleado con ese {label}. Revisá su ficha en Nómina; no hace falta registrarlo nuevamente.'
+        return fields
 
     class Meta:
         model = EmpleadoLegacy

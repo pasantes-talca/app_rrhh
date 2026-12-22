@@ -1,3 +1,4 @@
+import { SearchableSelect } from '../components/ui/searchable-select';
 import { useSearchParams } from "react-router-dom";
 import { useNotificationFocus } from "../components/common/notification-focus";
 import { downloadVacationCertificate } from "../api/workflows";
@@ -73,7 +74,7 @@ export function VacationsPage() {
     </nav>}
     {scope === "all" && canFilterCompany && <CompanyFilter/>}
     {focus.notice}
-    {scope === "all" && canManage && <article className="rounded-2xl border bg-white p-5 shadow-sm"><label className="block text-sm font-semibold">Consultar saldo de un empleado<select className="mt-2 w-full" value={employeeId} onChange={event => { setEmployeeId(Number(event.target.value)); }}><option value={0}>Todos: seleccionar una persona para ver su saldo</option>{people.data?.map(person => <option key={person.id} value={person.id}>{person.name}{person.employee_number ? " · " + person.employee_number : ""}</option>)}</select></label><p className="mt-2 text-sm text-neutral-500">El calendario muestra el equipo. La selección filtra el saldo y las solicitudes; se respeta el filtro de empresa.</p>{people.isError && <p role="alert">{people.error.message}</p>}</article>}
+    {scope === "all" && canManage && <article className="rounded-2xl border bg-white p-5 shadow-sm"><label className="block text-sm font-semibold">Consultar saldo de un empleado<SearchableSelect className="mt-2 w-full" value={employeeId} onChange={event => { setEmployeeId(Number(event.target.value)); }}><option value={0}>Todos: seleccionar una persona para ver su saldo</option>{people.data?.map(person => <option key={person.id} value={person.id}>{person.name}{person.employee_number ? " · " + person.employee_number : ""}</option>)}</SearchableSelect></label><p className="mt-2 text-sm text-neutral-500">El calendario muestra el equipo. La selección filtra el saldo y las solicitudes; se respeta el filtro de empresa.</p>{people.isError && <p role="alert">{people.error.message}</p>}</article>}
     {scope === "mine" && session.data && !session.data.employee_id && <p role="status" className="rounded-xl border p-4">RRHH debe vincular tu cuenta con tu ficha de empleado para solicitar vacaciones. Si tenés saldo histórico vinculado, podés consultarlo aquí.</p>}
     {open && <article className="rounded-2xl border bg-white p-6 shadow-sm"><h2 className="mb-4 font-black">Solicitar mis vacaciones</h2><form className="grid gap-4 sm:grid-cols-2" onSubmit={event => { event.preventDefault(); create.mutate(); }}>
       <label>Desde<input required type="date" className="mt-2 w-full" value={from} onChange={event => { setFrom(event.target.value); }}/></label>

@@ -27,13 +27,13 @@ class RosterFilterTests(OfflineTestCase):
         data=self.client.get('/api/v1/company-scope?filter_context=roster').json()
         self.assertIn({'value':'unassigned','label':'Sin empresa'},data['companies'])
         self.assertIn({'value':'salta','label':'Salta'},data['plazas'])
-        self.assertEqual(self.rows(),{self.employee.pk})
+        self.assertEqual(self.rows(),{self.employee.pk,self.other_employee.pk})
         self.assertEqual(self.rows('&company=unassigned'),{self.other_employee.pk})
         combined=f'&companies={self.company.pk}&companies=unassigned'
         self.assertEqual(self.rows(combined),{self.employee.pk,self.other_employee.pk})
         self.assertEqual(self.rows(combined+'&plazas=salta&state=Inactivo'),{self.other_employee.pk})
         self.assertEqual(self.rows(combined+'&state=Activo'),{self.employee.pk})
-        self.assertEqual(self.rows('&company=&plazas='),{self.employee.pk})
+        self.assertEqual(self.rows('&company=&plazas='),{self.employee.pk,self.other_employee.pk})
 
     def test_roster_selection_does_not_read_or_modify_global_session(self):
         UsuarioRol.objects.create(usuario=self.hr,rol=self.roles['gerencia'],creado_en=timezone.now())
@@ -66,6 +66,8 @@ class RosterFilterTests(OfflineTestCase):
         self.assertEqual(response.status_code,200)
         self.assertNotIn('unassigned',[item['value'] for item in response.json()['companies']])
         self.assertEqual(self.client.get('/api/v1/employees?filter_context=roster&company=unassigned').status_code,400)
+        self.assertEqual(self.rows(), {self.employee.pk})
+        self.assertFalse(self.client.get('/api/v1/employees?filter_context=roster').json()['includes_unassigned'])
 
     def test_admin_without_hr_cannot_see_unassigned_option_or_bypass_with_old_parameter(self):
         admin = self.make_user('admin-roster', 'administrador')
@@ -75,6 +77,7 @@ class RosterFilterTests(OfflineTestCase):
         self.assertNotIn('unassigned', [row['value'] for row in response.json()['companies']])
         self.assertNotIn('salta', [row['value'] for row in response.json()['plazas']])
         self.assertEqual(self.rows(), {self.employee.pk})
+        self.assertFalse(self.client.get('/api/v1/employees?filter_context=roster').json()['includes_unassigned'])
         self.assertEqual(self.client.get('/api/v1/employees?filter_context=roster&company=unassigned').status_code, 400)
         self.assertEqual(self.client.get('/api/v1/employees?include_unassigned=true').status_code, 403)
 
@@ -85,6 +88,22 @@ class RosterFilterTests(OfflineTestCase):
         response = self.client.get('/api/v1/company-scope?filter_context=roster')
         self.assertIn('unassigned', [row['value'] for row in response.json()['companies']])
         self.assertEqual(self.rows('&company=unassigned'), {self.other_employee.pk})
+        self.assertEqual(self.rows(), {self.employee.pk, self.other_employee.pk})
+
+    def test_default_inclusion_only_applies_to_hr_roster_not_global_directory_or_other_roles(self):
+        self.assertEqual(self.rows(), {self.employee.pk, self.other_employee.pk})
+        self.assertEqual([r['id'] for r in self.client.get('/api/v1/employees').json()['items']], [self.employee.pk])
+        self.assertFalse(self.client.get('/api/v1/employees').json()['includes_unassigned'])
+        for user in [self.owner, self.make_user('gerente-default', 'gerencia')]:
+            self.login(user)
+            response = self.client.get('/api/v1/employees?filter_context=roster')
+            if user == self.owner:
+                self.assertEqual(response.status_code, 403)
+                continue
+            self.assertEqual(response.status_code, 200)
+            data = response.json()
+            self.assertNotIn(self.other_employee.pk, [r['id'] for r in data['items']])
+            self.assertFalse(data['includes_unassigned'])
 
     def test_non_hr_and_limited_hr_cannot_use_legacy_inclusion_to_expand_scope(self):
         for user in [self.owner, self.make_user('gerente-legacy', 'gerencia'), self.make_user('salonso', 'recursos_humanos')]:

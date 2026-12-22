@@ -7,7 +7,23 @@ function editableTeam(team:OrganizationTeam):ChartTeam {
 }
 
 export function editableChart(value: Organization) {
+  // Identities travel with the object when a branch is moved or reordered.
+  // A new branch gets a fresh identity instead of inheriting an index's slot.
+  const layoutIds:Record<string,string>={direction:'direction',operations:'operations'};
+  const identifyTeams=(teams:OrganizationTeam[],prefix:string)=>{
+    teams.forEach((team,index)=>{
+      const path=`${prefix}-team-${String(index)}`;
+      layoutIds[path]=team.layout_id??`new-${crypto.randomUUID()}`;
+      identifyTeams(team.children??[],path);
+    });
+  };
+  value.areas.forEach((area,index)=>{
+    const path=`area-${String(index)}`;
+    layoutIds[path]=area.layout_id??`new-${crypto.randomUUID()}`;
+    identifyTeams(area.teams,path);
+  });
   return {
+    layout_ids:layoutIds,
     direccion: { cargo: value.leadership[0]?.title ?? "", nombre: value.leadership[0]?.name ?? "" },
     operaciones: { cargo: value.leadership[1]?.title ?? "", nombre: value.leadership[1]?.name ?? "" },
     areas: value.areas.map(area => ({

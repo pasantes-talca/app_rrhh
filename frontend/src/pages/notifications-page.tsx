@@ -13,7 +13,7 @@ export function NotificationsPage() {
   const read=useMutation({mutationFn:readNotification,onSuccess:()=>{void refresh();}});
   const all=useMutation({mutationFn:readAllNotifications,onSuccess:()=>{void refresh();}});
   return <section className="mx-auto max-w-5xl space-y-7">
-    <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="mb-2 text-xs font-black uppercase tracking-[.2em] text-talca-500">Mi cuenta</p><h1 className="text-3xl font-black">Notificaciones</h1><p className="mt-2 text-neutral-500">Abrí un aviso para consultar su documento o solicitud.</p></div><Button variant="outline" disabled={all.isPending} onClick={()=>{all.mutate();}}><CheckCheck className="size-4"/>Marcar todas leídas</Button></header>
+    <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="mb-2 text-xs font-black uppercase tracking-[.2em] text-talca-500">Mi cuenta</p><h1 className="text-3xl font-black">Notificaciones</h1><p className="mt-2 text-neutral-500">Abrí un aviso para consultar la ficha del empleado, documento o solicitud.</p></div><Button variant="outline" disabled={all.isPending} onClick={()=>{all.mutate();}}><CheckCheck className="size-4"/>Marcar todas leídas</Button></header>
     {result.isPending && <p role="status">Cargando notificaciones…</p>}
     {[result,read,all].filter(item=>item.isError).map((item,index)=><p key={index} role="alert" className="text-talca-600">{item.error.message}</p>)}
     {message && <p role="status" className="rounded-xl border p-4 text-sm">{message}</p>}

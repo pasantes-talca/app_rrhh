@@ -14,6 +14,9 @@ from perfil.notifications import profile_notice_employee_ids
 
 def _visible(user):
     rows = Notificacion.objects.filter(usuario_id=user.id)
+    from integraciones.notifications import NEW_EMPLOYEE, notice_employee_scope
+    rows = rows.exclude((Q(tipo=NEW_EMPLOYEE) | Q(referencia_tipo=NEW_EMPLOYEE)) & (
+        ~Q(referencia_id__in=notice_employee_scope(user).values('pk')) | Q(referencia_id__isnull=True)))
     try:
         if not has_role(user, 'recursos_humanos'):
             raise PermissionDenied()

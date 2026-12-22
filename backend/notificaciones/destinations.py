@@ -25,6 +25,14 @@ def resolve_destination(item,user):
     if not pk or pk<1:
         return None
     kind=item.referencia_tipo
+    if kind == 'alta_trilay':
+        from integraciones.notifications import notice_employee_scope
+        employee = notice_employee_scope(user).filter(pk=pk).first()
+        if employee:
+            # Limpiar únicamente los filtros de presentación; no el alcance de
+            # la cuenta. La ficha vuelve a verificar los permisos en el backend.
+            return {'url': f'/empleados/{pk}?company=', 'label': 'Ver ficha de ' + employee.nombre_apellido}
+        return None
     if kind == 'tramite':
         from tramites.models import Tramite
         from tramites.services import tables_ready

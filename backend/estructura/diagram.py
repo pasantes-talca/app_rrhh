@@ -1,5 +1,6 @@
 """PDF vectorial: panorama y ramas por área, con cuadros y conectores reales."""
 from io import BytesIO
+from math import hypot
 from xml.sax.saxutils import escape
 from reportlab.pdfgen.canvas import Canvas
 from reportlab.lib import colors
@@ -10,33 +11,62 @@ RED=colors.HexColor('#d71920')
 INK=colors.HexColor('#272125')
 LINE=colors.HexColor('#a69a9d')
 PAPER=colors.HexColor('#fff8f6')
+CONNECTOR=colors.HexColor('#70686d')
 
 
-def source_diagram_pdf(diagram):
-    """Una lámina vectorial con la misma geometría del Draw.io empaquetado."""
+def connector(canvas, points, dashed=False, arrow=True):
+    """Orthogonal source geometry with a small classic arrow, as in Draw.io."""
+    if len(points) < 2:
+        return
+    canvas.saveState()
+    canvas.setStrokeColor(RED if dashed else CONNECTOR)
+    canvas.setFillColor(RED if dashed else CONNECTOR)
+    canvas.setLineWidth(1.5)
+    canvas.setLineJoin(1)
+    canvas.setDash(3, 6) if dashed else canvas.setDash()
+    path = canvas.beginPath()
+    path.moveTo(*points[0])
+    for point in points[1:]:
+        path.lineTo(*point)
+    canvas.drawPath(path)
+    if arrow:
+        x, y = points[-1]
+        previous = next((p for p in reversed(points[:-1]) if p != points[-1]), None)
+        if previous is not None:
+            dx, dy = x - previous[0], y - previous[1]
+            length = hypot(dx, dy)
+            ux, uy = dx / length, dy / length
+            head = canvas.beginPath()
+            head.moveTo(x - ux * 9 - uy * 3.5, y - uy * 9 + ux * 3.5)
+            head.lineTo(x, y)
+            head.lineTo(x - ux * 9 + uy * 3.5, y - uy * 9 - ux * 3.5)
+            head.lineTo(x - ux * 7, y - uy * 7)
+            head.close()
+            canvas.drawPath(head, fill=1, stroke=0)
+    canvas.restoreState()
+
+
+def source_diagram_pdf(diagram, site='Mendoza'):
+    """Una lámina vectorial con la geometría y textos de la vista publicada."""
     output=BytesIO()
     height=diagram['height']
     canvas=Canvas(output,pagesize=(diagram['width'],height),pageCompression=1)
-    canvas.setTitle('Organigrama TALCA Mendoza · '+diagram['source'])
-    canvas.setStrokeColor(LINE)
-    canvas.setLineWidth(1.8)
+    canvas.setTitle('Organigrama TALCA '+site+' · '+diagram['source'])
     for edge in diagram['edges']:
-        canvas.setDash(6,5) if edge['dashed'] else canvas.setDash()
-        path=canvas.beginPath()
-        for index,(x,y) in enumerate(edge['points']):
-            if index==0:
-                path.moveTo(x,height-y)
-            else:
-                path.lineTo(x,height-y)
-        canvas.drawPath(path)
-    canvas.setDash()
+        connector(canvas, [(x, height-y) for x,y in edge['points']],
+                  dashed=edge['dashed'], arrow=edge['arrow'])
     for node in diagram['nodes']:
         x,y,w,h=node['x'],height-node['y']-node['height'],node['width'],node['height']
         canvas.setStrokeColor(RED if node['id']==diagram['focus_id'] else LINE)
         canvas.setFillColor(PAPER)
         canvas.roundRect(x,y,w,h,12,fill=1,stroke=1)
-        title,title_h=paragraph(node['title'],w-28,True,14)
-        body,body_h=paragraph('\n'.join(node['members']),w-28,size=14) if node['members'] else (None,0)
+        size=14
+        while True:
+            title,title_h=paragraph(node['title'],w-28,True,size)
+            body,body_h=paragraph('\n'.join(node['members']),w-28,size=size) if node['members'] else (None,0)
+            if title_h+body_h+8<=h-16 or size<=2:
+                break
+            size-=.5
         top=y+(h+title_h+body_h+8)/2
         title.drawOn(canvas,x+14,top-title_h)
         if body:
@@ -94,7 +124,7 @@ def chart_diagram_pdf(chart,published=None,site=None):
     h=box(canvas,center-150,height-83,300,a['cargo'],a['nombre'],True)
     direction_bus=height-83-h-16
     canvas.setStrokeColor(LINE)
-    canvas.line(center,height-83-h,center,height-190)
+    connector(canvas, [(center,height-83-h), (center,height-190)])
     h=box(canvas,center-150,height-190,300,b['cargo'],b['nombre'],True)
     bus=height-190-h-28
     canvas.line(center,height-190-h,center,bus)
@@ -105,12 +135,8 @@ def chart_diagram_pdf(chart,published=None,site=None):
             canvas.line(min([center,*targets]),level,max([center,*targets]),level)
     for area,x in zip(chart['areas'],positions):
         origin=direction_bus if area.get('reporta_a','operaciones')=='direccion' else bus
-        if area.get('tipo_relacion')=='funcional':
-            canvas.setDash(4,3)
-            canvas.setStrokeColor(RED)
-        canvas.line(x+104,origin,x+104,bus-30)
-        canvas.setDash()
-        canvas.setStrokeColor(LINE)
+        functional=area.get('tipo_relacion')=='funcional'
+        connector(canvas, [(x+104,origin), (x+104,bus-30)], dashed=functional, arrow=not functional)
         box(canvas,x,bus-30,208,area['nombre'],area['responsable'][0]+'\n'+area['responsable'][1])
     canvas.showPage()
     page=1
@@ -174,13 +200,13 @@ def chart_diagram_pdf(chart,published=None,site=None):
                     canvas.setDash(3,3)
                     canvas.line(anchor,y+12,anchor,y-size/2)
                     canvas.setDash()
-                canvas.line(anchor,y-size/2,x,y-size/2)
+                connector(canvas, [(anchor,y-size/2), (x,y-size/2)])
             h=box(canvas,x,y,320,node['title'],node['name'],node['kind']=='manager')
             if node['path'] is not None and node['path']==area.get('vinculo_operaciones'):
                 # Segunda dependencia del líder logístico en Salta, sin aplanar su rama.
                 right=max(450,x+350)
                 box(canvas,right,y,320,b['cargo'],b['nombre'])
-                canvas.line(x+320,y-h/2,right,y-h/2)
+                connector(canvas, [(right,y-h/2), (x+320,y-h/2)])
             placed[index]=(x,y-h)
             y-=h+18
         canvas.showPage()

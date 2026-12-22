@@ -14,6 +14,25 @@ function show() {
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}><CompanyFilter/></QueryClientProvider>);
 }
 
+test('busca empresas y plazas sin quitar las selecciones que quedan ocultas por la búsqueda',async()=>{
+  vi.mocked(request).mockResolvedValue(Response.json({selected:['1'],companies,selected_plazas:['mendoza'],plazas:[{value:'mendoza',label:'Mendoza'},{value:'salta',label:'Salta'}]}));
+  show();
+  await waitFor(()=>{expect(screen.getByLabelText('Filtrar por empresas')).toHaveTextContent('Oeste');});
+  fireEvent.click(screen.getByLabelText('Filtrar por empresas'));
+  fireEvent.change(screen.getByRole('searchbox',{name:'Buscar empresas'}),{target:{value:'offi'}});
+  expect(screen.getByRole('checkbox',{name:'Consultora Officient'})).toBeVisible();
+  expect(screen.queryByRole('checkbox',{name:'Oeste'})).not.toBeInTheDocument();
+  fireEvent.change(screen.getByRole('searchbox',{name:'Buscar empresas'}),{target:{value:''}});
+  expect(screen.getByRole('checkbox',{name:'Oeste'})).toBeChecked();
+  fireEvent.click(screen.getByLabelText('Filtrar por plazas'));
+  fireEvent.change(screen.getByRole('searchbox',{name:'Buscar plazas'}),{target:{value:'sál'}});
+  expect(screen.getByRole('checkbox',{name:'Salta'})).toBeVisible();
+  expect(screen.queryByRole('checkbox',{name:'Mendoza'})).not.toBeInTheDocument();
+  fireEvent.change(screen.getByRole('searchbox',{name:'Buscar plazas'}),{target:{value:''}});
+  expect(screen.getByRole('checkbox',{name:'Mendoza'})).toBeChecked();
+  expect(request).not.toHaveBeenCalledWith('/api/v1/company-scope',expect.objectContaining({method:'POST'}));
+});
+
 test('combina IDs de empresas con plazas reales y conserva cada selección', async () => {
   let selected: string[] = [];
   let selectedPlazas: string[] = [];

@@ -5,6 +5,7 @@ from django.db import transaction
 from django.utils import timezone
 from core.testing import OfflineTestCase
 from empleados.models import Empleado
+from licencias.models import EmpleadoLegacy
 from usuarios.models import Usuario
 from .accounts import ensure_accounts
 from .planner import build_sync_plan
@@ -90,7 +91,8 @@ class IntegrationTests(OfflineTestCase):
         self.assertEqual(self.hr.rol.nombre, "recursos_humanos")
 
     def test_new_accounts_require_explicit_secret(self):
-        Empleado.objects.create(id_usuario=53, cod_usuario="nuevo", presente_en_origen=True, huella_origen="x")
+        EmpleadoLegacy.objects.create(nombre_apellido='Persona nueva',dni='31234567',estado='Activo')
+        Empleado.objects.create(id_usuario=53, cod_usuario="nuevo", numero_documento='31.234.567',presente_en_origen=True, huella_origen="x")
         with self.assertRaises(ValueError), transaction.atomic():
             ensure_accounts(None)
         with transaction.atomic():
