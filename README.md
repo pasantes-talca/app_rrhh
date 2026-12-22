@@ -2,6 +2,20 @@
 
 Sistema interno de Recursos Humanos de TALCA.
 
+## Columna numero_tarjeta retirada de empleados — 22/12/2026
+
+La BD corporativa ya no contiene `rrhh.empleados.numero_tarjeta` por decisión
+expresa. Se retiró del modelo Django y del catálogo de campos del perfil para
+que las consultas completas de empleados no fallen con `UndefinedColumn`.
+No se recrea la columna, no se modifica ninguna otra y no se ejecuta una migración
+de BD. El perfil contempla ahora 86 columnas y rechaza escrituras o solicitudes
+de corrección del campo retirado; los historiales existentes no se borran.
+
+Para publicar: subir este cambio, actualizar la rama `nuevaarq` en el servidor,
+compilar `frontend` y reiniciar el sistema. Verificar después la lectura de
+empleados y las pantallas que devolvían 500. Si la consulta informa otra columna
+faltante, confirmar el esquema real antes de aplicar cambios adicionales.
+
 ## Vacaciones: adjunto opcional — 18/12/2026
 
 La solicitud de vacaciones se puede enviar sin documento, incluso si el tipo
@@ -494,7 +508,8 @@ ejecuta en `frontend` con `npm.cmd run test:workflows`; usa puertos de prueba
 
 ## Mi perfil completo — 15/12/2026
 
-“Mi perfil” muestra las 87 columnas verificadas de `rrhh.empleados`, incluidos
+“Mi perfil” muestra las 86 columnas vigentes de `rrhh.empleados` (se retiró
+`numero_tarjeta` el 22/12/2026), incluidos
 contacto de emergencia, formación, salud, cobertura y datos bancarios. Los bloques
 se pueden plegar y el formulario tiene desplazamiento interno. Los campos técnicos
 (`id`, `id_empleado`, `usuario_trilay`, fechas de creación/actualización) son de

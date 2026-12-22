@@ -17,10 +17,26 @@ class CompleteProfileTests(OfflineTestCase):
     def test_every_real_employee_column_is_represented_once(self):
         columns = ['nombre_apellido', 'correo', *[f[0] for f in FIELDS.values()],
                    *WORK_FIELDS.values(), *[f['column'] for f in EXTRA_FIELDS]]
-        self.assertEqual(len(columns), 87)
+        self.assertEqual(len(columns), 86)
         self.assertEqual(len(columns), len(set(columns)))
         self.assertEqual(set(columns), {f.column for f in EmpleadoLegacy._meta.fields})
         self.assertEqual(len(self.profile()['employee_data']), len(EXTRA_FIELDS))
+
+    def test_removed_card_number_is_not_queried_exposed_or_writable(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+        self.assertNotIn('numero_tarjeta', {field.column for field in EmpleadoLegacy._meta.fields})
+        with CaptureQueriesContext(connection) as queries:
+            self.assertEqual(EmpleadoLegacy.objects.get(pk=self.employee.pk).pk, self.employee.pk)
+        self.assertTrue(queries.captured_queries)
+        self.assertTrue(all('numero_tarjeta' not in query['sql'] for query in queries.captured_queries))
+        self.assertNotIn('numero_tarjeta', self.profile()['employee_data'])
+        fields=self.client.get('/api/v1/profile/catalogs').json()['employee_fields']
+        self.assertNotIn('numero_tarjeta', {field['column'] for field in fields})
+        self.assertEqual(self.update(employee_data={'numero_tarjeta': 'No guardar'}).status_code, 400)
+        response=self.post('/api/v1/profile/change-request', {'field':'employee_data.numero_tarjeta',
+            'value':'No guardar', 'reason':'Campo retirado de la base'})
+        self.assertEqual(response.status_code, 400)
 
     def test_all_extra_editable_columns_persist_and_notify_hr(self):
         values = {key: '2000-01-02' if field['type'] == 'date' else 'Dato sintético ' + key

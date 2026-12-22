@@ -19,7 +19,8 @@ test('perfil completa vacíos y solicita correcciones a RRHH sin desbloquear dat
     await own.goto('/perfil');
     const form=own.getByRole('form',{name:'Datos del empleado'});
     await expect(form.getByLabel('Banco',{exact:true})).toBeVisible();
-    await expect(form.locator('input, select, textarea')).toHaveCount(87);
+    await expect(form.locator('input, select, textarea')).toHaveCount(86);
+    await expect(form.getByLabel('Número de tarjeta',{exact:true})).toHaveCount(0);
     await expect(form.getByLabel('ID de ficha',{exact:true})).toHaveAttribute('readonly','');
     await expect(form.getByLabel('Supervisor',{exact:true})).toHaveAttribute('readonly','');
     await expect(form.getByLabel('Supervisor (texto de origen)',{exact:true})).toHaveAttribute('readonly','');
