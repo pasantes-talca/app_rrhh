@@ -1,7 +1,7 @@
 import { SearchableSelect } from '../ui/searchable-select';
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
-import { createEmployee, getProfileCatalogs, type EmployeeInput, type ProfileCatalogs } from "../../api/rrhh";
+import { createEmployee, getProfileCatalogs, type EmployeeInput, type ProfileCatalogs,type EmployeeDetail } from "../../api/rrhh";
 import { Button } from "../ui/button";
 
 const textFields = [
@@ -18,12 +18,14 @@ const selects: [keyof EmployeeInput, string, Exclude<keyof ProfileCatalogs, "emp
   ["jornada_id", "Jornada", "schedules"],
 ];
 
-export function EmployeeCreate({ onClose }: { onClose: () => void }) {
+export function EmployeeCreate({onClose,onCreated,onDirtyChange,onBusyChange}:{onClose:()=>void;onCreated?:(employee:EmployeeDetail)=>void;onDirtyChange?:(dirty:boolean)=>void;onBusyChange?:(busy:boolean)=>void}) {
   const client = useQueryClient();
   const navigate = useNavigate();
   const catalogs = useQuery({ queryKey: ["profile-catalogs"], queryFn: getProfileCatalogs });
-  const create = useMutation({ mutationFn: createEmployee, onSuccess: async employee => {
+  const create = useMutation({ mutationFn: createEmployee,onMutate:()=>{onBusyChange?.(true);},onSettled:()=>{onBusyChange?.(false);}, onSuccess: async employee => {
+    onDirtyChange?.(false);
     await client.invalidateQueries({ predicate: query => query.queryKey[0] !== "session" });
+    if(onCreated){onCreated(employee);return;}
     await navigate(`/empleados/${String(employee.id)}?company=`);
     onClose();
   } });
@@ -31,7 +33,7 @@ export function EmployeeCreate({ onClose }: { onClose: () => void }) {
     <h2 id="employee-create-title" className="text-xl font-black">Agregar empleado</h2>
     <p className="mt-2 text-sm text-neutral-500">Se guardará en la ficha de empleados de RR. HH. No modifica Trilay ni crea una cuenta de acceso.</p>
     {catalogs.isError && <p role="alert" className="mt-4">{catalogs.error.message}</p>}
-    <form className="mt-5 space-y-5" onSubmit={event => {
+    <form aria-label="Registrar empleado" className="mt-5 space-y-5" onChange={()=>{onDirtyChange?.(true);}} onSubmit={event => {
       event.preventDefault();
       const form = new FormData(event.currentTarget);
       const data: Record<string, string | number | null> = {};

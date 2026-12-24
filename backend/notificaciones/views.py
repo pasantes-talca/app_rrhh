@@ -10,10 +10,15 @@ from core.access import require
 from rest_framework.exceptions import PermissionDenied
 from django.db.models import Q
 from perfil.notifications import profile_notice_employee_ids
+from tramites.models import NotificacionOculta
+from . import inbox
 
 
 def _visible(user):
     rows = Notificacion.objects.filter(usuario_id=user.id)
+    from noticias.views import _visible as visible_news
+    # Una exclusión o finalización también retira el texto del aviso anterior.
+    rows = rows.exclude(Q(referencia_tipo='noticia') & ~Q(referencia_id__in=visible_news(user).values('pk')))
     from integraciones.notifications import NEW_EMPLOYEE, notice_employee_scope
     rows = rows.exclude((Q(tipo=NEW_EMPLOYEE) | Q(referencia_tipo=NEW_EMPLOYEE)) & (
         ~Q(referencia_id__in=notice_employee_scope(user).values('pk')) | Q(referencia_id__isnull=True)))
@@ -50,14 +55,61 @@ class TaskInput(serializers.Serializer):
 
 @api_view(["GET"])
 def listar(request):
-    rows = _visible(request.user).order_by("-creado_en", "-pk")[:100]
+    rows = _visible(request.user)
+    if request.query_params.get('view') == 'bell' and inbox.ready():
+        rows = rows.exclude(pk__in=inbox.hidden_ids(request.user))
+    rows = rows.order_by("-creado_en", "-pk")[:100]
     return Response([_notification(row,request.user) for row in rows])
+
+
+class HistoryInput(serializers.Serializer):
+    page = serializers.IntegerField(min_value=1, max_value=1000000, default=1)
+    state = serializers.ChoiceField(choices=['all', 'unread', 'read'], default='all')
+
+
+@api_view(['GET'])
+def historial(request):
+    payload = HistoryInput(data=request.query_params)
+    payload.is_valid(raise_exception=True)
+    page, state = payload.validated_data['page'], payload.validated_data['state']
+    visible = _visible(request.user)
+    unread = visible.filter(leida=False).count()
+    rows = visible if state == 'all' else visible.filter(leida=state == 'read')
+    count, size = rows.count(), 20
+    items = list(rows.order_by('-creado_en', '-pk')[(page-1)*size:page*size])
+    available = inbox.ready()
+    hidden = set(inbox.hidden_ids(request.user).filter(notificacion_id__in=[item.pk for item in items])) if available else set()
+    return Response({
+        'items': [{**_notification(item, request.user), 'hidden_in_bell': item.pk in hidden} for item in items],
+        'count': count, 'page': page, 'page_size': size, 'unread_count': unread,
+    })
+
+
+@api_view(['POST'])
+def ocultar(request, notification_id):
+    if not _visible(request.user).filter(pk=notification_id).exists():
+        return Response(status=status.HTTP_404_NOT_FOUND)
+    inbox.ensure_ready()
+    NotificacionOculta.objects.get_or_create(usuario_id=request.user.pk, notificacion_id=notification_id)
+    return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+@api_view(['POST'])
+def restaurar(request, notification_id):
+    if not _visible(request.user).filter(pk=notification_id).exists():
+        return Response(status=status.HTTP_404_NOT_FOUND)
+    inbox.ensure_ready()
+    NotificacionOculta.objects.filter(usuario_id=request.user.pk, notificacion_id=notification_id).delete()
+    return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 @api_view(["POST"])
 def marcar_leida(request, notification_id):
-    updated = _visible(request.user).filter(pk=notification_id).update(leida=True, leida_en=timezone.now())
-    return Response(status=status.HTTP_204_NO_CONTENT if updated else status.HTTP_404_NOT_FOUND)
+    rows = _visible(request.user).filter(pk=notification_id)
+    if not rows.exists():
+        return Response(status=status.HTTP_404_NOT_FOUND)
+    rows.filter(leida=False).update(leida=True, leida_en=timezone.now())
+    return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 @api_view(["POST"])

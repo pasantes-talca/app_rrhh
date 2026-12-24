@@ -1,0 +1,97 @@
+/* Layout families based on the supplied Talca communications, with editable text. */
+.news-brief-fields { margin-bottom: 20px; }
+.news-auto-format { margin: 0 0 24px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--canvas); }
+.news-auto-format > label { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13px; font-weight: 700; cursor: pointer; }
+.news-auto-format input { accent-color: var(--primary); }
+.news-auto-format > p { margin: 10px 0 6px; color: var(--ink); font-size: 12px; line-height: 1.6; }
+.news-auto-format > small { display: block; color: var(--muted); font-size: 10px; line-height: 1.6; }
+.news-format-suggestion { margin: 12px 0; padding: 14px; border: 1px solid var(--line); border-radius: 10px; }
+.news-format-suggestion p { margin: 0 0 10px; color: var(--ink); font-size: 12px; line-height: 1.6; }
+.news-format-suggestion button { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 7px; max-width: 100%; padding: 10px 12px; background: var(--primary); color: #fff; border: 0; border-radius: 8px; font-size: 12px; font-weight: 700; }
+.news-format-suggestion button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.news-plain--comunicado { border-top: 5px solid #302990; background: var(--surface); }
+.news-general-brand { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 18px 22px; color: #fff; background: linear-gradient(110deg,#302990,#181459); }
+.news-general-brand > span { font-family: Montserrat,sans-serif; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.news-general-brand > img { width: 80px; height: auto; }
+.news-plain--comunicado .news-plain-copy { min-height: 160px; border-bottom: 3px solid #e51c2e; }
+.portal-module .news-poster { container-type: inline-size; background-image: radial-gradient(ellipse at 20% 20%,#ffffff0c,transparent 65%),repeating-linear-gradient(102deg,#00000003 0 1px,transparent 1px 3px); }
+.news-poster-art { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.news-poster-sheet { z-index: 2; padding: 36px 30px 48px; gap: 25px; }
+.portal-module .news-poster .news-poster-title { font-size: 28px; font-size: clamp(22px,7cqi,38px); letter-spacing: -.025em; font-weight: 900; }
+.portal-module .news-poster .news-poster-message { font-size: 16px; font-size: clamp(14px,4.3cqi,21px); line-height: 1.45; }
+.news-poster-brand img { width: 125px; }
+.news-poster-brand > span { font-size: 8px; }
+.news-poster--bienvenida .news-poster-sheet { padding-top: 42px; }
+.news-poster--bienvenida .news-poster-title { max-width: 85%; }
+.news-poster--bienvenida .news-welcome-frame { padding: 12px 12px 0; }
+.news-poster--bienvenida .news-welcome-frame > p { margin: 0; padding: 18px 5px; font-family: Montserrat,sans-serif; font-size: clamp(20px,6cqi,30px); font-weight: 800; }
+.news-poster--bienvenida .news-position { border-radius: 14px; padding: 22px 12px; }
+.news-poster--bienvenida .news-position strong { font-weight: 900; font-size: clamp(18px,5.5cqi,26px); }
+.news-poster--nacimiento .news-poster-sheet { margin: 34px 25px 40px; padding: 32px 24px 24px; border-radius: 32px; background: #fff; }
+.news-poster--nacimiento .news-poster-brand { order: -1; padding-top: 10px; padding-bottom: 20px; }
+.news-poster--nacimiento .news-poster-brand img { width: 150px; }
+.news-poster--nacimiento .news-poster-brand > span, .news-poster--nacimiento .news-poster-kicker { display: none; }
+.portal-module .news-poster--nacimiento .news-poster-title { color: #333; text-transform: none; font-size: clamp(20px,5.5cqi,29px); font-weight: 500; letter-spacing: 0; }
+.news-poster--nacimiento .news-baby-name { min-width: 80%; background: var(--poster-bg); color: var(--poster-accent-ink); font-size: clamp(23px,7cqi,36px); padding: 9px 20px; }
+.news-poster--nacimiento.news-palette--azul .news-baby-name { color: #fff; }
+.news-poster--nacimiento .news-date-ribbon { background: var(--poster-bg); color: var(--poster-accent-ink); border-radius: 0; }
+.news-poster--nacimiento.news-palette--azul .news-date-ribbon { color: #fff; }
+.portal-module .news-poster--nacimiento .news-poster-message { color: #303030; font-size: 14px; line-height: 1.5; font-style: italic; }
+.news-poster--nacimiento .news-poster-sheet > .news-poster-photo { height: auto; max-height: 260px; border-radius: 16px; }
+.news-poster--nacimiento .news-poster-art { z-index: 3; }
+.news-poster--cumpleanos .news-poster-sheet { padding-top: 65px; padding-bottom: 80px; gap: 18px; }
+.news-poster--cumpleanos .news-poster-brand { order: -1; padding: 0 0 18px; }
+.news-poster--cumpleanos .news-poster-brand img { width: 145px; }
+.news-poster--cumpleanos .news-poster-kicker, .news-poster--cumpleanos .news-poster-brand span { display: none; }
+.portal-module .news-poster--cumpleanos.news-palette--azul .news-poster-title { color: transparent; -webkit-text-stroke: 1px #fff; }
+.news-poster--cumpleanos .news-birthday-list { border-radius: 23px; padding: 24px 20px; }
+.news-poster--cumpleanos .news-birthday-list > li > span { min-width: 53px; text-align: center; }
+.news-poster--cumpleanos .news-birthday-month { font-size: clamp(13px,4.5cqi,21px); }
+.news-poster--aniversario.news-palette--azul { background-color: #26120d; background-image: radial-gradient(circle at 88% 12%,#aa4c1a66 0 3%,transparent 4%),radial-gradient(circle at 94% 52%,#d9914059 0 2%,transparent 3%),radial-gradient(circle at 83% 78%,#b2562255 0 4%,transparent 5%),radial-gradient(circle at 20% 24%,#a74b2244,transparent 42%),linear-gradient(125deg,#110b08,#492313); }
+.news-poster--aniversario .news-poster-sheet { padding-bottom: 95px; }
+.news-poster--aniversario .news-anniversary-number strong { font-size: clamp(90px,32cqi,180px); letter-spacing: -.1em; padding-right: .1em; }
+.news-poster--aniversario.news-palette--azul .news-anniversary-number strong { color: #ddd; background: linear-gradient(135deg,#fff,#b2b3b7 45%,#f4f4f4 55%,#777b83); background-clip: text; -webkit-text-fill-color: transparent; }
+.news-poster--aniversario .news-poster-message { text-align: left; }
+.news-poster--evento .news-poster-sheet { padding-bottom: 95px; text-align: left; align-items: stretch; }
+.news-poster--evento .news-poster-kicker { justify-content: flex-start; }
+.news-poster--evento .news-rescheduled { align-self: flex-start; color: #fff; background: #e1142a; }
+.news-poster--evento .news-event-details { border: 0; padding: 0; border-radius: 0; }
+.news-poster--evento .news-event-details > p:not(.news-event-rsvp) { padding: 12px 14px; background: #fff; color: #272078; border-radius: 8px; font-weight: 700; }
+.news-poster--evento .news-event-details > p:nth-child(2) { color: #fff; background: #db172c; }
+.news-poster--evento .news-poster-brand { align-self: center; }
+.news-poster--jubilacion .news-poster-kicker { display: none; }
+.news-poster--jubilacion .news-poster-title { font-weight: 900; }
+.portal-module .news-poster--valor { background-image: repeating-conic-gradient(from 0deg at 8% 100%,#ffffff14 0deg 10deg,transparent 10deg 25deg),radial-gradient(ellipse at center,#ffffff0d,transparent); }
+.news-poster--valor .news-poster-sheet { padding-top: 50px; padding-bottom: 60px; min-height: 550px; justify-content: center; }
+.news-poster--valor .news-poster-kicker { margin-bottom: 14px; }
+.portal-module .news-poster--valor .news-poster-title { position: relative; width: 100%; padding: 22px 15px; background: #fffdf5; background-image: repeating-linear-gradient(94deg,#00000004 0 1px,transparent 1px 3px); color: #29218e; clip-path: polygon(0 6%,4% 1%,9% 5%,13% 0,19% 4%,24% 0,31% 4%,38% 1%,45% 5%,51% 0,58% 4%,64% 1%,71% 4%,77% 0,84% 4%,90% 1%,96% 5%,100% 1%,99% 91%,94% 98%,88% 94%,81% 100%,75% 96%,69% 99%,63% 95%,57% 100%,50% 96%,44% 100%,38% 96%,31% 100%,24% 96%,17% 99%,11% 95%,4% 100%,1% 94%); }
+.news-poster--valor .news-poster-message { font-weight: 600; }
+.news-poster--valor .news-poster-brand { margin-top: auto; padding-top: 38px; }
+.news-poster--valor .news-poster-brand > span { text-transform: uppercase; letter-spacing: .08em; }
+.news-occasion--patria.news-palette--celeste { --poster-bg: #3b77b7; --poster-ink: #fff; background-color: var(--poster-bg); }
+.news-occasion--patria .news-poster-sheet { padding-top: 110px; padding-bottom: 100px; gap: 28px; }
+.news-occasion--patria .news-poster-kicker > svg { width: 46px; height: 46px; }
+.news-occasion--patria .news-poster-kicker > span { display: none; }
+.portal-module .news-occasion--patria .news-poster-title { color: var(--poster-ink); background: none; box-shadow: none; padding: 0; }
+.news-occasion--patria .news-poster-message { font-weight: 700; }
+.portal-module .news-occasion--madre > .news-poster-photo, .portal-module .news-occasion--padre > .news-poster-photo, .portal-module .news-occasion--san_martin > .news-poster-photo, .portal-module .news-occasion--ninez > .news-poster-photo { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; object-fit: cover; z-index: -1; }
+.news-occasion--madre .news-poster-sheet { --poster-ink: #302990; margin: 125px 32px 65px; padding: 36px 24px; background: #fffffff2; outline: 8px dotted #fff; outline-offset: -3px; transform: rotate(-3deg); }
+.portal-module .news-occasion--madre .news-poster-title { background: #302990; color: #fff; box-shadow: none; padding: 10px; }
+.news-occasion--madre .news-poster-kicker { display: none; }
+.news-occasion--madre .news-poster-brand > span { color: #302990; }
+.news-occasion--padre .news-poster-sheet, .news-occasion--ninez .news-poster-sheet { margin: 110px 30px; padding: 38px 22px; background: var(--poster-bg); outline: 8px dotted var(--poster-bg); outline-offset: -3px; }
+.news-occasion--ninez .news-poster-sheet { margin: 135px 0; }
+.news-occasion--san_martin::after { content: ''; position: absolute; z-index: 0; inset: 0; background: linear-gradient(180deg,#24208688,#080622ee); pointer-events: none; }
+.news-occasion--san_martin .news-poster-sheet { padding-top: 160px; padding-bottom: 60px; text-align: left; align-items: flex-start; }
+.news-occasion--san_martin.news-palette--azul .news-poster-sheet { --poster-ink: #fff; }
+.news-occasion--san_martin .news-poster-brand { align-self: center; }
+.news-live-preview .news-poster-sheet { padding: 30px 22px 45px; }
+.news-live-preview .news-poster--cumpleanos .news-poster-sheet { padding-top: 60px; padding-bottom: 70px; }
+.news-live-preview .news-poster--evento .news-poster-sheet, .news-live-preview .news-poster--aniversario .news-poster-sheet { padding-bottom: 85px; }
+.news-live-preview .news-occasion--patria .news-poster-sheet { padding-top: 90px; padding-bottom: 90px; }
+.news-live-preview .news-occasion--san_martin .news-poster-sheet { padding-top: 135px; }
+@media (max-width: 420px) {
+  .news-occasion--madre .news-poster-sheet { margin-inline: 22px; padding-inline: 18px; }
+  .news-occasion--padre .news-poster-sheet { margin-inline: 20px; padding-inline: 18px; }
+  .news-poster--nacimiento .news-poster-sheet { margin-inline: 18px; padding-inline: 18px; }
+}

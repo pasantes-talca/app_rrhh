@@ -14,6 +14,23 @@ beforeEach(()=>{
 });
 afterEach(()=>{vi.restoreAllMocks();});
 function show(path='/licencias?vista=gestion'){render(<MemoryRouter initialEntries={[path]}><QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><LicensesPage/></QueryClientProvider></MemoryRouter>);}
+
+test('no muestra el aviso de vinculación en la vista personal de una cuenta sin ficha',async()=>{
+  show('/licencias?vista=personal');
+  await screen.findByRole('heading',{name:'Mis licencias'});
+  await waitFor(()=>{expect(getLeaves).toHaveBeenCalled();});
+  expect(screen.queryByText(/RRHH debe vincular tu cuenta/)).not.toBeInTheDocument();
+  expect(screen.getByRole('button',{name:'Solicitar licencia'})).toBeEnabled();
+});
+
+test.each(['empleado','supervisor','recursos_humanos','gerencia','administrador'])('el rol %s siempre puede abrir su formulario de licencia',async role=>{
+  const user=await getCurrentUser();
+  vi.mocked(getCurrentUser).mockResolvedValue({...user,role,roles:[role]});
+  show('/licencias?vista=personal');
+  fireEvent.click(await screen.findByRole('button',{name:'Solicitar licencia'}));
+  expect(await screen.findByRole('heading',{name:'Nueva solicitud'})).toBeVisible();
+  expect(screen.getByLabelText('Desde')).toBeVisible();
+});
 test("conserva tabla, empleado y etapa pendiente de RRHH",async()=>{
   show();
   expect(await screen.findByRole("table")).toBeInTheDocument();

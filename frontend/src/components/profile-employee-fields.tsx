@@ -6,14 +6,15 @@ type Props = {
   fields: ProfileEmployeeField[];
   values: Record<string, string | null>;
   lockedColumns?: string[];
+  mode?:'personal'|'hr';
   onChange: (column: string, value: string | null) => void;
 };
 
-export function ProfileEmployeeFields({ fields, values, lockedColumns = [], onChange }: Props) {
+export function ProfileEmployeeFields({ fields, values, lockedColumns = [], mode='personal', onChange }: Props) {
   const groups = [...new Set(fields.map(field => field.group))];
   return <div className="space-y-4 md:col-span-2">
-    <p className="rounded-xl border p-4 text-sm text-neutral-600">Completá sólo los campos vacíos. Para corregir los que ya tienen datos, usá «Solicitar cambio a RRHH». Los campos con nombres similares corresponden a columnas distintas de la ficha de origen.</p>
-    {groups.map(group => <details key={group} className="rounded-xl border p-4" open>
+    <p className="rounded-xl border p-4 text-sm text-neutral-600">{mode==='hr'?'Podés corregir los datos cargados y completar los vacíos. Desplegá cada grupo para editarlo; los identificadores técnicos permanecen protegidos.':'Completá sólo los campos vacíos. Para corregir los que ya tienen datos, usá «Solicitar cambio a RRHH».'} Los campos con nombres similares corresponden a columnas distintas de la ficha de origen.</p>
+    {groups.map(group => <details key={group} className="rounded-xl border p-4" open={mode==='personal'?true:undefined}>
       <summary className="cursor-pointer font-bold">{group}</summary>
       <div className="mt-4 grid min-w-0 gap-4 md:grid-cols-2">
         {fields.filter(field => field.group === group).map(field => <label key={field.column} className="min-w-0 text-sm font-semibold">
@@ -36,7 +37,7 @@ export function ProfileEmployeeFields({ fields, values, lockedColumns = [], onCh
             value={values[field.column] ?? ""}
             onChange={event => { onChange(field.column, event.target.value || null); }}
           />}
-          {field.read_only && <small className="mt-1 block font-normal text-neutral-500">{field.column === "supervisor" ? "Solo RRHH puede modificar el supervisor." : "Dato técnico de solo lectura."}</small>}
+          {field.read_only && <small className="mt-1 block font-normal text-neutral-500">{field.column === "supervisor" ? mode==='hr'?'La asignación vigente se administra en «Supervisor para solicitudes».':'Solo RRHH puede modificar el supervisor.' : "Dato técnico de solo lectura."}</small>}
         </label>)}
       </div>
     </details>)}

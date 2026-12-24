@@ -1,0 +1,186 @@
+.portal-module .values-module {
+  max-width: 1240px;
+  margin-inline: auto;
+  padding-bottom: 64px;
+}
+
+.values-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.values-heading h1 { margin: 8px 0; }
+.values-heading p { margin: 0; }
+
+.values-manifesto {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.values-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.portal-module .value-card {
+  --value-background: #292489;
+  --value-ink: #fff;
+  --value-line: #ffffff40;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  grid-column: span 2;
+  min-width: 0;
+  padding: 26px;
+  overflow: hidden;
+  border: 1px solid var(--value-line);
+  border-radius: 20px;
+  color: var(--value-ink);
+  background: var(--value-background);
+}
+
+.value-card::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: 480px;
+  height: 480px;
+  bottom: -330px;
+  right: -230px;
+  border: 55px solid #ffffff0b;
+  border-radius: 50%;
+  box-shadow: 0 0 0 55px #ffffff0b, 0 0 0 110px #ffffff0b;
+  pointer-events: none;
+}
+
+.portal-module .value-card--recursos {
+  --value-background: #b8da4b;
+  --value-ink: #223713;
+  --value-line: #456c222b;
+}
+
+.portal-module .value-card--transparencia {
+  --value-background: #e4e6e2;
+  --value-ink: #303736;
+  --value-line: #545e542b;
+}
+
+.portal-module .value-card--personas {
+  --value-background: #ffb15c;
+  --value-ink: #4b2810;
+  --value-line: #8743152b;
+  grid-column: span 3;
+}
+
+.portal-module .value-card--flexibilidad {
+  --value-background: #f5d453;
+  --value-ink: #493a0c;
+  --value-line: #8b711e2b;
+  grid-column: span 3;
+}
+
+.value-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 25px;
+}
+
+.value-number {
+  font-family: Montserrat, sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .12em;
+}
+
+.portal-module .value-card .value-paper {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 3px;
+  min-height: 86px;
+  padding: 16px 14px;
+  margin: 0 0 25px;
+  border-radius: 3px 8px 3px 8px;
+  background: #fffdf5;
+  color: #292489;
+  box-shadow: 0 4px 0 #0000000b;
+  transform: rotate(-1deg);
+  font-size: clamp(16px, 1.7vw, 24px);
+  font-weight: 800;
+  line-height: 1.15;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.value-paper small {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .04em;
+}
+
+.portal-module .value-card .value-message {
+  flex-grow: 1;
+  margin: 0 0 30px;
+  color: var(--value-ink);
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+.value-message strong {
+  display: block;
+  margin-bottom: 10px;
+  font-family: Montserrat, sans-serif;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.value-introduction { display: block; margin-bottom: 10px; }
+
+.value-card-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-top: 15px;
+  border-top: 1px solid currentColor;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.value-card-footer span:last-child { font-weight: 800; font-size: 14px; letter-spacing: -.03em; }
+
+.portal-module .values-closing {
+  margin: 28px 0 0;
+  color: var(--muted);
+  text-align: center;
+  font-size: 13px;
+}
+
+@media (max-width: 1199px) {
+  .values-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .portal-module .value-card { grid-column: auto; }
+  .portal-module .value-card:last-child { grid-column: 1 / -1; }
+  .portal-module .value-card .value-paper { font-size: 23px; }
+}
+
+@media (max-width: 600px) {
+  .values-heading { align-items: flex-start; flex-direction: column; gap: 16px; }
+  .values-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .portal-module .value-card { padding: 24px; }
+  .portal-module .value-card .value-paper { font-size: 22px; }
+  .value-card-top { margin-bottom: 20px; }
+}

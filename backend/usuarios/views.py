@@ -41,6 +41,8 @@ def iniciar_sesion(request):
     if employment_inactive(user):
         logout(request)
         return Response({"detail": "employee_inactive", "message": employment_message(user)}, status=403)
+    from .employee_link import persist_employee_link
+    persist_employee_link(user)
     with transaction.atomic():
         old_sid = request.session.get("sesion_id")
         if old_sid:

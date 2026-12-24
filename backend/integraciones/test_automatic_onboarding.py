@@ -41,7 +41,7 @@ class AutomaticOnboardingTests(OfflineTestCase):
         self.assertIsNone(master.supervisor_id)
         self.assertEqual(master.usuario_trilay,'pnueva')
         self.login(self.hr)
-        self.assertNotIn(master.pk,[item['id'] for item in self.client.get('/api/v1/employees?filter_context=roster').json()['items']])
+        self.assertIn(master.pk,[item['id'] for item in self.client.get('/api/v1/employees?filter_context=roster').json()['items']])
         rows=self.client.get('/api/v1/employees?filter_context=roster&company=unassigned&q=Nueva').json()['items']
         self.assertIn(master.pk,[item['id'] for item in rows])
 

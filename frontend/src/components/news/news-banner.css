@@ -1,0 +1,85 @@
+.original-dashboard .news-banner {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  color: var(--poster-ink);
+  background: var(--poster-bg);
+  box-shadow: 0 8px 25px #0000000c;
+  text-decoration: none;
+}
+.original-dashboard .news-banner:focus-visible { outline: 3px solid var(--primary); outline-offset: 4px; }
+.news-banner-layout { display: grid; grid-template-columns: minmax(220px, 34%) minmax(0, 1fr); min-height: 280px; }
+.news-banner-visual { position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; padding: 36px 24px 24px; overflow: hidden; background: #0000000e; }
+.news-banner-visual .news-poster-art { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.news-banner-symbol { position: relative; display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; width: 100%; padding: 15px 8px 28px; }
+.news-banner-symbol > svg { width: 65px; height: 65px; }
+.news-banner-symbol > span { font-family: Montserrat,sans-serif; font-size: 12px; line-height: 1.5; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; overflow-wrap: anywhere; }
+.news-banner-symbol > strong { font-family: Georgia,serif; font-size: 96px; font-weight: 400; line-height: 1; }
+.news-banner-logo { position: relative; z-index: 2; display: block; width: 108px; height: auto; margin-top: auto; }
+.news-banner-photo { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; object-position: center 25%; }
+.news-banner-has-image .news-banner-visual { min-height: 280px; justify-content: flex-end; }
+.news-banner-has-image .news-banner-visual::after { content: ''; position: absolute; z-index: 1; inset: 55% 0 0; background: linear-gradient(transparent,#0007); pointer-events: none; }
+.news-banner-copy { position: relative; min-width: 0; padding: 30px 34px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.news-banner-meta { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; width: 100%; font-size: 10px; font-weight: 600; letter-spacing: .04em; }
+.news-banner-meta > span { text-transform: uppercase; }
+.news-banner-meta time { font-weight: 400; white-space: nowrap; }
+.original-dashboard .news-banner .news-banner-copy > h3 { margin: 0; max-width: 100%; color: inherit; font-family: Montserrat,Inter,sans-serif; font-size: clamp(21px,2vw,30px); font-weight: 850; line-height: 1.25; letter-spacing: -.025em; overflow-wrap: anywhere; }
+.original-dashboard .news-banner .news-banner-message { margin: 0; color: inherit; font-size: 14px; line-height: 1.65; white-space: pre-line; overflow-wrap: anywhere; }
+.original-dashboard .news-banner .news-banner-person { display: flex; flex-direction: column; gap: 4px; margin: 0; color: inherit; font-size: 18px; font-weight: 800; line-height: 1.5; overflow-wrap: anywhere; }
+.news-banner-person > span { font-size: 12px; font-weight: 500; }
+.original-dashboard .news-banner .news-banner-details { margin: 0; display: grid; gap: 3px; color: inherit; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.news-banner-cta { display: inline-flex; align-items: center; gap: 8px; padding-top: 6px; margin-top: auto; color: inherit; font-size: 12px; font-weight: 700; }
+.news-banner-cta svg { transition: transform .15s; }
+.news-banner:hover .news-banner-cta svg { transform: translateX(3px); }
+.original-dashboard .news-banner--comunicado, .original-dashboard .news-banner--afiche { color: var(--ink); background: var(--surface); }
+.news-banner--comunicado .news-banner-visual { color: #fff; background: linear-gradient(135deg,#302990,#19135e); }
+.news-banner--afiche .news-banner-visual { color: #fff; background: #171344; }
+.news-banner--afiche .news-banner-photo { position: static; object-fit: contain; width: 100%; height: 280px; }
+.news-banner--afiche.news-banner-has-image .news-banner-visual { padding: 12px; }
+.news-banner--afiche.news-banner-has-image .news-banner-logo, .news-banner--afiche.news-banner-has-image .news-banner-visual::after { display: none; }
+.news-banner--bienvenida .news-banner-visual { margin: 20px; min-height: 250px; border: 8px solid #fffdf7; padding: 20px 12px 12px; background-color: #ffffff0a; }
+.news-banner--bienvenida .news-banner-photo { inset: 0; }
+.news-banner--nacimiento .news-banner-copy { color: #302990; background: #fff; margin: 20px 20px 20px 0; border-radius: 22px; padding: 24px; }
+.news-banner--nacimiento .news-banner-person { padding: 4px 16px; border-radius: 24px; background: var(--poster-bg); color: var(--poster-accent-ink)!important; }
+.news-banner--nacimiento.news-palette--azul .news-banner-person { color: #fff!important; }
+.news-banner--cumpleanos .news-banner-visual { padding-top: 65px; background-color: #00000005; }
+.news-banner-birthdays { width: 100%; min-width: 0; }
+.original-dashboard .news-banner .news-banner-birthdays > p { margin: 0 0 7px; font-size: 12px; font-weight: 700; color: inherit; }
+.news-banner-birthdays ul { display: grid; gap: 6px; margin: 0; padding: 10px 12px; border-radius: 10px; list-style: none; color: #292334; background: #fffdf6; }
+.news-banner-birthdays li { display: flex; align-items: center; gap: 10px; font-size: 12px; overflow-wrap: anywhere; }
+.news-banner-birthdays li > span { flex-shrink: 0; padding: 3px 6px; color: #fff; background: #d41026; font-size: 10px; font-weight: 700; }
+.news-banner-birthdays > small { display: block; margin-top: 8px; font-size: 11px; }
+.original-dashboard .news-banner--aniversario.news-palette--azul { background: radial-gradient(ellipse at 80% 10%,#854112,#190e09 75%); }
+.news-banner--aniversario .news-banner-symbol > strong { color: #eee; text-shadow: 1px 3px 0 #888; }
+.news-banner-event { display: grid; gap: 8px; max-width: 100%; font-size: 12px; }
+.news-banner-event > span { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+.news-banner-event svg { flex-shrink: 0; }
+.news-banner-rescheduled { padding: 4px 8px; background: #e01528; color: #fff; border-radius: 4px; font-size: 10px; font-weight: 800; text-transform: uppercase; }
+.news-banner--valor .news-banner-visual { background-image: repeating-conic-gradient(from 0deg at 8% 100%,#ffffff18 0deg 10deg,transparent 10deg 25deg); }
+.original-dashboard .news-banner--valor .news-banner-copy > h3 { padding: 15px 17px; background: #fffdf7; color: #302990; border-radius: 1px 7px 2px 5px; transform: rotate(-1deg); }
+.original-dashboard .news-banner-occasion--patria.news-palette--celeste { --poster-bg: #3b77b7; --poster-ink: #fff; }
+.news-banner-occasion--patria .news-banner-symbol { padding-top: 48px; padding-bottom: 28px; }
+.news-banner-occasion--madre .news-banner-copy { --poster-ink: #302990; color: #302990; margin: 22px; padding: 25px; background: #fffdf7; outline: 5px dotted #fffdf7; outline-offset: -1px; }
+.news-banner-occasion--padre .news-banner-copy, .news-banner-occasion--ninez .news-banner-copy { margin: 20px; outline: 5px dotted currentColor; outline-offset: -2px; }
+.news-banner-occasion--san_martin .news-banner-visual { background-color: #10103d; }
+.news-banner-occasion--san_martin.news-banner-has-image .news-banner-visual::after { inset: 0; background: #1a147e77; }
+@media (max-width: 767px) {
+  .news-banner-layout { grid-template-columns: minmax(0,1fr); }
+  .news-banner-visual { min-height: 165px; padding: 24px; flex-direction: row; gap: 20px; }
+  .news-banner-symbol { flex: 1; width: auto; padding: 0; gap: 10px; }
+  .news-banner-symbol > svg { width: 42px; height: 42px; }
+  .news-banner-symbol > span { font-size: 10px; }
+  .news-banner-symbol > strong { font-size: 65px; }
+  .news-banner-logo { margin-top: 0; width: 100px; align-self: center; }
+  .news-banner-copy { padding: 24px; }
+  .news-banner-has-image .news-banner-visual { min-height: 230px; }
+  .news-banner-has-image .news-banner-logo { align-self: flex-end; margin-left: auto; }
+  .news-banner--bienvenida .news-banner-visual { margin: 18px 18px 0; }
+  .news-banner--nacimiento .news-banner-copy { margin: 0 16px 18px; }
+  .news-banner--cumpleanos .news-banner-visual { padding-top: 45px; }
+  .news-banner--afiche .news-banner-photo { height: 250px; }
+  .news-banner-occasion--patria .news-banner-symbol { padding: 20px 0; }
+}
+@media (prefers-reduced-motion: reduce) { .news-banner-cta svg { transition: none; } }

@@ -1,12 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useOutletContext } from "react-router-dom";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { getCurrentUser, getNotifications, type SessionUser } from "../../api/rrhh";
+import { getCurrentUser, getNotifications, logout, type SessionUser } from "../../api/rrhh";
 import { AppLayout } from "./AppLayout";
 import { SectionCompanyFilter } from "../common/section-company-filter";
 
-vi.mock("../../api/rrhh", () => ({getCurrentUser:vi.fn(),getNotifications:vi.fn(),logout:vi.fn()}));
+vi.mock("../../api/rrhh", () => ({getCurrentUser:vi.fn(),getNotifications:vi.fn(),logout:vi.fn(),readNotification:vi.fn(),readAllNotifications:vi.fn(),dismissNotification:vi.fn()}));
 vi.mock("../common/company-filter", () => ({CompanyFilter:() => <div data-testid="company-selector">Selector de empresas</div>}));
 
 function Content({filter=true}:{filter?:boolean}) {
@@ -26,11 +26,49 @@ function show(role:string, roles:string[], temporary=false, path='/empleados', o
 beforeEach(() => { vi.clearAllMocks(); window.localStorage.setItem("talca-theme","light"); vi.mocked(getNotifications).mockResolvedValue([]); });
 afterEach(() => { cleanup(); window.localStorage.removeItem("talca-theme"); });
 
+test.each([0,1,12,100])('contador de notificaciones legible y accesible: %s',async count=>{
+  vi.mocked(getNotifications).mockResolvedValue(Array.from({length:count},(_,index)=>({
+    id:index+1,title:'Aviso',message:'Mensaje de prueba',kind:'general',read:false,created_at:'2026-12-23T12:00:00Z',
+  })));
+  show('empleado',['empleado']);
+  const button=await screen.findByRole('button',{name:`Notificaciones: ${String(count)} sin leer`});
+  const badge=button.querySelector('.notification-badge');
+  if(count===0)expect(badge).toBeNull();
+  else{
+    expect(badge).toHaveTextContent(count<100?String(count):'99+');
+    expect(badge).toHaveAttribute('aria-hidden','true');
+  }
+  fireEvent.click(button);
+  expect(button).toHaveAttribute('aria-expanded','true');
+});
+
 test.each([false,true])('Mis horas extra aparece únicamente con habilitación de operario: %s',async operator=>{
   show('empleado',['empleado'],false,'/empleados',operator);
   await screen.findByText('Persona');
   if(operator)expect(screen.getByRole('link',{name:'Mis horas extra'})).toBeVisible();
   else expect(screen.queryByRole('link',{name:'Mis horas extra'})).not.toBeInTheDocument();
+});
+
+test('menú de usuario abre, navega a perfil, cierra con Escape y permite cerrar sesión',async()=>{
+  show('recursos_humanos',['recursos_humanos']);
+  await screen.findByText('Persona');
+  const trigger=screen.getByRole('button',{name:'Menú de usuario'});
+  fireEvent.click(trigger);
+  const popup=document.getElementById('account-actions');
+  if(!popup)throw new Error('Falta el menú de cuenta');
+  expect(within(popup).getByRole('link',{name:'Mi perfil'})).toHaveAttribute('href','/perfil');
+  fireEvent.keyDown(document,{key:'Escape'});
+  expect(trigger).toHaveAttribute('aria-expanded','false');
+  expect(trigger).toHaveFocus();
+  fireEvent.click(trigger);
+  fireEvent.pointerDown(document.body);
+  expect(trigger).toHaveAttribute('aria-expanded','false');
+  fireEvent.click(trigger);
+  vi.mocked(logout).mockResolvedValue();
+  const actions=document.getElementById('account-actions');
+  if(!actions)throw new Error('Falta el menú de cuenta');
+  fireEvent.click(within(actions).getByRole('button',{name:'Cerrar sesión'}));
+  await waitFor(()=>{expect(logout).toHaveBeenCalledOnce();});
 });
 
 test.each(["empleado","recursos_humanos","administrador"])("%s sin Gerencia no ve los filtros", async role => {
@@ -68,6 +106,7 @@ test.each(['empleado','supervisor','gerencia','recursos_humanos','administrador'
   const menu=within(sidebar).getByRole('navigation');
   expect(within(menu).getAllByRole('link').slice(0,6).map(link=>link.textContent)).toEqual(['Inicio','Estructura organizacional','Manual del trabajador','Nómina','Licencias','Vacaciones']);
   expect(within(menu).getByRole('link',{name:'Nómina'})).toHaveAttribute('href','/nomina');
+  expect(within(menu).getByRole('link',{name:'Valores'})).toHaveAttribute('href','/valores');
   expect(within(menu).queryByRole('link',{name:/Enviar a RR/})).not.toBeInTheDocument();
   expect(within(menu).queryByRole('link',{name:'Mis solicitudes'})).not.toBeInTheDocument();
   expect(within(menu).queryByRole('link',{name:'Legajo de ingreso'})).not.toBeInTheDocument();

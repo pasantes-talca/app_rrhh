@@ -103,6 +103,8 @@ def listar(request):
 
 @api_view(["POST"])
 def crear(request):
+    from usuarios.employee_link import persist_employee_link
+    persist_employee_link(request.user)
     if not request.user.empleado_id:
         return Response({"detail": "user_has_no_employee"}, status=status.HTTP_409_CONFLICT)
     serializer = CrearLicenciaSerializer(data=request.data)

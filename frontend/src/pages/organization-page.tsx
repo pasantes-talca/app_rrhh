@@ -9,6 +9,8 @@ import { Button } from "../components/ui/button";
 import { BranchEditor, TeamDiagram } from "../components/organization-branches";
 import { allTeamText, branchOptions, preserveReportingLinks } from "../lib/organization-tree";
 import { OrganizationDiagram } from '../components/organization-diagram';
+import {OrganizationVisualEditor} from '../components/organization-visual-editor';
+import {editorDraft} from '../lib/organization-editor';
 
 export function OrganizationPage() {
   const client = useQueryClient();
@@ -20,6 +22,7 @@ export function OrganizationPage() {
   const [presentation,setPresentation]=useState<'diagram'|'sections'>('diagram');
   const [schemeLayout,setSchemeLayout]=useState<'source'|'published'>('source');
   const [draft, setDraft] = useState<Organization | null>(null);
+  const [editorMode,setEditorMode]=useState<'visual'|'forms'>('visual');
   const [editError,setEditError]=useState('');
   const save = useMutation({ mutationFn: saveOrganization, onSuccess: (published) => {
     client.setQueryData(["organization",site??"default"],published);
@@ -47,7 +50,7 @@ export function OrganizationPage() {
     return Users;
   };
   if (!editing) return <section className="organization-module space-y-6">
-    <header className="page-heading flex flex-wrap items-start justify-between gap-4"><div><span className="eyebrow">NUESTRA ORGANIZACIÓN · {data.site_label.toLocaleUpperCase()}</span><h1>Estructura organizacional</h1><p className="mt-2">Una vista clara de los equipos, responsables y líneas de trabajo de Talca.</p></div><div className="flex flex-wrap items-center gap-2"><span className="org-source"><CheckCircle2 size={13}/> {new Date(data.updated_at).toLocaleDateString("es-AR", {timeZone:"UTC"})}</span>{data.can_edit && <><Button variant="outline" asChild><a href={`/api/v1/organization/pdf?site=${data.site}${presentation==='diagram'&&!data.layout_diagram&&data.reference_diagram&&schemeLayout==='source'?'&layout=source':''}`}><Download className="size-4"/>Descargar PDF</a></Button><Button disabled={!data.editor_ready} onClick={() => { setQuery(""); setDraft(structuredClone(data)); save.reset(); }}><Pencil className="size-4"/>Editar estructura</Button></>}</div></header>
+    <header className="page-heading flex flex-wrap items-start justify-between gap-4"><div><span className="eyebrow">NUESTRA ORGANIZACIÓN · {data.site_label.toLocaleUpperCase()}</span><h1>Estructura organizacional</h1><p className="mt-2">Una vista clara de los equipos, responsables y líneas de trabajo de Talca.</p></div><div className="flex flex-wrap items-center gap-2"><span className="org-source"><CheckCircle2 size={13}/> {new Date(data.updated_at).toLocaleDateString("es-AR", {timeZone:"UTC"})}</span>{data.can_edit && <><Button variant="outline" asChild><a href={`/api/v1/organization/pdf?site=${data.site}${presentation==='diagram'&&!data.layout_diagram&&data.reference_diagram&&schemeLayout==='source'?'&layout=source':''}`}><Download className="size-4"/>Descargar PDF</a></Button><Button disabled={!data.editor_ready} onClick={() => { setQuery(""); setEditorMode('visual'); setDraft(editorDraft(data)); save.reset(); }}><Pencil className="size-4"/>Editar estructura</Button></>}</div></header>
     <div className="rounded-2xl border bg-white p-4"><nav className="flex flex-wrap items-center gap-3" aria-label="Organigramas por sede"><span className="mr-auto flex items-center gap-2 text-sm font-semibold"><Building2 size={18}/>Ver organigrama</span>{data.sites.map(option => <Button key={option.value} type="button" variant={data.site === option.value ? "default" : "outline"} aria-label={`Ver organigrama de ${option.label}`} aria-pressed={data.site === option.value} onClick={() => { setQuery(""); setSchemeLayout('source'); save.reset(); const next = new URLSearchParams(params); next.set("sede",option.value); setParams(next); }}>{option.label}</Button>)}</nav>{data.site === "salta" && <p className="mt-3 text-sm text-neutral-500">Incluye los responsables corporativos de Mendoza que figuran en el organigrama de Salta. Esta vista no cambia la plaza laboral de las personas.</p>}</div>
     {data.can_edit && !data.editor_ready && <p role="status" className="rounded-xl bg-amber-50 p-4 text-amber-900">Falta aplicar la migración de versiones del organigrama. La consulta y el PDF siguen disponibles.</p>}
     <nav className="org-view-options" aria-label="Presentación del organigrama"><Button type="button" variant={presentation==='diagram'?'default':'outline'} aria-pressed={presentation==='diagram'} onClick={()=>{setPresentation('diagram');setQuery('');}}>Esquema jerárquico</Button><Button type="button" variant={presentation==='sections'?'default':'outline'} aria-pressed={presentation==='sections'} onClick={()=>{setPresentation('sections');}}>Secciones y equipos</Button></nav>
@@ -60,10 +63,11 @@ export function OrganizationPage() {
     {matchingAreas.length === 0 && <div className="module-empty"><Building2/><strong>No encontramos coincidencias</strong><p>Probá con otro nombre, cargo o área.</p><Button variant="outline" onClick={() => { setQuery(""); }}>Ver organigrama completo</Button></div>}
     </div>}
   </section>;
+  if(draft&&editorMode==='visual')return <OrganizationVisualEditor value={draft} onChange={setDraft} onPublish={()=>{save.mutate(draft);}} onCancel={()=>{setDraft(null);}} onForms={()=>{setEditorMode('forms');}} saving={save.isPending} saveError={save.isError?save.error.message:undefined}/>;
   const field = (label: string, value: string, update: (value: string) => void) =>
     <label className="block text-sm font-semibold">{label}<input required maxLength={150} value={value} onChange={e => { update(e.target.value); }} className="mt-1 w-full rounded-xl border bg-white p-3"/></label>;
   return <section className="mx-auto max-w-7xl space-y-6">
-    <header><span className="eyebrow">NUESTRA ORGANIZACIÓN · {data.site_label.toLocaleUpperCase()}</span><h1>Editar estructura organizacional</h1><p className="mt-2 text-neutral-500">Revisá la nueva versión de {data.site_label} antes de publicarla. El otro organigrama no se modifica.</p></header>
+    <header><span className="eyebrow">NUESTRA ORGANIZACIÓN · {data.site_label.toLocaleUpperCase()}</span><h1>Editar estructura organizacional</h1><p className="mt-2 text-neutral-500">Revisá la nueva versión de {data.site_label} antes de publicarla. El otro organigrama no se modifica.</p><Button type="button" variant="outline" onClick={()=>{if(draft)setDraft(editorDraft(draft));setEditorMode('visual');}}>Volver al editor visual</Button></header>
     <p className="rounded-xl border p-4 text-sm">Podés agregar áreas, equipos, personas y subramas, cambiar responsables, reordenar o mover ramas entre áreas. El PDF conservará esta jerarquía. Estos cambios no crean fichas de empleados ni reasignan supervisores o permisos; se conserva el historial.</p>
     <form className="space-y-6" onSubmit={e => { e.preventDefault(); if (draft && window.confirm(`¿Publicar esta nueva versión del organigrama de ${draft.site_label}?`)) save.mutate(draft); }}>
       <div className="grid gap-4 md:grid-cols-2">{data.leadership.map((person,index) => <article key={index} className="space-y-3 rounded-2xl border bg-white p-6">{field("Cargo",person.title,value => {change(next => {const target=next.leadership[index];if(target)target.title=value;});})}{field("Nombre",person.name,value => {change(next => {const target=next.leadership[index];if(target)target.name=value;});})}</article>)}</div>

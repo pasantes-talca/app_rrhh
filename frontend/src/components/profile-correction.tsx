@@ -1,6 +1,6 @@
 import { SearchableSelect } from './ui/searchable-select';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { forwardRef, useImperativeHandle, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { requestProfileCorrection, type ProfileCatalogs, type UserProfile } from '../api/rrhh';
 import { profileCorrectionFields } from '../lib/profile-policy';
@@ -8,7 +8,10 @@ import { Button } from './ui/button';
 
 const inputClass = 'mt-2 block w-full rounded-xl border border-neutral-300 bg-white p-3';
 
-export function ProfileCorrection({ profile, catalogs }: { profile: UserProfile; catalogs?: ProfileCatalogs | undefined }) {
+export type ProfileCorrectionHandle={propose:(field:string,value:string)=>void};
+
+export const ProfileCorrection=forwardRef<ProfileCorrectionHandle,{profile:UserProfile;catalogs?:ProfileCatalogs|undefined}>(function ProfileCorrection({profile,catalogs},ref){
+  const section=useRef<HTMLDetailsElement>(null);
   const [field, setField] = useState('');
   const [value, setValue] = useState('');
   const [reason, setReason] = useState('');
@@ -19,7 +22,17 @@ export function ProfileCorrection({ profile, catalogs }: { profile: UserProfile;
     mutationFn: () => requestProfileCorrection({field, value: selected?.type === 'number' ? Number(value) : value, reason}),
     onSuccess: () => { void client.invalidateQueries({predicate: query => !['profile', 'session', 'profile-catalogs'].includes(String(query.queryKey[0]))}); },
   });
-  return <details className="rounded-2xl border bg-white p-6 shadow-sm">
+  useImperativeHandle(ref,()=>({propose(key,next){
+    const requested=fields.find(item=>item.key===key);
+    if(send.isPending||!requested?.options?.some(item=>String(item.id)===next))return;
+    setField(key);setValue(next);setReason('');send.reset();
+    if(section.current)section.current.open=true;
+    requestAnimationFrame(()=>{
+      section.current?.scrollIntoView({block:'center',behavior:'instant'});
+      section.current?.querySelector('textarea')?.focus({preventScroll:true});
+    });
+  }}));
+  return <details ref={section} id="profile-correction" className="rounded-2xl border bg-white p-6 shadow-sm">
     <summary className="cursor-pointer font-black">Solicitar cambio a RRHH</summary>
     <p className="my-4 text-sm text-neutral-500">Para corregir un dato ya cargado, proponé el nuevo valor e indicá el motivo. El dato vigente no cambia hasta que RRHH lo apruebe. El supervisor y el estado laboral sólo se gestionan desde RRHH.</p>
     <form className="grid gap-4 md:grid-cols-2" aria-label="Solicitud de corrección de datos" onSubmit={event => {event.preventDefault(); send.mutate();}}>
@@ -34,4 +47,4 @@ export function ProfileCorrection({ profile, catalogs }: { profile: UserProfile;
       {send.isSuccess && <p role="status" className="text-emerald-700 md:col-span-2">Solicitud enviada. Tu dato actual sigue sin cambios hasta la aprobación de RRHH. <Link className="font-bold underline" to={`/mis-solicitudes?tramite=${String(send.data.id)}`}>Ver solicitud</Link></p>}
     </form>
   </details>;
-}
+});

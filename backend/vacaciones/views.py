@@ -22,12 +22,12 @@ from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied, ValidationError
-from licencias.models import EmpleadoLegacy, TipoLicencia, EmpleadoSupervisor
+from licencias.models import EmpleadoLegacy, EmpleadoSupervisor
 from licencias.serializers import SolicitudLicenciaSerializer, ResolucionLicenciaSerializer
 from licencias.views import _notify, _save_attachment
 from usuarios.models import Usuario
 from usuarios.roles import users_with_roles
-from .services import summary, source_for, vacation_requests, is_vacation
+from .services import summary, source_for, vacation_requests, request_type
 from licencias.models import SolicitudLicencia
 from licencias.supervision import supervisor_users, supervisor_assigned, resolution_recipients, supervised_employee_ids
 
@@ -204,7 +204,9 @@ def solicitudes(request):
 
 
 def create_vacation(request,leave_type=None):
-    require(request.user,'vacaciones','crear')
+    require(request.user,'vacaciones','crear',personal=True)
+    from usuarios.employee_link import persist_employee_link
+    persist_employee_link(request.user)
     if not request.user.empleado_id:
         raise ValidationError('RRHH debe vincular tu cuenta con tu ficha de empleado antes de solicitar vacaciones.')
     payload=VacationInput(data=request.data)
@@ -213,16 +215,16 @@ def create_vacation(request,leave_type=None):
     if end<start or start.year!=end.year or (end-start).days>=365:
         raise ValidationError('Seleccioná un período válido dentro del mismo año.')
     days=Decimal((end-start).days+1)
-    vacation_type=leave_type or next((kind for kind in TipoLicencia.objects.filter(activo=True).order_by('pk') if is_vacation(kind.nombre)),None)
-    if not vacation_type:
-        raise ValidationError('RRHH debe habilitar el tipo de licencia Vacaciones.')
     with vacation_attachment(request) as attachment_path, transaction.atomic():
         employee=get_object_or_404(EmpleadoLegacy.objects.select_for_update(),pk=request.user.empleado_id)
+        from .policy import validate_dates
+        validate_dates(employee,start,end)
         if vacation_requests().filter(empleado_id=employee.pk,estado__in=['Pendiente','Aprobada'],fecha_desde__lte=end,fecha_hasta__gte=start).exists():
             raise ValidationError('Ya tenés una solicitud pendiente o aprobada que se superpone con esas fechas.')
         balance=summary(employee,source_for(employee.pk,request.user),start.year)
         if days>balance['available_to_request']:
             raise ValidationError('No tenés saldo disponible suficiente para ese período.')
+        vacation_type=leave_type if leave_type is not None else request_type()
         supervisors=supervisor_users(employee.pk)
         supervisor_state='Pendiente' if supervisor_assigned(employee.pk) else 'Sin asignar'
         item=SolicitudLicencia.objects.create(empleado=employee,tipo_licencia=vacation_type,fecha_desde=start,fecha_hasta=end,

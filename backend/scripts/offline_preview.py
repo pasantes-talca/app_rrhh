@@ -36,6 +36,7 @@ def main():
     parser.add_argument("--port", type=int, default=8098)
     parser.add_argument("--origin", default="http://localhost:4173")
     parser.add_argument("--review", action="store_true", help="Verificar circuitos de revisión de RRHH, solo con datos sintéticos.")
+    parser.add_argument('--historical-account',action='store_true',help='Cuenta de prueba RRHH/Gerencia con vínculo histórico incompleto, solo SQLite.')
     args = parser.parse_args()
     if not 1024 <= args.port <= 65535 or not getattr(settings, "OFFLINE_TESTING", False):
         raise RuntimeError("Este servidor requiere configuración aislada y un puerto no privilegiado.")
@@ -128,6 +129,14 @@ def main():
             ruta_archivo=stored, visible_empleado=True, cargador=hr, estado="Activo", creado_en=now)
         Recibo.objects.create(documento=doc, empleado=employee, periodo="2026-11", hash_archivo=digest,
             publicado_por=hr.pk, estado="Pendiente", creado_en=now)
+        if args.historical_account:
+            employee.dni,employee.cuil,employee.legajo,employee.usuario_trilay='30123456','27-30123456-7','132','synthetic-historical'
+            employee.save(update_fields=['dni','cuil','legajo','usuario_trilay'])
+            historical_source=Empleado.objects.create(id_usuario=9009,cod_usuario='synthetic-historical',
+                numero_documento='27301234567',cuil='27301234567',numero_legajo='132',nombre='Persona',apellido='Histórica Sintética')
+            historical=Usuario.objects.create(usuario='synthetic-historical',rol=manager_role,empleado2_id=historical_source.pk,
+                nombre_mostrar='Persona Histórica Sintética',activo=True,password=generate_password_hash('Synthetic!2026'),creado_en=now)
+            UsuarioRol.objects.create(usuario=historical,rol=hr_role,creado_en=now)
         try:
             with make_server("127.0.0.1", args.port, get_wsgi_application()) as server:
                 print(f"Synthetic offline API on 127.0.0.1:{args.port}", flush=True)

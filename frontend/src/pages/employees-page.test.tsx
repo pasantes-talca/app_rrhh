@@ -6,6 +6,7 @@ import {getCurrentUser,listEmployees,type RosterFilters,type SessionUser} from '
 import {EmployeesPage} from './employees-page';
 
 vi.mock('../api/rrhh',()=>({getCurrentUser:vi.fn(),listEmployees:vi.fn()}));
+vi.mock('../api/employees',()=>({getEmployeeEditor:vi.fn(),saveEmployee:vi.fn(),setEmployeeSupervisor:vi.fn()}));
 vi.mock('../components/common/company-filter',()=>({CompanyFilter:({roster}:{roster:{value:RosterFilters;onChange:(value:RosterFilters)=>void}})=><div>
   <button onClick={()=>{roster.onChange({companies:['1'],plazas:[]});}}>Elegir Oeste</button>
   <button onClick={()=>{roster.onChange({companies:['unassigned'],plazas:[]});}}>Elegir Sin empresa</button>
@@ -30,7 +31,7 @@ test('RRHH encuentra la ficha sin empresa en la nómina completa y al buscar por
   await show();
   expect(await screen.findByRole('link',{name:'prueba 1 sintética'})).toHaveAttribute('href','/empleados/11');
   expect(screen.getByText(/Esta nómina incluye las fichas sin empresa asignada/)).toBeVisible();
-  fireEvent.change(screen.getByRole('textbox',{name:'Buscar empleados'}),{target:{value:'prueba 1'}});
+  fireEvent.change(screen.getByRole('searchbox',{name:'Buscar empleados'}),{target:{value:'prueba 1'}});
   await waitFor(()=>{expect(listEmployees).toHaveBeenCalledWith('prueba 1',1,'',{companies:[],plazas:[]});});
   expect(screen.getByText('Sin empresa',{exact:true})).toBeVisible();
   expect(screen.queryByRole('checkbox',{name:/sin empresa/i})).not.toBeInTheDocument();

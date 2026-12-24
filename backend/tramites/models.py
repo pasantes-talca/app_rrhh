@@ -3,6 +3,17 @@ from django.core.serializers.json import DjangoJSONEncoder
 from django.utils import timezone
 
 
+class NotificacionOculta(models.Model):
+    """Preferencia por usuario; el aviso original permanece en el historial."""
+    usuario_id = models.IntegerField()
+    notificacion_id = models.BigIntegerField()
+    ocultada_en = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = 'rrhh"."notificaciones_ocultas'
+        constraints = [models.UniqueConstraint(fields=['usuario_id', 'notificacion_id'], name='notificacion_oculta_usuario')]
+
+
 class RequisitoLegajo(models.Model):
     titulo = models.CharField(max_length=200)
     clase = models.CharField(max_length=20, choices=[('documento', 'Documento'), ('declaracion', 'Declaración / formulario')])
@@ -78,6 +89,27 @@ class ConfiguracionComunicacion(models.Model):
 
     class Meta:
         db_table = 'rrhh"."comunicaciones_configuracion'
+
+
+class PublicacionNoticia(models.Model):
+    noticia_id = models.IntegerField(unique=True)
+    audiencia = models.CharField(max_length=12, choices=[('todos', 'Todos'), ('seleccion', 'Seleccionados')])
+    desde = models.DateTimeField()
+    hasta = models.DateTimeField(null=True, blank=True)
+    notificada = models.BooleanField(default=False)
+
+    class Meta:
+        db_table = 'rrhh"."noticias_publicacion'
+
+
+class DestinatarioNoticia(models.Model):
+    publicacion = models.ForeignKey(PublicacionNoticia, on_delete=models.CASCADE, related_name='destinatarios')
+    empleado_id = models.IntegerField(db_index=True)
+    excluido = models.BooleanField(default=False)
+
+    class Meta:
+        db_table = 'rrhh"."noticias_destinatarios'
+        constraints = [models.UniqueConstraint(fields=['publicacion', 'empleado_id'], name='noticia_destinatario_unico')]
 
 
 class ConstanciaVacaciones(models.Model):

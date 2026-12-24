@@ -26,6 +26,7 @@ class ApiContractTests(SimpleTestCase):
         from unittest.mock import MagicMock
         permissions = MagicMock()
         permissions.all.return_value.exists.return_value = False
+        permissions.filter.return_value.exists.return_value = False
         client.force_authenticate(user=SimpleNamespace(is_authenticated=True, rol=SimpleNamespace(nombre="gerencia"), permisos_asignados=permissions))
         for path in ("/api/v1/employees?page=x", "/api/v1/employees?page_size=0",
                      "/api/v1/vacations/calendar?month=13", "/api/v1/vacations/summary?year=x",

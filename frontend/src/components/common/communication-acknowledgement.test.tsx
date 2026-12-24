@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { confirmAcknowledgement, getAcknowledgement } from '../../api/workflows';
+import { confirmAcknowledgement, getAcknowledgement, getReaders } from '../../api/workflows';
 import { CommunicationAcknowledgement } from './communication-acknowledgement';
 
 vi.mock('../../api/workflows',()=>({getAcknowledgement:vi.fn(),confirmAcknowledgement:vi.fn(),getReaders:vi.fn()}));
@@ -41,5 +41,15 @@ test('un acuse existente se muestra sin reenviar confirmaciones',async()=>{
   show();
   expect(await screen.findByRole('status')).toHaveTextContent('Confirmaste la lectura de esta versión');
   expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  expect(confirmAcknowledgement).not.toHaveBeenCalled();
+});
+
+test('RRHH excluido de la audiencia puede seguir lecturas sin confirmar por otra persona',async()=>{
+  vi.mocked(getReaders).mockResolvedValue({version_hash:initial.version_hash,confirmed:1,pending:0,people:[{user_id:2,name:'Giuliana',confirmed:true,confirmed_at:'2026-12-23T12:00:00Z'}]});
+  render(<QueryClientProvider client={new QueryClient()}><CommunicationAcknowledgement kind="noticia" id={1} canManage trackingOnly/></QueryClientProvider>);
+  expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  expect(getAcknowledgement).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button',{name:'Ver seguimiento de lectura'}));
+  expect(await screen.findByText('Giuliana · Confirmado')).toBeInTheDocument();
   expect(confirmAcknowledgement).not.toHaveBeenCalled();
 });

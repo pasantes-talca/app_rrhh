@@ -179,6 +179,7 @@ class VacationManagementTests(OfflineTestCase):
     def test_csrf_and_granular_permissions_remain_required(self):
         self.assertEqual(self.client.post('/api/v1/vacations/requests',{},format='json').status_code,403)
         PermisoUsuario.objects.create(usuario=self.owner,modulo='_config',accion='_configured',permitido=True,actualizado_en=timezone.now())
+        PermisoUsuario.objects.create(usuario=self.owner,modulo='vacaciones',accion='crear',permitido=False,actualizado_en=timezone.now())
         self.assertEqual(self.submit().status_code,403)
 
     def test_existing_supervision_is_not_bypassed(self):
@@ -207,6 +208,9 @@ class VacationManagementTests(OfflineTestCase):
         self.assertTrue(self.kind.requiere_adjunto)  # no se altera el catálogo compartido
 
     def test_fourteen_days_with_exactly_fourteen_available_are_accepted(self):
+        from perfil.models import Sector
+        self.employee.sector_id=Sector.objects.create(nombre='Administración').pk
+        self.employee.save(update_fields=['sector_id'])
         # Mismo período y saldo que la captura reportada: no debe fallar por
         # una diferencia entre días corridos, adjunto opcional o saldo exacto.
         self.balance.periodo=2026

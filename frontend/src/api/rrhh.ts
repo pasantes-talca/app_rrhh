@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { newsDesignSchema, type NewsDesign } from '../lib/news-design';
 import { EmployeeInactiveError, employeeInactiveEvent } from "../lib/employment";
 
 const healthSchema = z.object({ status: z.literal("ok"), service: z.string(), version: z.string() });
@@ -13,6 +14,7 @@ const userSchema = z.object({
   can_supervise: z.boolean().optional(),
   can_request_overtime: z.boolean().optional(),
   can_review_overtime: z.boolean().optional(),
+  vacation_blocked_months: z.array(z.number().int().min(1).max(12)).optional(),
 });
 export type SessionUser = z.infer<typeof userSchema>;
 
@@ -36,7 +38,7 @@ export async function downloadAddressDeclaration() {
 
 const loginSchema = z.object({ user: userSchema, csrf_token: z.string() });
 const employeePageSchema = z.object({
-  items: z.array(z.object({ id: z.number(), estado: z.string().nullable(), employee_number: z.string().nullable(), display_name: z.string(), company: z.string().nullable(), sector: z.string().nullable(), position: z.string().nullable(), photo_url: z.string().nullable().optional() })),
+  items: z.array(z.object({ id: z.number(), estado: z.string().nullable(), employee_number: z.string().nullable(), display_name: z.string(), company: z.string().nullable(), sector: z.string().nullable(), position: z.string().nullable(), photo_url: z.string().nullable().optional(), plaza: z.string().nullable().optional() })),
   total: z.number(), page: z.number(), page_size: z.number(),
   includes_unassigned: z.boolean().optional(),
 });
@@ -63,7 +65,7 @@ export type AbsencePage = z.infer<typeof absencePageSchema>;
 const seriesSchema = z.object({ labels: z.array(z.string()), values: z.array(z.coerce.number()) });
 const absenceIndicatorsSchema = z.object({ date_from: z.string(), date_to: z.string(), active_employees: z.number(), absent_employees: z.number(), absent_workdays: z.number(), rate: z.number(), unjustified_days: z.number(), average_per_absent_employee: z.number(), variation: z.number().nullable(), categories: seriesSchema, people: seriesSchema, areas: seriesSchema, weekdays: seriesSchema, detail: z.array(absenceViewSchema) });
 export type AbsenceIndicators = z.infer<typeof absenceIndicatorsSchema>;
-const newsSchema = z.object({ id: z.number(), title: z.string(), content: z.string(), has_image: z.boolean(), visible_to_all: z.boolean(), is_important_date: z.boolean(), important_date: z.string().nullable(), company_id: z.number().nullable(), sector_id: z.number().nullable(), published_at: z.string().nullable(), requires_acknowledgement: z.boolean().optional() });
+const newsSchema = z.object({ id: z.number(), title: z.string(), content: z.string(), has_image: z.boolean(), visible_to_all: z.boolean(), is_important_date: z.boolean(), important_date: z.string().nullable(), company_id: z.number().nullable(), sector_id: z.number().nullable(), published_at: z.string().nullable(), requires_acknowledgement: z.boolean().optional(), audience_mode:z.enum(['todos','seleccion','legacy']).optional(), included_employee_ids:z.array(z.number()).optional(), excluded_employee_ids:z.array(z.number()).optional(), publish_from:z.string().nullable().optional(),publish_until:z.string().nullable().optional(),publication_status:z.enum(['scheduled','published','expired']).optional(),can_read:z.boolean().optional(),design:newsDesignSchema.nullable().optional() });
 export type NewsItem = z.infer<typeof newsSchema>;
 const sanctionSchema = z.object({ id: z.number(), employee_id: z.number(), employee_name: z.string(), employee_number: z.string().nullable(), kind: z.string(), date: z.string(), date_from: z.string().nullable(), date_to: z.string().nullable(), days: z.coerce.number().nullable(), remaining_days: z.number().nullable(), reason: z.string(), description: z.string().nullable(), observations: z.string().nullable(), state: z.string(), has_file: z.boolean(), original_filename: z.string().nullable(), notified_at: z.string().nullable() });
 export type Sanction = z.infer<typeof sanctionSchema>;
@@ -85,7 +87,7 @@ const receiptSummarySchema = z.object({ total: z.number(), pending: z.number(), 
 const catalogItemSchema = z.object({ id: z.number(), name: z.string() });
 const profileEmployeeFieldSchema = z.object({ column: z.string(), label: z.string(), group: z.string(), type: z.enum(["text", "date", "datetime", "number"]), read_only: z.boolean() });
 export type ProfileEmployeeField = z.infer<typeof profileEmployeeFieldSchema>;
-const profileCatalogsSchema = z.object({ companies: z.array(catalogItemSchema), sectors: z.array(catalogItemSchema), positions: z.array(catalogItemSchema), schedules: z.array(catalogItemSchema), supervisors: z.array(catalogItemSchema), employee_fields: z.array(profileEmployeeFieldSchema).default([]) });
+export const profileCatalogsSchema = z.object({ companies: z.array(catalogItemSchema), sectors: z.array(catalogItemSchema), positions: z.array(catalogItemSchema), schedules: z.array(catalogItemSchema), supervisors: z.array(catalogItemSchema), employee_fields: z.array(profileEmployeeFieldSchema).default([]) });
 export type ProfileCatalogs = z.infer<typeof profileCatalogsSchema>;
 const profileSchema = z.object({ username: z.string(), display_name: z.string(), email: z.string().nullable(), has_photo: z.boolean(), employee_id: z.number().nullable(), source_employee2: z.boolean(), phone: z.string().nullable(), birth_date: z.string().nullable(), gender: z.string().nullable(), address: z.string().nullable(), province: z.string().nullable(), postal_code: z.string().nullable(), driver_license: z.string().nullable(), document_number: z.string().nullable(), cuil: z.string().nullable(), employee_number: z.string().nullable(), company_id: z.number().nullable(), sector_id: z.number().nullable(), position_id: z.number().nullable(), supervisor_id: z.number().nullable(), schedule_id: z.number().nullable(), workday_hours: z.coerce.number().nullable(), start_date: z.string().nullable(), employee_state: z.string().nullable(), employee_data: z.record(z.string(), z.string().nullable()).default({}), pending_review: z.boolean().optional(), change_request_id: z.number().nullable().optional() });
 export type UserProfile = z.infer<typeof profileSchema>;
@@ -113,7 +115,7 @@ const organizationTeamSchema: z.ZodType<OrganizationTeam> = z.lazy(()=>z.object(
 const organizationDiagramSchema = z.object({source:z.string(),sha256:z.string(),width:z.number().positive(),height:z.number().positive(),focus_id:z.string(),
   nodes:z.array(z.object({id:z.string(),title:z.string(),members:z.array(z.string()),x:z.number(),y:z.number(),width:z.number().positive(),height:z.number().positive()})),
   edges:z.array(z.object({id:z.string(),source:z.string().nullable(),target:z.string().nullable(),points:z.array(z.tuple([z.number(),z.number()])),dashed:z.boolean(),arrow:z.boolean()}))});
-const organizationSchema = z.object({
+export const organizationSchema = z.object({
   site: z.enum(["mendoza", "salta"]), site_label: z.string(),
   sites: z.array(z.object({value:z.enum(["mendoza", "salta"]),label:z.string()})),
   updated_at: z.string(), version: z.string(), can_edit: z.boolean(), editor_ready: z.boolean(),
@@ -123,11 +125,13 @@ const organizationSchema = z.object({
   diagram:organizationDiagramSchema.optional(),
   reference_diagram:organizationDiagramSchema.optional(),
   layout_diagram:organizationDiagramSchema.optional(),
+  layout_bindings:z.record(z.string(),z.array(z.string())).optional(),
+  layout_overrides:z.record(z.string(),z.object({x:z.number(),y:z.number(),width:z.number(),height:z.number()})).optional(),
   total_people: z.number(),
 });
 export type Organization = z.infer<typeof organizationSchema>;
 export type OrganizationSite = Organization["site"];
-const notificationSchema=z.object({id:z.number(),title:z.string(),message:z.string(),kind:z.string(),read:z.boolean(),created_at:z.string(),target_url:z.string().nullable().optional(),target_label:z.string().nullable().optional()});export type NotificationItem=z.infer<typeof notificationSchema>;const checklistSchema=z.object({id:z.number(),description:z.string(),completed:z.boolean(),created_at:z.string(),completed_at:z.string().nullable()});export type ChecklistItem=z.infer<typeof checklistSchema>;const calendarEventSchema=z.object({date:z.string(),title:z.string(),kind:z.string(),url:z.string().optional()});const dashboardActivitySchema=z.object({id:z.number(),name:z.string(),detail:z.string(),status:z.string().nullable()});const dashboardSchema=z.object({recent_licenses:z.array(dashboardActivitySchema).default([]),recent_overtime:z.array(dashboardActivitySchema).default([]),recent_documents:z.array(dashboardActivitySchema).default([]),missing_birth_dates:z.number().default(0),review_birth_dates:z.number().default(0),missing_start_dates:z.number().default(0),work_anniversaries:z.array(z.object({employee_id:z.number(),employee_name:z.string(),date:z.string(),days:z.number(),years:z.number()})).default([]),name:z.string(),management:z.boolean(),birthday_today:z.boolean(),counts:z.object({active_employees:z.number().nullable(),pending_licenses:z.number(),pending_overtime:z.number(),received_documents:z.number(),pending_receipts:z.number()}),birthdays:z.array(z.object({employee_name:z.string(),date:z.string(),days:z.number(),age:z.number().nullable()})),upcoming_events:z.array(calendarEventSchema),calendar_events:z.array(calendarEventSchema),year:z.number(),month:z.number()});export type DashboardOverview=z.infer<typeof dashboardSchema>;
+const notificationSchema=z.object({id:z.number(),title:z.string(),message:z.string(),kind:z.string(),read:z.boolean(),created_at:z.string(),target_url:z.string().nullable().optional(),target_label:z.string().nullable().optional(),hidden_in_bell:z.boolean().optional()});export type NotificationItem=z.infer<typeof notificationSchema>;const checklistSchema=z.object({id:z.number(),description:z.string(),completed:z.boolean(),created_at:z.string(),completed_at:z.string().nullable()});export type ChecklistItem=z.infer<typeof checklistSchema>;const calendarEventSchema=z.object({date:z.string(),title:z.string(),kind:z.string(),url:z.string().optional()});const dashboardActivitySchema=z.object({id:z.number(),name:z.string(),detail:z.string(),status:z.string().nullable()});const dashboardSchema=z.object({recent_licenses:z.array(dashboardActivitySchema).default([]),recent_overtime:z.array(dashboardActivitySchema).default([]),recent_documents:z.array(dashboardActivitySchema).default([]),missing_birth_dates:z.number().default(0),review_birth_dates:z.number().default(0),missing_start_dates:z.number().default(0),work_anniversaries:z.array(z.object({employee_id:z.number(),employee_name:z.string(),date:z.string(),days:z.number(),years:z.number()})).default([]),name:z.string(),management:z.boolean(),birthday_today:z.boolean(),counts:z.object({active_employees:z.number().nullable(),pending_licenses:z.number(),pending_overtime:z.number(),received_documents:z.number(),pending_receipts:z.number()}),birthdays:z.array(z.object({employee_name:z.string(),date:z.string(),days:z.number(),age:z.number().nullable()})),upcoming_events:z.array(calendarEventSchema),calendar_events:z.array(calendarEventSchema),year:z.number(),month:z.number()});export type DashboardOverview=z.infer<typeof dashboardSchema>;
 const importantDateSchema = z.object({ id: z.number(), date: z.string(), description: z.string().nullable() });
 export type ImportantDate = z.infer<typeof importantDateSchema>;
 
@@ -323,14 +327,17 @@ export async function getAbsenceIndicators(year: number, month: number, plant = 
   return absenceIndicatorsSchema.parse(await response.json());
 }
 
-export async function getNews(): Promise<NewsItem[]> {
-  const response = await request("/api/v1/news");
+export async function getNews(management=false): Promise<NewsItem[]> {
+  const response = await request("/api/v1/news"+(management?'?manage=1':''));
   if (!response.ok) throw new Error("No fue posible cargar las noticias");
   return z.array(newsSchema).parse(await response.json());
 }
 export async function getFeaturedNews(): Promise<NewsItem[]> { const response=await request("/api/v1/news/featured");if(!response.ok)throw new Error("No fue posible cargar las novedades");return z.array(newsSchema).parse(await response.json()); }
 
-export type NewsInput = { title: string; content: string; visibleToAll: boolean; isImportantDate: boolean; importantDate: string; requiresAcknowledgement?: boolean; image?: File };
+export type NewsInput = { design?: NewsDesign; title: string; content: string; visibleToAll: boolean; isImportantDate: boolean; importantDate: string; requiresAcknowledgement?: boolean; image?: File; audienceMode?:'todos'|'seleccion';includedEmployeeIds?:number[];excludedEmployeeIds?:number[];publishFrom?:string|null;publishUntil?:string|null };
+const newsRecipientSchema=z.object({id:z.number(),name:z.string(),employee_number:z.string().nullable(),company:z.string().nullable(),plaza:z.string().nullable(),has_access:z.boolean()});
+export type NewsRecipient=z.infer<typeof newsRecipientSchema>;
+export async function getNewsRecipients(){const response=await request('/api/v1/news/recipients');if(!response.ok)throw new Error('No fue posible cargar los destinatarios.');return z.array(newsRecipientSchema).parse(await response.json());}
 
 export async function saveNews(input: NewsInput, id?: number): Promise<NewsItem> {
   const data = new FormData();
@@ -339,9 +346,17 @@ export async function saveNews(input: NewsInput, id?: number): Promise<NewsItem>
   data.set("visible_to_all", String(input.visibleToAll)); data.set("is_important_date", String(input.isImportantDate));
   if (input.isImportantDate && input.importantDate) data.set("important_date", input.importantDate);
   if (input.image) data.set("image", input.image);
+  if (input.design) data.set('design', JSON.stringify(input.design));
+  if(input.audienceMode){
+    data.set('audience_mode',input.audienceMode);
+    data.set('included_employee_ids',JSON.stringify(input.includedEmployeeIds??[]));
+    data.set('excluded_employee_ids',JSON.stringify(input.excludedEmployeeIds??[]));
+    data.set('publish_from',input.publishFrom??'');
+    data.set('publish_until',input.publishUntil??'');
+  }
   const path = id ? "/api/v1/news/" + id.toString() : "/api/v1/news";
   const response = await request(path, { method: id ? "PUT" : "POST", body: data });
-  if (!response.ok) throw new Error("No fue posible guardar la noticia");
+  if (!response.ok) {const error:unknown=await response.json().catch(()=>null);const messages=(value:unknown):string[]=>typeof value==='string'?[value]:Array.isArray(value)?value.flatMap(messages):value&&typeof value==='object'?Object.values(value).flatMap(messages):[];throw new Error(messages(error).join(' ')||'No fue posible guardar la noticia');}
   return newsSchema.parse(await response.json());
 }
 
@@ -603,7 +618,24 @@ export async function createLeave(input: LeaveInput) { const data=new FormData()
 export async function resolveLeave(id:number,stage:"supervisor"|"hr",decision:"Aprobada"|"Rechazada",observation:string){const response=await request(`/api/v1/licenses/${String(id)}/${stage}-resolution`,{method:"POST",body:JSON.stringify({decision,observation:observation||null})});if(!response.ok)throw new Error(response.status===409?"La solicitud todavía no está lista para RR. HH.":"No fue posible resolver la solicitud");return leaveSchema.parse(await response.json());}
 export async function getOrganization(q="",site?:OrganizationSite){const response=await request("/api/v1/organization?q="+encodeURIComponent(q)+(site?"&site="+site:""));if(!response.ok)throw new Error("No fue posible cargar la estructura");return organizationSchema.parse(await response.json());}
 export async function getDashboard(year:number,month:number){const response=await request(`/api/v1/dashboard?year=${String(year)}&month=${String(month)}`);if(!response.ok)throw new Error("No fue posible cargar el panel");return dashboardSchema.parse(await response.json());}
-export async function getNotifications(){const response=await request("/api/v1/notifications");if(!response.ok)throw new Error("No fue posible cargar notificaciones");return z.array(notificationSchema).parse(await response.json());}
+export async function getNotifications(){const response=await request("/api/v1/notifications?view=bell");if(!response.ok)throw new Error("No fue posible cargar notificaciones");return z.array(notificationSchema).parse(await response.json());}
+export type NotificationState='all'|'unread'|'read';
+const notificationHistorySchema=z.object({items:z.array(notificationSchema),count:z.number(),page:z.number(),page_size:z.number(),unread_count:z.number()});
+export type NotificationHistory=z.infer<typeof notificationHistorySchema>;
+export async function getNotificationHistory(page=1,state:NotificationState='all'){
+  const response=await request(`/api/v1/notifications/history?page=${String(page)}&state=${state}`);
+  if(!response.ok)throw new Error('No fue posible cargar el historial de notificaciones');
+  return notificationHistorySchema.parse(await response.json());
+}
+async function changeNotificationVisibility(id:number,action:'dismiss'|'restore'){
+  const response=await request(`/api/v1/notifications/${String(id)}/${action}`,{method:'POST'});
+  if(!response.ok){
+    if(response.status===503)throw new Error('La opción para quitar avisos todavía requiere actualizar el servidor. Tu historial no cambió.');
+    throw new Error('No fue posible actualizar el aviso. Intentá nuevamente.');
+  }
+}
+export async function dismissNotification(id:number){await changeNotificationVisibility(id,'dismiss');}
+export async function restoreNotification(id:number){await changeNotificationVisibility(id,'restore');}
 export async function readNotification(id:number){const response=await request(`/api/v1/notifications/${String(id)}/read`,{method:"POST"});if(!response.ok)throw new Error("No fue posible marcar la notificación");}
 export async function readAllNotifications(){const response=await request("/api/v1/notifications/read-all",{method:"POST"});if(!response.ok)throw new Error("No fue posible marcar las notificaciones");}
 export async function getChecklist(){const response=await request("/api/v1/checklist");if(!response.ok)throw new Error("No fue posible cargar el checklist");return z.array(checklistSchema).parse(await response.json());}

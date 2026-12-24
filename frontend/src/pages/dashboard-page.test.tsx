@@ -9,6 +9,7 @@ afterEach(cleanup);
 test.each([true,false])("muestra el inicio sin acceso Enviar a RRHH (gestión: %s)", management => {
   const now = new Date();
   const client = new QueryClient();
+  client.setQueryData(['featured-news'], [{ id: 11, title: 'Nueva persona', content: 'Mensaje de bienvenida', has_image: false, visible_to_all: true, is_important_date: false, important_date: null, company_id: null, sector_id: null, published_at: null, design: { template: 'bienvenida', data: { palette: 'azul', person_name: 'Persona de prueba', position: 'Puesto' } } }]);
   client.setQueryData(["dashboard", now.getFullYear(), now.getMonth() + 1], {
     name: "Persona", management, birthday_today: false,
     counts: {active_employees: 1, pending_licenses: 0, pending_overtime: 0, received_documents: 0, pending_receipts: 0},
@@ -16,6 +17,8 @@ test.each([true,false])("muestra el inicio sin acceso Enviar a RRHH (gestión: %
   });
   render(<MemoryRouter><QueryClientProvider client={client}><DashboardPage /></QueryClientProvider></MemoryRouter>);
   expect(screen.getByRole("heading", { name: "Novedades" })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Leer noticia: Nueva persona' })).toHaveAttribute('href', '/noticias?referencia=11');
+  expect(screen.getByText('Persona de prueba')).toBeInTheDocument();
   expect(screen.getByRole("heading", { name: /Buen día,/ })).toBeInTheDocument();
   expect(screen.getByRole("link", { name: /Licencias pendientes/ })).toHaveAttribute("href", management?"/licencias?vista=gestion":"/licencias");
   expect(screen.getByRole('heading',{name:'Mis solicitudes'})).toBeInTheDocument();

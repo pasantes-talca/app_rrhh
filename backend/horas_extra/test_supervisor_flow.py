@@ -4,7 +4,7 @@ from zipfile import ZipFile
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 from core.testing import OfflineTestCase
-from licencias.models import EmpleadoLegacy
+from licencias.models import EmpleadoLegacy, EmpleadoSupervisor
 from notificaciones.models import Notificacion
 from perfil.models import Empresa
 from .models import HoraExtra
@@ -91,6 +91,33 @@ class OvertimeSupervisorFlowTests(OfflineTestCase):
         self.assertEqual(self.resolve(pk,self.other).status_code,403)
         self.employee.supervisor_id=self.other_employee.pk;self.employee.save()
         self.assertEqual(self.resolve(pk,replacement).status_code,200)
+
+    def test_four_shared_supervisors_can_review_without_a_false_unassigned_alert(self):
+        self.employee.supervisor_id=None
+        self.employee.save(update_fields=['supervisor_id'])
+        self.owner.empleado2_id=1001
+        self.owner.save(update_fields=['empleado2_id'])
+        self.other.empleado2_id=1002
+        self.other.save(update_fields=['empleado2_id'])
+        reviewers=[self.other]
+        for index in range(3):
+            person=EmpleadoLegacy.objects.create(nombre_apellido=f'Supervisor compartido {index}',dni=f'SHARED-{index}',estado='Activo')
+            user=self.make_user(f'shared-{index}','empleado',person.pk)
+            user.empleado2_id=1003+index
+            user.save(update_fields=['empleado2_id'])
+            reviewers.append(user)
+        for reviewer in reviewers:
+            EmpleadoSupervisor.objects.create(empleado2_id=1001,supervisor_empleado2_id=reviewer.empleado2_id,activo=True)
+        pk=self.submit()
+        self.assertEqual(set(Notificacion.objects.filter(referencia_tipo='horas_extra_supervisor',referencia_id=pk).values_list('usuario_id',flat=True)),{user.pk for user in reviewers})
+        self.assertFalse(Notificacion.objects.filter(referencia_tipo='horas_extra_sin_supervisor',referencia_id=pk).exists())
+        for reviewer in reviewers:
+            self.login(reviewer)
+            self.assertTrue(self.client.get('/api/v1/overtime').json()['items'][0]['can_supervisor_resolve'])
+        self.assertEqual(self.resolve(pk,reviewers[2]).status_code,200)
+        self.assertEqual(self.resolve(pk,reviewers[0]).status_code,403)
+        self.assertEqual(HoraExtra.objects.get(pk=pk).estado,'Pendiente RRHH')
+        self.assertEqual(self.resolve(pk,self.hr,'hr').status_code,200)
 
     def import_report(self, day='26/11/26'):
         self.login(self.hr)

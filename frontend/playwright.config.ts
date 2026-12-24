@@ -6,7 +6,7 @@ const preview = fileURLToPath(new URL("../backend/scripts/offline_preview.py", i
 
 export default defineConfig({
   testDir: "./tests",
-  testIgnore: '**/workflows.spec.ts',
+  testIgnore: ['**/workflows.spec.ts', '**/personal-requests-roles.spec.ts'],
   workers: 1,
   use: { baseURL: "http://localhost:4173", ...devices["Desktop Chrome"], channel: "chrome" },
   webServer: [

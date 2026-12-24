@@ -63,10 +63,15 @@ export function VacationsPage() {
   const days = useMemo(() => monthDays(cursor.year, cursor.month), [cursor]);
   const move = (delta: number) => { const next = new Date(cursor.year, cursor.month - 1 + delta, 1); setCursor({ year: next.getFullYear(), month: next.getMonth() + 1 }); };
   const requestedDays = from && to ? Math.floor((new Date(to + "T12:00:00").getTime() - new Date(from + "T12:00:00").getTime()) / 86400000) + 1 : 0;
+  const blockedMonths=session.data?.vacation_blocked_months??[11,12];
+  const restrictedDates=Boolean(from&&to&&from<=to&&blockedMonths.some(month=>{
+    const firstYear=Number(from.slice(0,4)),lastYear=Number(to.slice(0,4));
+    return lastYear>firstYear||Number(from.slice(5,7))<=month&&Number(to.slice(5,7))>=month;
+  }));
   return <section className="mx-auto max-w-6xl space-y-6">
     <header className="flex flex-wrap items-center justify-between gap-4">
       <div><p className="mb-2 text-xs font-black uppercase tracking-[.2em] text-talca-500">Vacaciones</p><h1 className="text-3xl font-black">{scope === "all" ? "Gestión de vacaciones" : "Mis vacaciones"}</h1><p className="mt-2 text-neutral-500">Saldo, solicitudes e historial vacacional.</p></div>
-      {session.data?.employee_id && <Button onClick={() => { setView("mine"); setOpen(true); }}><Plus className="size-4"/>Solicitar mis vacaciones</Button>}
+      {session.data && <Button onClick={() => { setView("mine"); setOpen(true); }}><Plus className="size-4"/>Solicitar mis vacaciones</Button>}
     </header>
     {canReview && <nav aria-label="Vistas de vacaciones" className="flex flex-wrap gap-2 rounded-2xl border bg-white p-2">
       <Button variant={scope === "mine" ? "default" : "outline"} aria-pressed={scope === "mine"} onClick={() => { setView("mine"); setOpen(false); }}>Mis vacaciones</Button>
@@ -75,15 +80,16 @@ export function VacationsPage() {
     {scope === "all" && canFilterCompany && <CompanyFilter/>}
     {focus.notice}
     {scope === "all" && canManage && <article className="rounded-2xl border bg-white p-5 shadow-sm"><label className="block text-sm font-semibold">Consultar saldo de un empleado<SearchableSelect className="mt-2 w-full" value={employeeId} onChange={event => { setEmployeeId(Number(event.target.value)); }}><option value={0}>Todos: seleccionar una persona para ver su saldo</option>{people.data?.map(person => <option key={person.id} value={person.id}>{person.name}{person.employee_number ? " · " + person.employee_number : ""}</option>)}</SearchableSelect></label><p className="mt-2 text-sm text-neutral-500">El calendario muestra el equipo. La selección filtra el saldo y las solicitudes; se respeta el filtro de empresa.</p>{people.isError && <p role="alert">{people.error.message}</p>}</article>}
-    {scope === "mine" && session.data && !session.data.employee_id && <p role="status" className="rounded-xl border p-4">RRHH debe vincular tu cuenta con tu ficha de empleado para solicitar vacaciones. Si tenés saldo histórico vinculado, podés consultarlo aquí.</p>}
-    {open && <article className="rounded-2xl border bg-white p-6 shadow-sm"><h2 className="mb-4 font-black">Solicitar mis vacaciones</h2><form className="grid gap-4 sm:grid-cols-2" onSubmit={event => { event.preventDefault(); create.mutate(); }}>
+    {open && <article className="rounded-2xl border bg-white p-6 shadow-sm"><h2 className="mb-4 font-black">Solicitar mis vacaciones</h2><form className="grid gap-4 sm:grid-cols-2" onSubmit={event => { event.preventDefault(); if(!restrictedDates)create.mutate(); }}>
+      {blockedMonths.length>0&&<p className="text-sm text-neutral-500 sm:col-span-2">Para tu sector no se admiten vacaciones en noviembre ni diciembre. Están exceptuados Administración, Sistemas, Compras, Ventas, Finanzas, Contabilidad y Gerencia.</p>}
       <label>Desde<input required type="date" className="mt-2 w-full" value={from} onChange={event => { setFrom(event.target.value); }}/></label>
       <label>Hasta<input required type="date" min={from} className="mt-2 w-full" value={to} onChange={event => { setTo(event.target.value); }}/></label>
       <p className="text-sm text-neutral-500 sm:col-span-2">{requestedDays > 0 ? String(requestedDays) + " días corridos solicitados. El saldo se valida al enviar." : "Seleccioná las fechas del período dentro del mismo año."}</p>
       <label className="sm:col-span-2">Motivo u observación<textarea rows={3} maxLength={2000} className="mt-2 w-full" value={reason} onChange={event => { setReason(event.target.value); }}/></label>
       <label className="sm:col-span-2">Adjunto (opcional)<input type="file" accept="application/pdf,.doc,.docx,image/jpeg,image/png" className="mt-2 block w-full rounded-xl border p-3" onChange={event=>{setAttachment(event.target.files?.[0]);}}/><small>Podés enviar la solicitud sin adjuntar documentación. PDF, Word o imagen. Máximo 10 MB.</small></label>
       {create.isError && <p role="alert" className="text-talca-600 sm:col-span-2">{create.error.message}</p>}
-      <div className="flex flex-wrap gap-2 sm:col-span-2"><Button disabled={create.isPending || requestedDays <= 0}>Enviar solicitud</Button><Button type="button" variant="outline" onClick={() => { setOpen(false); }}>Cancelar</Button></div>
+      {restrictedDates&&<p role="alert" className="text-talca-600 sm:col-span-2">El período incluye días de noviembre o diciembre, que no están habilitados para tu sector. Elegí otras fechas.</p>}
+      <div className="flex flex-wrap gap-2 sm:col-span-2"><Button disabled={create.isPending || requestedDays <= 0 || restrictedDates}>Enviar solicitud</Button><Button type="button" variant="outline" onClick={() => { setOpen(false); }}>Cancelar</Button></div>
     </form></article>}
     {summary.isError && <p role="alert" className="rounded-xl border p-4 text-talca-600">{summary.error.message}</p>}
     {summary.data && (scope === "mine" || selectedId) && <section aria-label="Saldo de vacaciones" className="space-y-3">

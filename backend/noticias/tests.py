@@ -41,13 +41,13 @@ class NewsTests(SimpleTestCase):
     def test_null_audience_is_not_a_match(self):
         queryset = MagicMock()
         user = SimpleNamespace(empleado_id=1, rol=SimpleNamespace(nombre="empleado"))
-        with patch("noticias.views.Noticia.objects.filter", return_value=queryset), patch("noticias.views.EmpleadoLegacy.objects.filter") as employees:
+        with patch('noticias.publication.ready', return_value=False), patch("noticias.views.Noticia.objects.filter", return_value=queryset), patch("noticias.views.EmpleadoLegacy.objects.filter") as employees:
             employees.return_value.first.return_value = SimpleNamespace(empresa_id=None, sector_id=None)
             _visible(user)
         self.assertEqual(queryset.filter.call_args.args[0].children, [("visible_todos", True)])
 
     def test_missing_employee_sees_no_news(self):
-        with patch("noticias.views.Noticia.objects.filter") as items:
+        with patch('noticias.publication.ready', return_value=False), patch("noticias.views.Noticia.objects.filter") as items:
             _visible(SimpleNamespace(empleado_id=None, rol=SimpleNamespace(nombre="empleado")))
             items.return_value.none.assert_called_once()
 

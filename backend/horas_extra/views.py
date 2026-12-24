@@ -58,7 +58,8 @@ def listar(request):
         supervisors = supervisor_users(employee.pk)
         notify(supervisors, 'Nueva solicitud de horas extra para supervisión',
             f'{employee.nombre_apellido} informó {item.cantidad_horas} horas extra del {item.fecha:%d/%m/%Y}.', item.pk, 'horas_extra_supervisor')
-        if item.supervisor_id is None or not supervisors.exists():
+        # Shared supervision has several valid reviewers and no single ID.
+        if not supervisors.exists():
             notify(users_with_roles(Usuario.objects.filter(activo=True), 'recursos_humanos'),
                 'Horas extra: revisar supervisor', 'La solicitud necesita un supervisor vinculado y con acceso activo. No se omite su aprobación.',
                 item.pk, 'horas_extra_sin_supervisor')

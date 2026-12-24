@@ -25,6 +25,7 @@ test('editar Mendoza conserva el Draw.io y actualiza sus datos sin redistribuir 
   const initial=await geometry();
   expect(initial.overflow).toEqual([]);
   await page.getByRole('button',{name:'Editar estructura',exact:true}).click();
+  await page.getByRole('button',{name:'Edición con formularios',exact:true}).click();
   await page.getByLabel('Responsable',{exact:true}).first().fill('Responsable de revisión sintética');
   const firstBranch=page.locator('.org-branch-editor').first();
   await firstBranch.getByRole('textbox',{name:'Integrantes (uno por línea)',exact:true}).fill('Adrian Pamelin\nPersona agregada sintética');
@@ -166,6 +167,7 @@ test("Mendoza y Salta mantienen vistas, PDF y versiones independientes", async (
   await page.screenshot({path:'test-results/organization-salta-dark.png',fullPage:false,animations:'disabled'});
   await page.getByRole('button',{name:'Secciones y equipos',exact:true}).click();
   await page.getByRole('button',{name:'Editar estructura',exact:true}).click();
+  await page.getByRole('button',{name:'Edición con formularios',exact:true}).click();
   await page.getByLabel('Área',{exact:true}).first().fill('Contabilidad Salta de prueba');
   const firstBranch=page.locator('.org-branch-editor').first();
   await firstBranch.getByRole('button',{name:'Agregar subrama',exact:true}).click();

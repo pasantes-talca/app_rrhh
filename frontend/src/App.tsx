@@ -9,6 +9,7 @@ const RequestsPage=lazy(()=>import("./pages/requests-page").then(m=>({default:m.
 const EmployeeRosterPage=lazy(()=>import("./pages/employee-roster-page").then(m=>({default:m.EmployeeRosterPage})));
 const pending=<div className="grid min-h-64 place-items-center text-sm text-neutral-500">Cargando módulo…</div>;
 const WorkerHandbookPage=lazy(()=>import("./pages/worker-handbook-page").then(module=>({default:module.WorkerHandbookPage})));
+const ValuesPage=lazy(()=>import("./pages/values-page").then(module=>({default:module.ValuesPage})));
 function deferred(element:React.ReactNode){return <Suspense fallback={pending}>{element}</Suspense>}
 
 export const router=createBrowserRouter([
@@ -17,6 +18,7 @@ export const router=createBrowserRouter([
     {index:true,element:deferred(<DashboardPage/>)},
     {path:"estructura",element:deferred(<OrganizationPage/>)},
     {path:"manual-del-trabajador",element:deferred(<WorkerHandbookPage/>)},
+    {path:"valores",element:deferred(<ValuesPage/>)},
     {path:"empleados",element:deferred(<EmployeesPage/>)},
     {path:"nomina",element:deferred(<EmployeeRosterPage/>)},
     {path:"empleados/:id",element:deferred(<EmployeeDetailPage/>)},

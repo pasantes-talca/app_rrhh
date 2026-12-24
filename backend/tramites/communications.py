@@ -18,7 +18,8 @@ from .services import ensure_ready
 def current(user, kind, pk):
     if kind == 'noticia':
         row = get_object_or_404(_visible(user), pk=pk)
-        content = row.titulo + '\n' + row.contenido
+        from noticias.design import communication_content
+        content = communication_content(row)
         return row.titulo, content, hashlib.sha256(content.encode()).hexdigest()
     raise serializers.ValidationError('Comunicación desconocida.')
 
@@ -50,7 +51,15 @@ def readers(request, kind, pk):
     require_hr(request)
     if kind == 'noticia':
         require(request.user, 'noticias')
-    _, _, digest = current(request.user, kind, pk)
+    if kind == 'noticia':
+        # RRHH puede seguir la lectura aunque no sea destinatario; no confirma
+        # en nombre de nadie ni incluye gestores excluidos en los pendientes.
+        from noticias.models import Noticia
+        row = get_object_or_404(Noticia, pk=pk)
+        from noticias.design import communication_content
+        digest = hashlib.sha256(communication_content(row).encode()).hexdigest()
+    else:
+        _, _, digest = current(request.user, kind, pk)
     eligible = scoped_employees(request).filter(estado__iexact='Activo').exclude(external_query())
     users = Usuario.objects.filter(activo=True, empleado_id__in=eligible.values('pk')).select_related('rol')
     confirmed = {row.usuario_id: row.creado_en for row in LecturaComunicacion.objects.filter(clase=kind, referencia_id=pk, version_hash=digest)}

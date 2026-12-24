@@ -22,7 +22,7 @@ const profile: UserProfile = {
   employee_data: {banco: 'Banco vigente', salud_reporte: 'Reporte\nactual', plaza: null, supervisor: 'Jefa'},
 };
 const catalogs: ProfileCatalogs = {
-  companies: [{id: 1, name: 'Oeste'}], sectors: [], positions: [], schedules: [], supervisors: [{id: 2, name: 'Jefa'}],
+  companies: [{id: 1, name: 'Oeste'}], sectors: [{id:1,name:'Administración'},{id:2,name:'Compras'}], positions: [], schedules: [], supervisors: [{id: 2, name: 'Jefa'}],
   employee_fields: [
     {column: 'banco', label: 'Banco', group: 'Datos bancarios', type: 'text', read_only: false},
     {column: 'salud_reporte', label: 'Reporte de salud', group: 'Salud', type: 'text', read_only: false},
@@ -48,10 +48,25 @@ test('muestra los valores guardados bloqueados, incluso cero y textos multilíne
   for (const label of ['Nombre y apellido', 'Correo', 'DNI', 'Legajo', 'Horas de jornada', 'Banco', 'Reporte de salud', 'Supervisor', 'Supervisor de origen']) {
     expect(form.getByLabelText(label, {exact: true})).toHaveAttribute('readonly');
   }
-  expect(form.getByLabelText('Empresa', {exact: true})).toBeDisabled();
+  expect(form.getByLabelText('Empresa', {exact: true})).toHaveAttribute('readonly');
+  expect(form.getByLabelText('Empresa', {exact: true})).toHaveValue('Oeste');
+  expect(form.queryByRole('combobox', {name:'Empresa'})).not.toBeInTheDocument();
   expect(form.getByLabelText('Sector', {exact: true})).not.toBeDisabled();
   expect(form.getByLabelText('Teléfono', {exact: true})).not.toHaveAttribute('readonly');
   expect(form.getByLabelText('Plaza / ciudad', {exact: true})).not.toHaveAttribute('readonly');
+});
+
+test('un dato registrado lleva al formulario de corrección sin desbloquearlo',async()=>{
+  mount();
+  const form=within(await screen.findByRole('form',{name:'Datos del empleado'}));
+  const section=document.getElementById('profile-correction');
+  if(!(section instanceof HTMLDetailsElement))throw new Error('Falta el formulario de corrección');
+  section.scrollIntoView=vi.fn();
+  fireEvent.click(form.getByRole('link',{name:'Solicitar corrección de Empresa'}));
+  expect(section.open).toBe(true);
+  expect(screen.getByLabelText('Dato a corregir')).toHaveFocus();
+  expect(form.getByLabelText('Empresa',{exact:true})).toHaveAttribute('readonly');
+  expect(api.updateProfile).not.toHaveBeenCalled();
 });
 
 test('no bloquea un campo vacío mientras se escribe; lo bloquea después de guardarlo', async () => {
@@ -66,6 +81,39 @@ test('no bloquea un campo vacío mientras se escribe; lo bloquea después de gua
   await waitFor(() => {expect(phone).toHaveAttribute('readonly');});
   expect(phone).toHaveValue('12345');
   expect(api.updateProfile).toHaveBeenCalledWith(expect.objectContaining({phone: '12345'}), profile);
+});
+
+test('Sector vacío permite buscar y completar desde el catálogo',async()=>{
+  mount();
+  const form=within(await screen.findByRole('form',{name:'Datos del empleado'}));
+  fireEvent.click(form.getByRole('combobox',{name:'Sector'}));
+  fireEvent.change(screen.getByRole('combobox',{name:'Buscar opciones de Sector'}),{target:{value:'compr'}});
+  fireEvent.click(within(screen.getByRole('listbox')).getByRole('option',{name:'Compras'}));
+  expect(form.getByRole('combobox',{name:'Sector'})).toHaveValue('2');
+  expect(api.requestProfileCorrection).not.toHaveBeenCalled();
+});
+
+test('Sector cargado sigue siendo desplegable y prepara una solicitud sin cambiar el vigente',async()=>{
+  vi.mocked(api.getProfile).mockResolvedValue({...profile,sector_id:1});
+  vi.mocked(api.requestProfileCorrection).mockResolvedValue({id:43,status:'Pendiente'});
+  mount();
+  const form=within(await screen.findByRole('form',{name:'Datos del empleado'}));
+  const section=document.getElementById('profile-correction');
+  if(!(section instanceof HTMLDetailsElement))throw new Error('Falta el formulario de corrección');
+  section.scrollIntoView=vi.fn();
+  fireEvent.click(form.getByRole('combobox',{name:'Sector'}));
+  fireEvent.click(within(screen.getByRole('listbox')).getByRole('option',{name:'Compras'}));
+  expect(section.open).toBe(true);
+  expect(form.getByRole('combobox',{name:'Sector'})).toHaveValue('1');
+  const correction=within(screen.getByRole('form',{name:'Solicitud de corrección de datos'}));
+  expect(correction.getByLabelText('Dato a corregir')).toHaveValue('sector_id');
+  expect(correction.getByLabelText('Nuevo valor propuesto')).toHaveValue('2');
+  expect(api.updateProfile).not.toHaveBeenCalled();
+  expect(api.requestProfileCorrection).not.toHaveBeenCalled();
+  fireEvent.change(correction.getByLabelText('Motivo del cambio'),{target:{value:'Cambio de sector informado'}});
+  fireEvent.click(correction.getByRole('button',{name:'Enviar solicitud de cambio'}));
+  await waitFor(()=>{expect(api.requestProfileCorrection).toHaveBeenCalledWith({field:'sector_id',value:2,reason:'Cambio de sector informado'});});
+  expect(form.getByRole('combobox',{name:'Sector'})).toHaveValue('1');
 });
 
 test('envía el valor propuesto y el motivo sin cambiar ni desbloquear el valor vigente', async () => {

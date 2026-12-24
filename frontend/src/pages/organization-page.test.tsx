@@ -101,6 +101,7 @@ test("alterna sedes sin mezclar áreas y actualiza el PDF y la sede del borrador
   expect(screen.getByRole("button",{name:"Ver organigrama de Salta"})).toHaveAttribute("aria-pressed","true");
   expect(screen.getByRole("link",{name:/Descargar PDF/})).toHaveAttribute("href","/api/v1/organization/pdf?site=salta");
   fireEvent.click(screen.getByRole("button",{name:/Editar estructura/}));
+  fireEvent.click(screen.getByRole('button',{name:'Edición con formularios'}));
   expect(screen.getByText(/nueva versión de Salta/)).toBeVisible();
   vi.spyOn(window,"confirm").mockReturnValue(true);
   vi.mocked(saveOrganization).mockResolvedValue({...salta,version:"next-salta"});
@@ -120,6 +121,7 @@ test("publica los datos editados junto con la versión leída", async () => {
   vi.spyOn(window, "confirm").mockReturnValue(true);
   vi.mocked(saveOrganization).mockResolvedValue({ ...chart, version: "next" });
   fireEvent.click(await screen.findByRole("button", { name: /Editar estructura/ }));
+  fireEvent.click(screen.getByRole('button',{name:'Edición con formularios'}));
   fireEvent.change(screen.getByLabelText("Área"), { target: { value: "Área modificada" } });
   fireEvent.click(screen.getByRole("button", { name: "Publicar cambios" }));
   await waitFor(() => { expect(saveOrganization).toHaveBeenCalledOnce(); });
@@ -132,6 +134,7 @@ test("RRHH puede agregar subramas e integrantes y publicarlos sin aplanar la jer
   vi.spyOn(window,'confirm').mockReturnValue(true);
   vi.mocked(saveOrganization).mockResolvedValue({...chart,version:'next'});
   fireEvent.click(await screen.findByRole('button',{name:'Editar estructura'}));
+  fireEvent.click(screen.getByRole('button',{name:'Edición con formularios'}));
   fireEvent.click(screen.getByRole('button',{name:'Agregar subrama'}));
   const title=screen.getAllByLabelText('Equipo / rama')[1];
   const members=screen.getAllByLabelText('Integrantes (uno por línea)')[1];
@@ -148,6 +151,7 @@ test("un conflicto conserva el borrador y muestra un error", async () => {
   vi.spyOn(window, "confirm").mockReturnValue(true);
   vi.mocked(saveOrganization).mockRejectedValue(new Error("Otra persona publicó cambios."));
   fireEvent.click(await screen.findByRole("button", { name: /Editar estructura/ }));
+  fireEvent.click(screen.getByRole('button',{name:'Edición con formularios'}));
   fireEvent.click(screen.getByRole("button", { name: "Publicar cambios" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Otra persona publicó cambios.");
   expect(screen.getByLabelText("Área")).toHaveValue("Área sintética");

@@ -28,10 +28,17 @@ class UsuarioSerializer(serializers.ModelSerializer):
     can_supervise = serializers.SerializerMethodField()
     can_request_overtime = serializers.SerializerMethodField()
     can_review_overtime = serializers.SerializerMethodField()
+    vacation_blocked_months = serializers.SerializerMethodField()
 
     class Meta:
         model = Usuario
-        fields = ["id", "username", "display_name", "role", "roles", "employee_id", "employee2_id", "must_change_password", "permissions", "can_publish_news", "can_supervise", "can_request_overtime", "can_review_overtime"]
+        fields = ["id", "username", "display_name", "role", "roles", "employee_id", "employee2_id", "must_change_password", "permissions", "can_publish_news", "can_supervise", "can_request_overtime", "can_review_overtime", "vacation_blocked_months"]
+
+    def get_vacation_blocked_months(self, obj):
+        from licencias.models import EmpleadoLegacy
+        from vacaciones.policy import blocked_months
+        employee = EmpleadoLegacy.objects.only('sector_id').filter(pk=obj.empleado_id).first() if obj.empleado_id else None
+        return blocked_months(employee)
 
     def get_can_review_overtime(self, obj):
         from horas_extra.workflow import can_review_overtime

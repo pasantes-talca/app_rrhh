@@ -22,6 +22,56 @@ function show(path='/vacaciones') {
   render(<MemoryRouter initialEntries={[path]}><QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><VacationsPage/></QueryClientProvider></MemoryRouter>);
 }
 
+test('ofrece el formulario a toda cuenta sin permitir elegir la ficha de otra persona',async()=>{
+  const user=await getCurrentUser();
+  vi.mocked(getCurrentUser).mockResolvedValue({...user,employee_id:null,employee2_id:null});
+  show();
+  await screen.findByRole('button',{name:'Gestión del personal'});
+  expect(screen.queryByText(/RRHH debe vincular tu cuenta/)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button',{name:'Solicitar mis vacaciones'}));
+  expect(screen.getByLabelText('Desde')).toBeVisible();
+  expect(screen.queryByRole('combobox',{name:/empleado/i})).not.toBeInTheDocument();
+});
+
+test.each(['empleado','supervisor','recursos_humanos','gerencia','administrador'])('el rol %s siempre puede abrir su formulario de vacaciones',async role=>{
+  const user=await getCurrentUser();
+  vi.mocked(getCurrentUser).mockResolvedValue({...user,role,roles:[role],employee_id:null});
+  show();
+  fireEvent.click(await screen.findByRole('button',{name:'Solicitar mis vacaciones'}));
+  expect(screen.getByLabelText('Desde')).toBeVisible();
+  expect(screen.getByLabelText('Hasta')).toBeVisible();
+});
+
+test.each([['2027-11-01','2027-11-02'],['2027-12-01','2027-12-02'],['2027-10-31','2027-11-01']])('bloquea el envío de %s a %s para sectores restringidos',async(from,to)=>{
+  const user=await getCurrentUser();
+  vi.mocked(getCurrentUser).mockResolvedValue({...user,vacation_blocked_months:[11,12]});
+  show();
+  fireEvent.click(await screen.findByRole('button',{name:'Solicitar mis vacaciones'}));
+  fireEvent.change(screen.getByLabelText('Desde'),{target:{value:from}});
+  fireEvent.change(screen.getByLabelText('Hasta'),{target:{value:to}});
+  expect(screen.getByRole('alert')).toHaveTextContent('El período incluye días de noviembre o diciembre');
+  expect(screen.getByText(/Están exceptuados Administración, Sistemas, Compras, Ventas, Finanzas, Contabilidad y Gerencia/)).toBeVisible();
+  expect(screen.getByRole('button',{name:'Enviar solicitud'})).toBeDisabled();
+  const form=screen.getByRole('button',{name:'Enviar solicitud'}).closest('form');
+  if(!form)throw new Error('Falta el formulario');
+  fireEvent.submit(form);
+  expect(requestVacation).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText('Desde'),{target:{value:'2028-01-01'}});
+  fireEvent.change(screen.getByLabelText('Hasta'),{target:{value:'2028-01-02'}});
+  expect(screen.getByRole('button',{name:'Enviar solicitud'})).toBeEnabled();
+});
+
+test.each([11,12])('los sectores administrativos pueden enviar vacaciones en el mes %s según la política recibida del servidor',async month=>{
+  const user=await getCurrentUser();
+  vi.mocked(getCurrentUser).mockResolvedValue({...user,vacation_blocked_months:[]});
+  show();
+  fireEvent.click(await screen.findByRole('button',{name:'Solicitar mis vacaciones'}));
+  fireEvent.change(screen.getByLabelText('Desde'),{target:{value:`2027-${String(month)}-01`}});
+  fireEvent.change(screen.getByLabelText('Hasta'),{target:{value:`2027-${String(month)}-02`}});
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  expect(screen.getByRole('button',{name:'Enviar solicitud'})).toBeEnabled();
+});
+
 test('Mis vacaciones no muestra filtros ni consulta el listado del personal', async () => {
   show();
   await screen.findByRole('button',{name:'Gestión del personal'});

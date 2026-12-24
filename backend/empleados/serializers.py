@@ -5,6 +5,8 @@ from rest_framework.validators import UniqueValidator
 
 from licencias.models import EmpleadoLegacy
 from perfil.models import Empresa, Sector, Puesto, Jornada
+from perfil.columns import EXTRA_FIELDS
+from perfil.serializers import EmployeeDataSerializer
 
 
 def catalog_context():
@@ -38,7 +40,7 @@ class EmpleadoListaSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = EmpleadoLegacy
-        fields = ["id", "employee_number", "display_name", "company", "sector", "position", "estado", "photo_url"]
+        fields = ["id", "employee_number", "display_name", "company", "sector", "position", "estado", "photo_url", "plaza"]
 
 
 class EmpleadoDetalleSerializer(EmpleadoListaSerializer):
@@ -104,3 +106,43 @@ class EmpleadoAltaSerializer(serializers.ModelSerializer):
         if data.get("supervisor_id") is not None and not EmpleadoLegacy.objects.filter(pk=data["supervisor_id"]).exists():
             raise serializers.ValidationError({"supervisor_id": "Seleccioná un supervisor válido."})
         return data
+
+
+class EmpleadoEdicionSerializer(EmpleadoAltaSerializer):
+    employee_data = EmployeeDataSerializer(required=False)
+    jornada_horas = serializers.DecimalField(max_digits=4, decimal_places=2, min_value=0, max_value=24, allow_null=True, required=False)
+
+    class Meta(EmpleadoAltaSerializer.Meta):
+        fields = [field for field in EmpleadoAltaSerializer.Meta.fields if field not in {'estado', 'supervisor_id'}] + ['employee_data']
+
+    def to_internal_value(self, data):
+        if not isinstance(data, Mapping) or set(data) - set(self.Meta.fields):
+            raise serializers.ValidationError({'detail': 'La ficha contiene campos no editables. El supervisor y el estado se gestionan por separado.'})
+        return super().to_internal_value(data)
+
+    def validate(self, data):
+        # Un catálogo antiguo ya asignado puede mantenerse; no volver a asignarlo.
+        changed = {key: value for key, value in data.items() if key == 'employee_data' or value != getattr(self.instance, key, None)}
+        super().validate(changed)
+        return data
+
+    def to_representation(self, instance):
+        from perfil.services import _display
+        value = super().to_representation(instance)
+        value['employee_data'] = {field['column']: _display(getattr(instance, field['column'])) for field in EXTRA_FIELDS}
+        return value
+
+    def update(self, instance, validated_data):
+        from django.utils import timezone
+        data = {**validated_data}
+        extras = data.pop('employee_data', {})
+        data.update({key: value or None for key, value in extras.items()})
+        changed = []
+        for key, value in data.items():
+            if getattr(instance, key) != value:
+                setattr(instance, key, value)
+                changed.append(key)
+        if changed:
+            instance.actualizado_en = timezone.now()
+            instance.save(update_fields=[*changed, 'actualizado_en'])
+        return instance

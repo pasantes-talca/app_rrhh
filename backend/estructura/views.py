@@ -15,7 +15,7 @@ from .models import OrganigramaVersion
 from .services import ORGANIGRAMA, LEGACY_ORGANIGRAMA, separate_mendoza_areas, validate_chart, chart_pdf
 from .salta import ORGANIGRAMA_SALTA
 from .references import ROOT, manifest, reference_view, same_chart, mendoza_diagram
-from .layout import layout_ids, saved_layout, update_layout
+from .layout import layout_ids, saved_layout, update_layout, apply_rectangles
 
 
 SITES = {"mendoza": "Mendoza", "salta": "Salta"}
@@ -109,8 +109,9 @@ def _view(chart, version, published, ready, user, query="", site="mendoza"):
         ]).casefold()]
     base = ORGANIGRAMA_SALTA if site == 'salta' else ORGANIGRAMA
     matches_reference = same_chart(chart, ORGANIGRAMA_SALTA if site=='salta' else LEGACY_ORGANIGRAMA)
+    layout = saved_layout(chart, site)
     return {"leadership": leadership, "areas": areas, "total_people": len(people),
-            'layout_diagram':saved_layout(chart,site)['diagram'],
+            'layout_diagram':layout['diagram'], 'layout_bindings':layout['bindings'],
             'reference': reference_view(site, matches_reference),
             # El archivo aportado sigue disponible aunque RRHH publique cambios.
             # No confundir sus coordenadas con la jerarquía de esa revisión.
@@ -138,9 +139,9 @@ def estructura(request):
             payload=request.data.get("chart")
             chart = validate_chart(payload)
             chart['layout_ids']=layout_ids(chart,payload.get('layout_ids',{}))
-            # Never accept client geometry: derive it from the previous trusted
-            # revision and keep it in the same versioned JSON, without DDL.
-            chart['saved_layout']=update_layout(previous,chart,site)
+            # Derivar líneas/contenido del historial. El editor visual sólo
+            # puede cambiar rectángulos conocidos, con límites y sin DDL.
+            chart['saved_layout']=apply_rectangles(update_layout(previous,chart,site), payload.get('layout_overrides', {}))
         except (ValueError, TypeError, RecursionError) as error:
             raise ValidationError({"detail": str(error)}) from error
         published = timezone.now()
@@ -154,6 +155,27 @@ def estructura(request):
             return Response({"detail": "organization_version_conflict"}, status=409)
         version = revision.id
     return Response(_view(chart, version, published, ready, request.user, request.query_params.get("q", "").strip(), site))
+
+
+@api_view(['PUT'])
+def previsualizar(request):
+    if not _can_edit(request.user):
+        raise PermissionDenied()
+    site = _site(request)
+    previous, version, published, ready = _load(site)
+    if not ready:
+        return Response({'detail': 'organization_schema_required'}, status=503)
+    if request.data.get('version') != version:
+        return Response({'detail': 'Otra persona publicó cambios. Conservá tu borrador y revisá la versión actual.'}, status=409)
+    try:
+        payload = request.data.get('chart')
+        chart = validate_chart(payload)
+        chart['layout_ids'] = layout_ids(chart, payload.get('layout_ids', {}))
+        chart['saved_layout'] = apply_rectangles(update_layout(previous, chart, site), payload.get('layout_overrides', {}))
+    except (ValueError, TypeError, RecursionError) as error:
+        raise ValidationError({'detail': str(error)}) from error
+    # No crea versiones, auditorías ni cambia fichas al arrastrar o escribir.
+    return Response(_view(chart, version, published, ready, request.user, site=site))
 
 
 @api_view(["GET"])

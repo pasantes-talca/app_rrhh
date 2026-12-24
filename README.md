@@ -2,6 +2,291 @@
 
 Sistema interno de Recursos Humanos de TALCA.
 
+## Noticias: formatos editables de Talca — 24/12/2026
+
+Desde **Noticias → Publicar noticia**, las cuentas autorizadas pueden elegir
+comunicado, nuevo ingreso, nacimiento, cumpleaños del mes, jubilación,
+aniversario, evento/invitación, fecha especial, valores o afiche ya diseñado.
+El editor muestra una vista previa y ofrece los campos correspondientes, colores
+y una imagen opcional. Los afiches completos se muestran sin recortarlos.
+No se publican los ejemplos enviados por RRHH ni se modifican fichas personales.
+
+Al crear una noticia, **Elegir formato automáticamente** está activado: el título
+y el mensaje se comparan con reglas locales en español, sin IA externa ni envío
+de información a terceros. La vista previa se adapta al tipo detectado; las
+coincidencias ambiguas se avisan y se mantienen como comunicado hasta elegir.
+Las tarjetas permiten corregir el resultado y pasan a modo manual. Las noticias
+guardadas se abren en modo manual para no alterar su diseño al corregir texto.
+Si el texto de una noticia guardada coincide con otro diseño, aparece
+**Aplicar formato: …**, sin cambiarlo hasta que RRHH lo confirme. La vista previa
+indica el formato efectivamente aplicado. Títulos genéricos como «prueba 3»
+usan un comunicado con cabecera y colores de Talca; no se inventa un motivo.
+Se preservan los campos cargados al alternar tipos durante la edición. No se
+deducen nombres, fechas, destinatarios ni otros datos personales del mensaje.
+
+Hay variantes visuales para fechas patrias, San Martín, Madre, Padre, Niñez y
+los cinco valores, además de los formatos de nacimiento, ingreso, cumpleaños,
+jubilación, aniversario y evento. Usan HTML/CSS/SVG editable (franjas, sellos,
+papel rasgado, nubes y cintas), con los colores y composiciones de referencia,
+sin incrustar el texto de los JPG originales. RRHH adjunta las fotos necesarias;
+no se reutilizan imágenes personales de las referencias automáticamente.
+
+En **Inicio**, la noticia destacada conserva su plantilla, paleta e información
+en una composición horizontal compacta, con foto o decoración a un lado y el
+mensaje al otro. En celular se apila sin desbordar. Los afiches se ven completos;
+los mensajes y listas extensas se resumen y enlazan a la publicación completa.
+No se vuelve a detectar el tipo ni cambian los permisos de acceso o destinatarios.
+
+La creación y edición se abren en una pantalla dedicada: todos los datos,
+destinatarios y horarios quedan a la izquierda y la vista previa en vivo a la
+derecha, visible al desplazarse. El muro no se renderiza mientras se carga la
+noticia; vuelve al cancelar, cerrar o guardar. «Cambiar formato» despliega los
+tipos alternativos sin ocupar espacio al empezar. En celular se alterna entre
+«Completar datos» y «Ver vista previa» sin perder los valores cargados.
+
+No hay tablas, columnas ni migraciones nuevas. Sólo las noticias creadas o
+editadas con plantilla guardan un documento versionado en el `contenido`
+existente (`TALCA_NEWS_V1`, texto más configuración JSON validada). Los endpoints
+devuelven `content` como texto normal y `design` por separado; avisos y destacados
+siguen recibiendo texto legible. Los textos anteriores se leen sin reescribirlos.
+Cambiar a Comunicado retira el diseño. Un cliente anterior que omita `design`
+conserva la plantilla al editar. No se admite HTML, scripts ni URLs de imagen
+en la configuración; las imágenes usan la carga privada existente.
+
+Se mantienen destinatarios, exclusiones, período de publicación y confirmaciones
+de lectura. Cambiar los datos de una pieza invalida su confirmación anterior.
+La lista de cumpleaños es manual y no importa ni altera fechas de nacimiento.
+Las fechas del evento son distintas de la vigencia de publicación; vincular al
+calendario conserva su control explícito. Para desplegar, actualizar backend y
+frontend juntos, compilar y reiniciar. Un backend anterior no interpreta el
+documento enriquecido, por lo que no debe desplegarse separado del nuevo código.
+
+## Valores — 24/12/2026
+
+El módulo **Valores** (`/valores`) está en el menú común para todos los usuarios
+autenticados, sin restricciones por rol. Presenta los cinco valores del
+Manifiesto Talca y sus textos: respeto por nuestra historia, cuidado de los
+recursos, transparencia, orientación a las personas y flexibilidad.
+Las tarjetas mantienen los colores de las piezas proporcionadas, con texto
+accesible y diseño adaptable a celular, tanto en modo claro como oscuro.
+No requiere tablas, migraciones ni configuración de permisos. Para publicarlo,
+actualizar el código y compilar el frontend en el servidor.
+
+## Nómina de RRHH: directorio y ficha lateral — 24/12/2026
+
+La nómina administrativa reúne búsqueda por nombre, legajo o DNI, filtros
+buscables de empresa/plaza y botones de estado laboral. Muestra foto o iniciales,
+legajo, empresa/plaza, sector/puesto y estado; en celular se adapta a tarjetas.
+«Sin empresa» conserva su visibilidad exclusiva para RRHH.
+
+- **Ver ficha** o el nombre abre un panel lateral de consulta sin perder la
+  búsqueda, los filtros ni la página de la lista.
+- **Datos** permite editar; **Supervisor** abre directamente su asignación y
+  **Estado laboral** mantiene separados los controles de acceso/baja.
+- Los botones de lápiz y supervisor de cada fila abren esas secciones directamente.
+- **Agregar empleado** abre el formulario en el mismo panel y, al guardar,
+  muestra la nueva ficha, incluso si no coincide con los filtros de la lista.
+- El panel conserva la navegación por teclado, se cierra con Escape y confirma
+  antes de descartar cambios; durante el guardado impide salir.
+
+El endpoint de listado incluye `plaza`; no se agregan columnas, tablas ni
+migraciones. Se mantienen los permisos del backend y la vista personal de los
+empleados sin acceso administrativo. El acceso directo `/empleados/<id>` sigue
+disponible. Para producción, actualizar código, compilar frontend y reiniciar
+el servidor con el procedimiento habitual.
+
+La ficha también muestra las relaciones de supervisión compartida ya existentes,
+en vez de anunciarlas como «Sin asignar». En Producción puede revisar cualquiera
+de los cuatro supervisores; una sola primera resolución mueve la solicitud a
+RRHH y ya no puede resolverla otro supervisor. No se exige que aprueben los cuatro.
+Reemplazar ese equipo por un supervisor individual exige una selección explícita
+y confirmación de RRHH. Las horas extra con varios revisores válidos ya no generan
+el falso aviso «revisar supervisor» por tener `supervisor_id` individual vacío.
+
+## Edición de fichas por RRHH — 24/12/2026
+
+Desde **Nómina → nombre del empleado / Ver ficha**:
+
+- **Editar datos** permite corregir datos cargados y completar los vacíos,
+  incluidos los grupos de identificación, contacto, datos laborales, salud y banco.
+  Guarda sólo las columnas modificadas en `rrhh.empleados`, con validaciones
+  de identidad/catálogos y auditoría sin copiar valores sensibles al registro.
+- **Supervisor para solicitudes → Asignar supervisor / Cambiar supervisor**
+  muestra la asignación actual, permite buscar por nombre y confirmar con
+  **Guardar supervisor**. Actualiza `empleados.supervisor_id`; no redibuja el
+  organigrama ni cambia usuarios/contraseñas. Advierte si el supervisor no tiene
+  cuenta activa vinculada. No admite autorreferencias ni ciclos; sólo admite
+  nuevos supervisores activos, no consultoras y dentro del alcance permitido.
+- El estado laboral conserva su control independiente de Activo/Inactivo/Baja.
+
+La edición administrativa corresponde a RRHH y Administrador, respetando los
+permisos individuales y límites de empresa. Gerencia sin RRHH y empleados no
+obtienen acceso al editor ni sus datos privados. La autogestión de Mi perfil
+mantiene la regla de completar vacíos y solicitar aprobación para corregir.
+Las fichas cambiadas desde otra sesión producen un conflicto, sin sobrescribir
+los cambios recientes; el editor permite recargar la versión vigente.
+
+Endpoints: `GET/PATCH /api/v1/employees/<id>/edit` y
+`PATCH /api/v1/employees/<id>/supervisor`. No requieren tablas o migraciones
+nuevas, ni modifican la réplica de Trilay. Verificado con SQLite y fichas
+sintéticas de navegador; no se editaron empleados de la BD corporativa.
+
+## Campanita e historial de notificaciones — 24/12/2026
+
+La campanita muestra avisos recientes con fecha de Argentina y acciones para
+marcar como leído o quitar sólo de esa lista. «Ver historial completo» abre
+`/notificaciones`, con filtros Todas/Sin leer/Leídas y páginas de 20 avisos,
+incluidos los quitados de la campanita; también permite volver a mostrarlos.
+La cruz no borra el mensaje original ni lo marca automáticamente como leído.
+Los controles siguen respetando el destinatario, los permisos y la vigencia
+de las noticias: el historial no habilita acceso a información revocada.
+
+La persistencia de avisos ocultos está preparada en
+`tramites/0003_notification_dismissals.py` (`rrhh.notificaciones_ocultas`:
+usuario, ID del aviso y fecha; sin duplicar mensajes). **No se aplicó en la BD
+corporativa: está pendiente confirmar la alternativa de almacenamiento y
+autorizar el respaldo/migración.** Sin esa migración, campana e historial
+continúan funcionando y quitar/restaurar devuelve un aviso explícito, sin
+borrar registros. No ejecutar migraciones corporativas sin la confirmación.
+Las verificaciones utilizan SQLite y avisos sintéticos en navegador.
+
+## Editor visual del organigrama — 23/12/2026
+
+«Editar estructura» abre un lienzo con cuadrícula, lista de cuadros y panel de
+propiedades, sin tener que recorrer todos los formularios. Permite seleccionar,
+arrastrar, redimensionar, acercar/alejar, agregar áreas y subramas, quitar ramas y
+deshacer/rehacer. Doble clic enfoca los datos; las flechas mueven la caja enfocada.
+Las posiciones no cambian las dependencias: para eso se usa «Depende de»,
+«Conectar cuadros» (responsable y luego dependiente) o el punto inferior de la
+caja. Se bloquean ciclos y conexiones incompatibles con la estructura de áreas.
+La edición anterior sigue disponible en «Edición con formularios».
+
+La vista previa usa PUT `/api/v1/organization/preview?site=...`, con los mismos
+permisos, CSRF y control de versión, sin escribir revisiones ni tocar empleados.
+Sólo acepta posición/tamaño numéricos y acotados de cuadros conocidos. El backend
+genera las líneas y conserva los cuadros y conectores no afectados. Publicar
+guarda esa distribución en el JSON versionado existente; consulta y PDF la usan
+al recargar. Mendoza y Salta mantienen versiones independientes. No requiere
+migración ni nuevas dependencias; no se publicó ningún organigrama corporativo.
+
+Pruebas: casos de geometría, permisos, conflictos, vista previa sin escrituras,
+PDF, identidades y ciclos, más edición real en navegador con SQLite sintético.
+Para desplegar: actualizar backend/frontend, ejecutar `npm.cmd run build` en
+frontend y reiniciar el backend; el nuevo endpoint debe actualizarse junto al
+editor. La función no es una integración completa con Draw.io ni importa archivos
+.drawio arbitrarios: es un editor visual de la estructura propia del sistema.
+
+## Menú lateral continuo al desplazarse — 23/12/2026
+
+El menú permanece pegado al borde superior y ocupa la altura visible completa.
+`overflow-x: clip` evita crear un contenedor de scroll artificial que anulaba
+su posición sticky. Sólo se desplaza la lista de módulos cuando no entra;
+la marca, Mi perfil y Cerrar sesión quedan fuera de esa lista. En celular
+continúa como panel fijo desplegable; entrar a Mi perfil también lo cierra.
+Sin cambios en datos, permisos ni orden de secciones. Probado en páginas largas,
+pantallas de poca altura y celular, con temas claro y oscuro.
+
+## Noticias: destinatarios y período de publicación — 23/12/2026
+
+El formulario permite «Todos los empleados» con exclusiones, o «Solo empleados
+seleccionados», con búsqueda por nombre, legajo, empresa o plaza. Usa IDs de la
+ficha maestra, no nombres ni cuentas de Trilay. La lista y la validación respetan
+el alcance obligatorio del publicador y excluyen inactivos y consultoras.
+La gestión de noticias sigue habilitada a RRHH, Gerencia y Administración.
+Los gestores pueden administrar todas las publicaciones, pero no se consideran
+destinatarios por ese privilegio; RRHH/Admin pueden seguir lecturas sin confirmar
+una lectura propia cuando no son destinatarios.
+
+«Pedir que confirmen que leyeron la noticia» explica el botón Confirmar lectura
+y el seguimiento de confirmados/pendientes. No es firma digital. La programación
+permite publicar ahora o definir inicio y fin, con horario argentino (UTC−3).
+El fin es opcional y exclusivo: a esa hora se oculta, sin borrar el historial.
+Inicio, destacados, calendario, imágenes, confirmaciones y avisos revalidan
+audiencia y vigencia en el backend; no alcanza con ocultar una tarjeta.
+Las noticias anteriores conservan su audiencia hasta editarlas explícitamente.
+
+La migración `tramites.0002_news_publication` agrega únicamente
+`rrhh.noticias_publicacion` y `rrhh.noticias_destinatarios`. Aplicada con autorización
+el 23/12, luego de respaldo completo privado verificado con pg_restore --list
+(no sustituye una prueba completa de restauración). Se mantuvieron 381 empleados
+y la noticia existente. Respaldo fuera de Git, en
+`.test-artifacts/news-publication-backup-20261223/`; conservarlo con acceso privado.
+
+Para desplegar en el servidor: actualizar código, compilar `frontend` con
+`npm.cmd run build` y reiniciar `ejecutar_rrhh.bat`. No repetir la migración en
+esta misma BD. El lanzador agrega `--news-worker`: un proceso genera avisos de
+noticias programadas cada minuto, sin duplicarlos, y se detiene junto con el
+sistema. Si se inicia Waitress manualmente, ejecutar también
+`python manage.py publicar_noticias --worker --settings=config.production`.
+La visibilidad a la hora exacta no depende de ese proceso; sólo los avisos pueden
+demorar hasta un minuto. En desarrollo se puede ejecutar el comando sin --worker
+para una comprobación única. Sin migrar, las lecturas anteriores siguen funcionando
+y la nueva configuración devuelve un error claro, sin escribir parcialmente.
+
+Prueba de navegador con datos sintéticos: `npx playwright test tests/news-publication.spec.ts`.
+La prueba separada de cuentas históricas usa
+`npx playwright test --config playwright.personal.config.ts`, con fixture propio.
+
+## Vacaciones sin habilitación manual del catálogo — 23/12/2026
+
+Solicitar vacaciones no requiere que RRHH cargue o active un tipo en Licencias.
+El esquema compartido necesita una referencia técnica: se reutiliza el tipo de
+vacaciones existente, aunque esté inactivo, sin modificar su configuración.
+Si falta, se crea automáticamente al guardar la primera solicitud válida, dentro
+de la misma transacción y con bloqueo de concurrencia en PostgreSQL. Consultar
+pantallas o enviar solicitudes inválidas no crea tipos. No requiere migración.
+
+Se conservan los saldos por persona, las reservas, las fechas permitidas por
+sector, el adjunto opcional y las aprobaciones de supervisor y RRHH. No se
+cargan cupos de vacaciones en el catálogo ni se cambian saldos históricos.
+
+## Solicitudes personales para todos los roles — 23/12/2026
+
+Licencias y Vacaciones muestran el botón de solicitud para toda cuenta habilitada,
+incluidos RRHH, Gerencia, Supervisores y Administración. La autogestión propia no
+queda bloqueada por tener permisos configurados en otros módulos; se mantienen
+las denegaciones individuales explícitas, el alcance del personal y las dos
+etapas de aprobación. El rol de gestión nunca excluye a la persona de solicitar.
+
+Las cuentas históricas con `empleado2_id` pero sin `empleado_id` resuelven la ficha
+maestra por DNI/CUIL comprobados y legajo coherente. Si Trilay guardó el CUIL
+completo como DNI, se reconoce únicamente cuando su columna CUIL lo corrobora.
+También se admite la asignación única del campo de sistema `usuario_trilay`.
+No se enlaza por nombres parecidos, no se sobreescriben vínculos existentes ni se
+crean empleados duplicados. Una consulta sólo resuelve en memoria; login o envío
+de una solicitud guardan el vínculo verificado con auditoría y transacción.
+Las cuentas sin coincidencia inequívoca requieren asignación administrativa;
+no se concede acceso a fichas ajenas, inactivas, dadas de baja o consultoras.
+
+Se completó el vínculo comprobado de `lliguori` con la ficha maestra existente,
+sin tocar contraseña, roles, saldo ni la otra cuenta histórica. Las demás cuentas
+se resuelven individualmente al usar el código actualizado; no se hizo una
+reescritura masiva de usuarios ni una importación de empleados.
+
+## Navegación y solicitudes pendientes — 23/12/2026
+
+- Se retiraron los avisos de vinculación de las vistas personales de Licencias
+  y Vacaciones. Esto no crea asociaciones ni permite solicitar a nombre de una
+  ficha ajena. Los botones y la resolución de cuentas históricas se completaron
+  en el cambio «Solicitudes personales para todos los roles» descrito arriba.
+- El menú de cuenta permite abrir con mouse, clic o teclado, resalta Mi perfil
+  y Cerrar sesión al pasar el cursor/enfocar, y cierra con Escape o clic exterior.
+- La flecha Volver de la barra superior regresa en el historial interno. En un
+  enlace directo sin historial vuelve a Inicio; no sale a sitios externos.
+- Las nuevas solicitudes de vacaciones no pueden incluir días de noviembre
+  ni diciembre, excepto cuando `empleados.sector_id` referencia un sector cuyo
+  nombre sea Administración, Sistemas, Compras, Ventas, Finanzas, Contabilidad
+  o Gerencia (sin distinguir mayúsculas o tildes).
+  No se deduce la excepción del rol, puesto ni texto histórico; sector faltante
+  o no reconocido no obtiene la excepción. Se valida en la interfaz y en ambas
+  rutas del backend, incluidas vacaciones enviadas desde Licencias. La regla
+  corresponde al período solicitado, no al mes de envío; no altera solicitudes
+  históricas, saldos ni la doble aprobación supervisor/RRHH.
+
+Verificado con fixtures sintéticos/SQLite, sin escrituras en la BD corporativa.
+Para desplegar: actualizar código, ejecutar `npm.cmd run build` en `frontend` y
+reiniciar el backend. No requiere migración de tablas.
+
 ## Nómina completa de RRHH: fichas sin empresa — 22/12/2026
 
 En Nómina, «Todas las empresas» incluye también las fichas sin empresa para

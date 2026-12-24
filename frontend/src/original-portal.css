@@ -2209,7 +2209,8 @@ img, video, canvas { max-width: 100%; }
 
 
 }
-.original-portal.app-shell { display: flex; min-height: 100vh; color: var(--ink); background: var(--canvas); font-family: Inter,system-ui,sans-serif; font-size: 14px; -webkit-font-smoothing: antialiased; }
+/* clip evita el desborde horizontal sin crear el scroll ancestor que anula sticky. */
+.original-portal.app-shell { display: flex; min-height: 100vh; overflow-x: clip; color: var(--ink); background: var(--canvas); font-family: Inter,system-ui,sans-serif; font-size: 14px; -webkit-font-smoothing: antialiased; }
 .original-portal svg { display: inline-block; vertical-align: -.125em; flex-shrink: 0; }
 .original-portal .sidebar { flex-shrink: 0; }
 @media(max-width:991.98px) { .original-portal.app-shell { display: block; } }
@@ -2217,9 +2218,11 @@ img, video, canvas { max-width: 100%; }
 .original-portal .stat-icon svg { width: 20px; height: 20px; }
 .original-portal .activity-avatar svg,.original-portal .activity-file svg { width: 18px; height: 18px; }
 .original-portal .original-native-page { min-width: 0; }
-.original-portal .sidebar { position: sticky; top: 0; height: 100dvh; }
-.original-portal .sidebar-inner { height: 100dvh; min-height: 0; }
-.original-portal .sidebar .nav { min-height: 0; flex: 1; overflow-y: auto; display: flex; flex-direction: column; }
+.original-portal .sidebar { position: sticky; top: 0; align-self: flex-start; height: 100vh; height: 100dvh; }
+.original-portal .sidebar-inner { position: static; height: 100%; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+.original-portal .sidebar .brand,.original-portal .sidebar .nav-caption { flex-shrink: 0; }
+.original-portal .sidebar .nav { min-height: 0; flex: 1; overflow-y: auto; overflow-x: hidden; overscroll-behavior-y: contain; scrollbar-width: thin; display: flex; flex-direction: column; }
+.original-portal .sidebar .nav > .nav-link { flex-shrink: 0; }
 .original-portal .sidebar-footer { flex-shrink: 0; }
 .original-portal .sidebar-footer .nav-link { display: flex; align-items: center; gap: 12px; width: 100%; border: 0; background: none; text-align: left; }
 .original-portal .native-overlay { position: fixed; inset: 0; background: rgb(0 0 0 / 45%); z-index: 1040; }
@@ -2227,6 +2230,16 @@ img, video, canvas { max-width: 100%; }
 .original-portal .native-popover { position: absolute; right: 0; top: calc(100% + 8px); z-index: 1030; min-width: 220px; padding: 8px; border: 1px solid var(--line); border-radius: 15px; background: var(--surface); box-shadow: var(--shadow); }
 .original-portal .native-popover a,.original-portal .native-popover > button { display: block; width: 100%; padding: 10px 12px; border: 0; background: none; color: var(--ink); text-align: left; }
 .original-portal .native-dropdown { position: relative; }
+.original-portal .notification-button { width: 44px; height: 44px; flex-shrink: 0; cursor: pointer; }
+.original-portal .notification-button > .notification-badge { position: absolute; top: 0; right: 0; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 20px; height: 20px; padding: 0 4px; border: 2px solid var(--surface); border-radius: 999px; background: #d71920; color: #fff; font-family: inherit; font-size: 11px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; animation: none; }
+.original-portal .notification-button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.original-portal .account-dropdown::after { content:""; position:absolute; top:100%; left:0; right:0; height:10px; }
+.original-portal .account-actions a,.original-portal .account-actions > button { min-height:44px; border-radius:9px; cursor:pointer; text-decoration:none; transition:background-color .15s,color .15s; }
+.original-portal .account-actions a:hover,.original-portal .account-actions > button:hover,.original-portal .account-actions a:focus-visible,.original-portal .account-actions > button:focus-visible { background:var(--primary-soft); color:var(--primary); outline:2px solid var(--primary); outline-offset:-2px; }
+.original-portal .account-actions > button:disabled { cursor:wait; opacity:.6; }
+.original-portal .app-back-button { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-width:44px; min-height:44px; padding:8px 12px; border:1px solid var(--line); border-radius:12px; background:var(--surface); color:var(--ink); cursor:pointer; flex-shrink:0; }
+.original-portal .app-back-button:hover,.original-portal .app-back-button:focus-visible { background:var(--primary-soft); color:var(--primary); outline:2px solid var(--primary); outline-offset:2px; }
+@media(max-width:575.98px){.original-portal .app-back-button span{display:none}.original-portal .app-back-button{padding:8px}}
 .original-portal .original-dashboard .dashboard-tools-grid { margin-top: 24px; }
 .original-portal .original-dashboard .receipt-dashboard-alert { margin-bottom: 24px; }
 @scope (.original-dashboard) {
@@ -2237,5 +2250,5 @@ img, video, canvas { max-width: 100%; }
 .original-portal .original-dashboard .activity-row > svg { width: 12px; height: 12px; }
 .original-portal .original-dashboard .dashboard-news-empty > svg { width: 42px; height: 42px; padding: 11px; border-radius: 11px; background: var(--primary-soft); color: var(--primary); }
 .original-portal .original-dashboard .quick-actions svg { width: 18px; height: 18px; color: var(--primary); }
-@media(max-width:991.98px){.original-portal .sidebar { display: flex; transform: translateX(-100%); visibility: hidden; transition: transform .2s,visibility .2s; }.original-portal .sidebar.show { transform: none; visibility: visible; }.original-portal .native-menu-toggle,.original-portal .native-close-menu{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px}.original-portal .native-close-menu{position:absolute;right:10px;top:6px}.original-portal .sidebar-inner{padding-top:52px}.original-portal .native-overlay{border:0}.original-portal .topbar-spacer{flex:1}}
+@media(max-width:991.98px){.original-portal .sidebar { position: fixed; inset: 0 auto 0 0; display: flex; transform: translateX(-100%); visibility: hidden; transition: transform .2s,visibility .2s; }.original-portal .sidebar.show { transform: none; visibility: visible; }.original-portal .native-menu-toggle,.original-portal .native-close-menu{display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px}.original-portal .native-close-menu{position:absolute;right:10px;top:6px}.original-portal .sidebar-inner{padding-top:52px}.original-portal .native-overlay{border:0}.original-portal .topbar-spacer{flex:1}}
 

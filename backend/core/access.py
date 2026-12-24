@@ -6,12 +6,18 @@ MODULES = ("dashboard", "empleados", "licencias", "horas_extra", "sanciones", "n
 ACTIONS = ("consultar", "crear", "editar", "anular", "exportar", "configurar")
 
 
-def require(user, module, action="consultar", roles=None):
+def require(user, module, action="consultar", roles=None, *, personal=False):
     assigned = role_names(user)
     if "administrador" in assigned:
         return
     if roles is not None and not assigned.intersection(roles):
         raise PermissionDenied()
+    if personal and module in {'licencias','vacaciones'} and action in {'consultar','crear'}:
+        # Self-service belongs to every enabled employee role, even if other
+        # modules have configured grants. An explicit denial still applies.
+        if user.permisos_asignados.filter(modulo=module,accion=action,permitido=False).exists():
+            raise PermissionDenied()
+        return
     if module == 'horas_extra' and action in {'consultar', 'editar'}:
         from licencias.supervision import supervised_employee_ids
         if supervised_employee_ids(user):

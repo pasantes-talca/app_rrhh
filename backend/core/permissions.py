@@ -34,5 +34,12 @@ class BusinessPermissions(BasePermission):
             action = "editar"
         elif request.method == "POST":
             action = "crear"
-        require(request.user, module, action)
+        route='/'.join(parts)
+        personal=(request.method=='POST' and route in {'licenses/upload','vacations/requests'}) or (
+            request.method=='GET' and (
+                route=='licenses/types' or
+                route=='licenses' and request.query_params.get('scope')=='mine' or
+                route in {'vacations/requests','vacations/calendar'} and request.query_params.get('scope')=='mine' and not request.query_params.get('employee_id') or
+                route=='vacations/summary' and not request.query_params.get('employee_id')))
+        require(request.user, module, action,personal=personal)
         return True

@@ -38,6 +38,21 @@ class Command(BaseCommand):
     def add_arguments(self,parser):
         parser.add_argument('--lan',action='store_true',help='Habilitar también la IP privada interna:5000 (HTTP, sin cifrado).')
         parser.add_argument('--sync-trilay',action='store_true',help='Iniciar además el worker de altas si TRILAY_SYNC_ENABLED está habilitado.')
+        parser.add_argument('--news-worker', action='store_true', help='Notificar noticias programadas cada minuto.')
+
+    def start_news_worker(self, enabled):
+        if not enabled:
+            return None
+        if getattr(settings, 'OFFLINE_TESTING', False):
+            raise CommandError('No iniciar procesos corporativos desde pruebas aisladas.')
+        child_env = {**os.environ, 'DJANGO_SETTINGS_MODULE': 'config.production', 'PYTHONUNBUFFERED': '1'}
+        child_env.pop('TALCA_LAN_HTTP_ENABLED', None)
+        try:
+            return subprocess.Popen([sys.executable, str(settings.BASE_DIR/'manage.py'), 'publicar_noticias',
+                                     '--worker', '--settings=config.production'], cwd=settings.BASE_DIR, env=child_env)
+        except OSError:
+            self.stderr.write('No se inició el worker de noticias; la visibilidad sigue vigente, pero los avisos programados necesitan el worker.')
+            return None
 
     def start_trilay_worker(self, enabled):
         if not enabled:
@@ -76,12 +91,13 @@ class Command(BaseCommand):
         if not options['lan']:
             self.stdout.write('React + Django en 127.0.0.1:5000, detrás de Cloudflare/HTTPS. Ctrl+C para detener.')
             sync=self.start_trilay_worker(options['sync_trilay'])
+            news=self.start_news_worker(options['news_worker'])
             try:
                 serve(get_wsgi_application(),listen='127.0.0.1:5000',threads=4,trusted_proxy='127.0.0.1',
                       trusted_proxy_count=1,trusted_proxy_headers={'x-forwarded-proto'},clear_untrusted_proxy_headers=True,
                       max_request_body_size=25*1024*1024,channel_timeout=60)
             finally:
-                stop_workers([sync] if sync else [])
+                stop_workers([worker for worker in [sync, news] if worker is not None])
             return
         host,networks=lan_access(getattr(settings,'LAN_HTTP_HOST','10.242.4.13'),
             getattr(settings,'LAN_HTTP_ALLOWED_NETWORKS',None))
@@ -97,6 +113,7 @@ class Command(BaseCommand):
         self.stdout.write('HTTP interno sin cifrado. Redes autorizadas: '+', '.join(networks)+'. Ctrl+C detiene ambas entradas.')
         workers=[]
         sync=None
+        news=None
         try:
             for public,address in ((True,'127.0.0.1'),(False,host)):
                 child_env={**os.environ,'DJANGO_SETTINGS_MODULE':'config.production' if public else 'config.production_lan','PYTHONUNBUFFERED':'1'}
@@ -106,16 +123,20 @@ class Command(BaseCommand):
                     child_env.pop('TALCA_LAN_HTTP_ENABLED',None)
                 workers.append(subprocess.Popen(worker_command(address,public),cwd=settings.BASE_DIR,env=child_env))
             sync=self.start_trilay_worker(options['sync_trilay'])
+            news=self.start_news_worker(options['news_worker'])
             while True:
                 if any(worker.poll() is not None for worker in workers):
                     raise CommandError('Una de las entradas terminó. Revisá el error anterior; se cierran únicamente los procesos de este arranque para no dejar una ejecución parcial.')
                 if sync is not None and sync.poll() is not None:
                     self.stderr.write('El worker de Trilay se detuvo. Revisá su configuración; el portal sigue disponible.')
                     sync=None
+                if news is not None and news.poll() is not None:
+                    self.stderr.write('El worker de noticias se detuvo; revisá el error y reiniciá el lanzador para reanudar los avisos programados.')
+                    news=None
                 time.sleep(.5)
         except KeyboardInterrupt:
             self.stdout.write('\nDeteniendo RRHH…')
         except OSError:
             raise CommandError('No se pudo iniciar uno de los procesos de RRHH. Revisá Python y Waitress.') from None
         finally:
-            stop_workers([*workers,*([sync] if sync else [])])
+            stop_workers([*workers, *[worker for worker in [sync, news] if worker is not None]])

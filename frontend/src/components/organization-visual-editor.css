@@ -1,0 +1,47 @@
+.org-visual-editor { min-width:0; color:var(--ink); }
+.org-visual-heading { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:16px; margin-bottom:18px; }
+.org-visual-heading h1 { font-size:25px; font-weight:800; margin:0 0 7px; }
+.org-visual-heading p,.org-visual-safety { color:var(--muted); font-size:12px; line-height:1.6; }
+.org-visual-heading>div:last-child { display:flex; flex-wrap:wrap; gap:8px; }
+.org-visual-toolbar { display:flex; flex-wrap:wrap; align-items:center; gap:7px; padding:12px; border:1px solid var(--line); border-radius:15px 15px 0 0; background:var(--surface); }
+.org-visual-toolbar button { min-height:40px; padding:8px 10px; font-size:12px; }
+.org-visual-toolbar output { min-width:42px; text-align:center; font-variant-numeric:tabular-nums; font-size:12px; }
+.org-visual-snap { display:flex; align-items:center; gap:7px; margin-left:auto; font-size:11px; }
+.org-visual-hint { padding:10px 14px; margin:0; border:1px solid var(--line); border-top:0; background:var(--primary-soft); color:var(--ink); font-size:12px; }
+.org-visual-error { padding:12px 14px; margin:0; border:1px solid var(--primary); background:var(--primary-soft); color:var(--primary); font-size:12px; }
+.org-visual-workspace { display:grid; grid-template-columns:185px minmax(0,1fr) 265px; border:1px solid var(--line); border-top:0; height:clamp(520px,74dvh,1000px); min-width:0; }
+.org-visual-outline,.org-visual-inspector { min-width:0; min-height:0; overflow:auto; overscroll-behavior:contain; background:var(--surface); scrollbar-width:thin; }
+.org-visual-outline { border-right:1px solid var(--line); }
+.org-visual-outline>label { display:flex; align-items:center; gap:5px; padding:10px; border-bottom:1px solid var(--line); }
+.org-visual-outline input { width:100%; min-width:0; font-size:11px; padding:6px; background:transparent; border:0; outline-offset:2px; }
+.org-visual-outline>div>button { display:block; width:100%; text-align:left; padding:10px 8px; font-size:11px; line-height:1.4; border:0; border-bottom:1px solid var(--line); background:transparent; color:var(--ink); cursor:pointer; overflow-wrap:anywhere; }
+.org-visual-outline>div>button:hover,.org-visual-outline>div>button[aria-pressed=true] { background:var(--primary-soft); color:var(--primary); }
+.org-visual-editor .org-visual-canvas { min-height:0; height:100%; position:relative; overflow:auto; cursor:default; touch-action:none; overscroll-behavior:contain; background-color:var(--canvas); background-image:radial-gradient(circle,var(--line) 1px,transparent 1px); background-size:20px 20px; }
+.org-visual-canvas.is-panning { cursor:grab; }
+.org-visual-space { position:relative; min-width:100%; min-height:100%; }
+.org-visual-stage { position:absolute; inset:0 auto auto 0; transform-origin:top left; user-select:none; }
+.org-visual-lines { position:absolute; inset:0; overflow:visible; color:var(--muted); pointer-events:none; }
+.org-visual-lines .functional { color:var(--primary); }
+.org-visual-node { position:absolute; display:flex; align-items:center; justify-content:center; padding:12px; border:1.5px solid var(--muted); border-radius:8px; background:var(--surface); color:var(--ink); cursor:move; box-shadow:0 2px 8px rgb(0 0 0 / 7%); outline:none; }
+.org-visual-node.selected,.org-visual-node:focus-visible { border:3px solid var(--primary); box-shadow:0 0 0 5px color-mix(in srgb,var(--primary) 14%,transparent); z-index:2; }
+.org-visual-node-text { width:100%; max-height:100%; overflow:auto; text-align:center; font-size:14px; line-height:1.4; overflow-wrap:anywhere; scrollbar-width:thin; }
+.org-visual-node-text strong,.org-visual-node-text span { display:block; }
+.org-visual-node-text strong { font-weight:750; margin-bottom:5px; }
+.org-visual-connect,.org-visual-resize { position:absolute; z-index:3; display:block; border:2px solid var(--surface); background:var(--primary); padding:0; }
+.org-visual-connect { bottom:0; left:50%; border-radius:50%; transform:translate(-50%,50%); cursor:crosshair; }
+.org-visual-resize { bottom:0; right:0; transform:translate(50%,50%); cursor:nwse-resize; }
+.org-visual-inspector { padding:16px; border-left:1px solid var(--line); }
+.org-visual-inspector h2 { font-size:14px; font-weight:800; margin:0 0 6px; }
+.org-visual-kind { color:var(--muted); text-transform:uppercase; font-size:9px; letter-spacing:.08em; margin-bottom:18px; }
+.org-visual-inspector label { display:block; margin-bottom:13px; font-size:11px; font-weight:650; }
+.org-visual-inspector input,.org-visual-inspector textarea,.org-visual-inspector select { display:block; width:100%; min-width:0; padding:9px; margin-top:5px; border:1px solid var(--line); border-radius:8px; background:var(--canvas); color:var(--ink); font-size:12px; font-weight:400; }
+.org-visual-inspector fieldset { padding:12px 0 0; margin:5px 0 14px; border-top:1px solid var(--line); }
+.org-visual-inspector legend { font-size:11px; font-weight:750; }
+.org-visual-dimensions { display:grid; grid-template-columns:1fr 1fr; gap:0 10px; }
+.org-visual-inspector>button { width:100%; margin-bottom:8px; font-size:11px; }
+.org-visual-status { display:flex; flex-wrap:wrap; justify-content:space-between; gap:12px; padding:12px; border:1px solid var(--line); border-top:0; border-radius:0 0 14px 14px; background:var(--surface); color:var(--muted); font-size:10px; }
+.org-visual-status>span:first-child { display:flex; align-items:center; gap:6px; }
+.org-visual-safety { margin-top:12px; }
+@media(min-width:992px) and (max-width:1399px) { .org-visual-workspace { grid-template-columns:145px minmax(0,1fr) 225px; } }
+@media(max-width:991.98px) { .org-visual-workspace { grid-template-columns:minmax(0,1fr) 240px; } .org-visual-outline { display:none; } }
+@media(max-width:650px) { .org-visual-workspace { display:flex; flex-direction:column; height:auto; } .org-visual-editor .org-visual-canvas { height:60dvh; min-height:360px; } .org-visual-inspector { max-height:450px; border-left:0; border-top:1px solid var(--line); } .org-visual-snap { margin-left:0; } .org-visual-heading h1 { font-size:21px; } }

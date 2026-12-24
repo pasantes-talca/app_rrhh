@@ -1,6 +1,7 @@
 """Saldo operativo y alcance de vacaciones; sin reasignar identidades."""
 from decimal import Decimal
 import unicodedata
+from django.db import connection, transaction
 from django.db.models import Sum
 
 from empleados.models import Empleado
@@ -12,6 +13,30 @@ from .models import MovimientoVacaciones, SaldoVacaciones
 def is_vacation(name):
     normalized = ''.join(c for c in unicodedata.normalize('NFKD', name) if not unicodedata.combining(c)).casefold()
     return 'vacacion' in normalized
+
+
+@transaction.atomic
+def request_type():
+    """Referencia técnica del esquema compartido, no una habilitación de RRHH."""
+    def existing():
+        # Conservar los IDs históricos y no activar ni alterar el catálogo.
+        return next((kind for kind in TipoLicencia.objects.order_by('-activo', 'pk')
+                     if is_vacation(kind.nombre)), None)
+
+    kind = existing()
+    if kind is not None:
+        return kind
+    if connection.vendor == 'postgresql':
+        # El nombre legacy no es único. Serializar la primera creación entre
+        # distintos empleados/procesos y liberar el bloqueo al cerrar la transacción.
+        with connection.cursor() as cursor:
+            cursor.execute('SELECT pg_advisory_xact_lock(%s, %s)', [1413565507, 1])
+    kind = existing()
+    if kind is not None:
+        return kind
+    return TipoLicencia.objects.create(
+        nombre='Vacaciones', tipo_dias='corridos', requiere_adjunto=False, activo=True,
+    )
 
 
 def vacation_requests():

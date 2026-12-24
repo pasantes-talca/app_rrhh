@@ -2,10 +2,13 @@ from django.urls import path
 
 from . import views
 from .photos import employee_photo
+from . import editing
 
 urlpatterns = [
     path("", views.listar, name="empleados-lista"),
     path("<int:employee_id>", views.detalle, name="empleados-detalle"),
+    path('<int:employee_id>/edit', editing.editar, name='empleados-editar'),
+    path('<int:employee_id>/supervisor', editing.supervisor, name='empleados-supervisor'),
     path("<int:employee_id>/photo", employee_photo, name="empleados-foto"),
     path("<int:employee_id>/employment-status", views.cambiar_estado, name="empleados-estado"),
 ]

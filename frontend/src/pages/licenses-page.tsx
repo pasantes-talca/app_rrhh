@@ -45,13 +45,12 @@ export function LicensesPage() {
   const decide = (input:Decision) => {resolve.mutate(input);};
   const updateDates = (start:string,end:string) => {if(start&&end){const amount=Math.floor((new Date(end+"T12:00:00").getTime()-new Date(start+"T12:00:00").getTime())/86400000)+1;if(amount>0)setDays(String(amount));}};
   return <section className="mx-auto max-w-7xl space-y-6">
-    <SectionHeading eyebrow="SOLICITUDES Y SEGUIMIENTO" title={scope==="team"?"Gestión de licencias":"Mis licencias"} description="Primero revisa tu supervisor y, si aprueba, pasa a RRHH. La resolución final se notifica a ambos." actions={session.data?.employee_id ? <Button onClick={()=>{setView("mine");setOpen(true);}}><Plus className="size-4"/>Solicitar licencia</Button> : undefined}/>
+    <SectionHeading eyebrow="SOLICITUDES Y SEGUIMIENTO" title={scope==="team"?"Gestión de licencias":"Mis licencias"} description="Primero revisa tu supervisor y, si aprueba, pasa a RRHH. La resolución final se notifica a ambos." actions={session.data ? <Button onClick={()=>{setView("mine");setOpen(true);}}><Plus className="size-4"/>Solicitar licencia</Button> : undefined}/>
     {canReview && <nav aria-label="Vistas de licencias" className="flex flex-wrap gap-2 rounded-2xl border bg-white p-2">
       <Button variant={scope==="mine"?"default":"outline"} aria-pressed={scope==="mine"} onClick={()=>{setView("mine");setOpen(false);}}>Mis licencias</Button>
       <Button variant={scope==="team"?"default":"outline"} aria-pressed={scope==="team"} onClick={()=>{setView("team");setOpen(false);}}>Gestión del personal</Button>
     </nav>}
     {scope==="team" && <SectionCompanyFilter/>}{focus.notice}
-    {scope==="mine" && session.data && !session.data.employee_id && <p role="status" className="rounded-xl border p-4">RRHH debe vincular tu cuenta con tu ficha de empleado para solicitar licencias.</p>}
     {open && <article className="rounded-2xl border bg-white p-6 shadow-sm"><header className="mb-5 flex justify-between"><h2>Nueva solicitud</h2><Button variant="ghost" aria-label="Cerrar solicitud" onClick={()=>{setOpen(false);}}><X className="size-4"/></Button></header>
       <form className="grid gap-4 md:grid-cols-2" onSubmit={event=>{event.preventDefault();create.mutate();}}>
         <label>Tipo<SearchableSelect required disabled={types.isPending||!availableTypes.length} value={typeId} onChange={event=>{setTypeId(Number(event.target.value));}} className="mt-2 w-full"><option value={0}>{types.isPending?"Cargando licencias…":"Seleccionar"}</option>{availableTypes.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</SearchableSelect></label>

@@ -2,6 +2,7 @@
 from copy import deepcopy
 from heapq import heappop, heappush
 import re
+from math import isfinite
 
 
 def entries(chart):
@@ -276,3 +277,33 @@ def update_layout(previous,current,site,previous_layout=None):
     diagram['width']=max(diagram['width'],max(node['x']+node['width']+45 for node in diagram['nodes']))
     diagram['height']=max(diagram['height'],max(node['y']+node['height']+45 for node in diagram['nodes']))
     return {'diagram':diagram,'bindings':bindings}
+
+
+def apply_rectangles(layout, overrides):
+    """Sólo posiciones/tamaños de cuadros conocidos; nunca líneas o identidades libres."""
+    if not isinstance(overrides, dict) or len(overrides) > 600:
+        raise ValueError('La distribución de cuadros no es válida.')
+    result = deepcopy(layout)
+    diagram = result['diagram']
+    nodes = {node['id']: node for node in diagram['nodes']}
+    moved = set()
+    for key, rectangle in overrides.items():
+        if key not in nodes or not isinstance(rectangle, dict) or set(rectangle) != {'x', 'y', 'width', 'height'}:
+            raise ValueError('Sólo se pueden mover o redimensionar cuadros del organigrama actual.')
+        for field, value in rectangle.items():
+            low, high = (0, 100000) if field in ('x', 'y') else (40, 10000) if field == 'width' else (32, 20000)
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not isfinite(value) or not low <= value <= high:
+                raise ValueError('La posición o el tamaño del cuadro está fuera del rango permitido.')
+        if any(nodes[key][field] != value for field, value in rectangle.items()):
+            nodes[key].update(rectangle)
+            moved.add(key)
+    for index, edge in enumerate(diagram['edges']):
+        if edge['source'] not in moved and edge['target'] not in moved:
+            continue
+        if edge['source'] in nodes and edge['target'] in nodes:
+            routed = _edge(nodes[edge['source']], nodes[edge['target']], edge['id'], diagram['nodes'])
+            routed.update(dashed=edge['dashed'], arrow=edge['arrow'])
+            diagram['edges'][index] = routed
+    diagram['width'] = max(diagram['width'], *(node['x']+node['width']+45 for node in diagram['nodes']))
+    diagram['height'] = max(diagram['height'], *(node['y']+node['height']+45 for node in diagram['nodes']))
+    return result

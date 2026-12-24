@@ -21,8 +21,8 @@ async function select(selection: Selection) {
   return schema.parse(await response.json());
 }
 
-type Props = {roster?:{value:RosterFilters;onChange:(value:RosterFilters)=>void}};
-export function CompanyFilter({roster}:Props={}) {
+type Props = {roster?:{value:RosterFilters;onChange:(value:RosterFilters)=>void};compact?:boolean};
+export function CompanyFilter({roster,compact=false}:Props={}) {
   const client = useQueryClient();
   const [draft, setDraft] = useState<string[] | null>(null);
   const [draftPlazas, setDraftPlazas] = useState<string[] | null>(null);
@@ -62,8 +62,8 @@ export function CompanyFilter({roster}:Props={}) {
   const title = selected.length === 0 ? (companies.length === 1 ? companies[0]?.label ?? "Todas las empresas" : "Todas las empresas") : labels.join(", ");
   const shortTitle = selected.length > 1 ? `${selected.length.toString()} empresas seleccionadas` : title;
   const initials: Record<string, string> = { oeste: "O", oelsa: "OE", consultora_officient: "OF", consultora_bakim: "BA",unassigned:"—" };
-  return <div className="company-filter" aria-busy={change.isPending}>
-    <div className="company-filter-row"><span className="company-filter-caption"><span className="company-filter-symbol"><Building2 size={18}/></span><span><strong>Empresa de los empleados</strong><small>Personalizá la información que querés ver</small></span></span>
+  return <div className={`company-filter${compact?' company-filter-compact':''}`} aria-busy={change.isPending}>
+    <div className="company-filter-row">{!compact&&<span className="company-filter-caption"><span className="company-filter-symbol"><Building2 size={18}/></span><span><strong>Empresa de los empleados</strong><small>Personalizá la información que querés ver</small></span></span>}
       <div className="company-filter-controls"><details ref={dropdown} className="company-multiselect" onToggle={event => { if (!event.currentTarget.open) setCompanySearch(''); }}>
         <summary aria-label="Filtrar por empresas" title={title}>
           <SlidersHorizontal size={16}/><span className="company-filter-value">{query.isLoading ? "Cargando empresas…" : shortTitle}</span>
