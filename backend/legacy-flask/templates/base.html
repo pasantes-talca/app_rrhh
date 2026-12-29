@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Talca Personas{% endblock %}</title>
+    <title>{% block title %}Talca Capital Humano{% endblock %}</title>
     <script>
         (function () {
             try {
@@ -13,7 +13,7 @@
             } catch (e) {}
         }());
     </script>
-    <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/logo-talca.png') }}">
+    <link rel="icon" type="image/png" sizes="any" href="{{ url_for('static', filename='img/favicon-capital-humano.png') }}">
     <link href="{{ url_for('static', filename='vendor/bootstrap.min.css') }}" rel="stylesheet">
     <link href="{{ url_for('static', filename='vendor/bootstrap-icons.css') }}" rel="stylesheet">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
@@ -34,13 +34,13 @@
     <div class="talca-app-bubbles" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
     <aside class="sidebar offcanvas-lg offcanvas-start" tabindex="-1" id="appSidebar">
         <div class="offcanvas-header d-lg-none">
-            <span class="brand-name">Talca Personas</span>
+            <span class="brand-name">Talca Capital Humano</span>
             <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#appSidebar" aria-label="Cerrar menú"></button>
         </div>
         <div class="sidebar-inner">
             <a href="{{ url_for('dashboard.index') }}" class="brand">
                 <img src="{{ url_for('static', filename='img/logo-talca.png') }}" class="brand-logo" alt="Talca">
-                <span class="brand-copy"><small>Personas · Siempre con vos</small></span>
+                <span class="brand-copy"><small>Capital Humano</small></span>
             </a>
             <span class="nav-caption">MENÚ PRINCIPAL</span>
             <nav class="nav flex-column">
@@ -127,7 +127,7 @@
         <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
     </div>
     <button class="theme-toggle auth-theme-toggle" type="button" data-theme-toggle aria-label="Activar modo oscuro" title="Cambiar tema"><i class="bi bi-moon-stars"></i><span>Modo oscuro</span></button>
-    <div class="auth-brand"><img src="{{ url_for('static', filename='img/logo-talca.png') }}" class="brand-logo auth-logo" alt="Talca"><span class="brand-copy"><small>Personas · Siempre con vos</small></span></div>
+    <div class="auth-brand"><img src="{{ url_for('static', filename='img/logo-talca.png') }}" class="brand-logo auth-logo" alt="Talca"><span class="brand-copy"><small>Capital Humano</small></span></div>
     <div class="auth-content">
         {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}{% for category, message in messages %}
         <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">{{ message }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>

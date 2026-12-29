@@ -1,8 +1,9 @@
 """Saldo operativo y alcance de vacaciones; sin reasignar identidades."""
 from decimal import Decimal
+from collections import defaultdict
 import unicodedata
 from django.db import connection, transaction
-from django.db.models import Sum
+from django.db.models import Q, Sum
 
 from empleados.models import Empleado
 from licencias.models import SolicitudLicencia, TipoLicencia
@@ -51,26 +52,17 @@ def source_for(employee_id, user=None):
     return Empleado.objects.filter(pk=next(iter(ids))).first() if len(ids) == 1 else None
 
 
-def summary(employee, source, year):
+def _summary(employee, source, year, balance, requests, historical_days, posted):
     # Importacion diferida para conservar las funciones de escala existentes.
     from .views import entitled_days, seniority_months
-    balance = SaldoVacaciones.objects.filter(empleado_id=source.pk, periodo=year).first() if source else None
     start = employee.fecha_ingreso if employee else source.fecha_ingreso if source else None
     months = balance.antiguedad_meses if balance else seniority_months(start, year)
     entitlement = balance.dias_correspondientes if balance else entitled_days(months)
-    requests = vacation_requests().filter(empleado_id=employee.pk, fecha_desde__year=year) if employee else SolicitudLicencia.objects.none()
     approved = [item for item in requests if item.estado == 'Aprobada']
     used = sum((item.cantidad_dias or Decimal(0) for item in approved), Decimal(0))
-    if source:
-        # Los gozos históricos importados también cuentan como días usados.
-        # No sumar dos veces el movimiento asociado a una solicitud del portal.
-        historical = MovimientoVacaciones.objects.filter(empleado_id=source.pk,
-            fecha_desde__year=year, tipo__in=['GOCE', 'HISTORICO_IMPORTADO']).exclude(
-            licencia_id__in=[item.pk for item in approved])
-        used += historical.aggregate(total=Sum('dias'))['total'] or Decimal(0)
+    used += historical_days
     reserved = sum((item.cantidad_dias or Decimal(0) for item in requests if item.estado == 'Pendiente'), Decimal(0))
     # Los movimientos ya asentados en el saldo no se descuentan dos veces.
-    posted = set(MovimientoVacaciones.objects.filter(empleado_id=source.pk, licencia_id__in=[item.pk for item in approved]).values_list('licencia_id', flat=True)) if source else set()
     unposted = sum((item.cantidad_dias or Decimal(0) for item in approved if item.pk not in posted), Decimal(0))
     current = max(Decimal(0), (balance.saldo_disponible if balance else entitlement or Decimal(0)) - unposted)
     return {'year':year, 'employee_name':employee.nombre_apellido if employee else source.display_name,
@@ -78,3 +70,57 @@ def summary(employee, source, year):
             'start_date':start, 'seniority_months':months, 'entitled_days':entitlement,
             'used_days':used, 'reserved_days':reserved, 'current_balance':current,
             'available_to_request':max(Decimal(0), current-reserved), 'source':balance.origen if balance else 'CALCULO'}
+
+
+def summary(employee, source, year):
+    balance = SaldoVacaciones.objects.filter(empleado_id=source.pk, periodo=year).first() if source else None
+    requests = list(vacation_requests().filter(empleado_id=employee.pk, fecha_desde__year=year)) if employee else []
+    approved = [item.pk for item in requests if item.estado == 'Aprobada']
+    historical = Decimal(0)
+    posted = set()
+    if source:
+        historical = MovimientoVacaciones.objects.filter(empleado_id=source.pk,
+            fecha_desde__year=year, tipo__in=['GOCE', 'HISTORICO_IMPORTADO']).exclude(
+            licencia_id__in=approved).aggregate(total=Sum('dias'))['total'] or Decimal(0)
+        posted = set(MovimientoVacaciones.objects.filter(empleado_id=source.pk,
+            licencia_id__in=approved).values_list('licencia_id', flat=True))
+    return _summary(employee, source, year, balance, requests, historical, posted)
+
+
+def summaries(employees, year):
+    """Mismo cálculo que la pantalla, en lote y sólo con vínculos explícitos."""
+    employees = list(employees)
+    ids = [employee.pk for employee in employees]
+    links = defaultdict(set)
+    for employee_id, source_id in Usuario.objects.filter(empleado_id__in=ids,
+            empleado2_id__isnull=False).values_list('empleado_id', 'empleado2_id'):
+        links[employee_id].add(source_id)
+    unique = {pk: next(iter(values)) for pk, values in links.items() if len(values) == 1}
+    sources = Empleado.objects.only('id', 'fecha_ingreso', 'nombre_completo', 'nombre', 'apellido',
+        'numero_legajo').in_bulk(set(unique.values()))
+    balances = {}
+    for balance in SaldoVacaciones.objects.filter(empleado_id__in=sources, periodo=year).order_by('pk'):
+        balances.setdefault(balance.empleado_id, balance)
+    requests = defaultdict(list)
+    approved = set()
+    for item in vacation_requests().filter(empleado_id__in=ids, fecha_desde__year=year):
+        requests[item.empleado_id].append(item)
+        if item.estado == 'Aprobada':
+            approved.add(item.pk)
+    movements = defaultdict(list)
+    for movement in MovimientoVacaciones.objects.filter(empleado_id__in=sources).filter(
+            Q(fecha_desde__year=year, tipo__in=['GOCE', 'HISTORICO_IMPORTADO']) |
+            Q(licencia_id__in=approved)):
+        movements[movement.empleado_id].append(movement)
+    result = {}
+    for employee in employees:
+        source = sources.get(unique.get(employee.pk))
+        items = requests[employee.pk]
+        accepted = {item.pk for item in items if item.estado == 'Aprobada'}
+        rows = movements[source.pk] if source else []
+        historical = sum((row.dias for row in rows if row.fecha_desde and row.fecha_desde.year == year
+            and row.tipo in {'GOCE', 'HISTORICO_IMPORTADO'} and row.licencia_id not in accepted), Decimal(0))
+        posted = {row.licencia_id for row in rows if row.licencia_id in accepted}
+        result[employee.pk] = _summary(employee, source, year,
+            balances.get(source.pk) if source else None, items, historical, posted)
+    return result

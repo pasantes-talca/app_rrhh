@@ -21,11 +21,12 @@ test('RRHH, Gerencia y Administrador publican noticias; fechas permanece en Inic
       await expect(page.getByRole('heading',{name:'Calendario',exact:true})).toBeVisible();
       await page.goto('/noticias');
       await page.getByRole('button',{name:'Publicar noticia',exact:true}).click();
+    await page.getByLabel('Tipo de noticia', { exact: true }).selectOption('comunicado');
       const title='Noticia de prueba '+username;
       await page.getByLabel('Título', {exact:true}).fill(title);
       await page.getByLabel('Contenido', {exact:true}).fill('Contenido sintético de comprobación');
       const publication=page.waitForResponse(response=>response.url().endsWith('/api/v1/news')&&response.request().method()==='POST');
-      await page.getByRole('button',{name:'Publicar',exact:true}).click();
+      await page.getByRole('button',{name:'Publicar ahora',exact:true}).click();
       const response=await publication;
       expect(response.status()).toBe(201);
       const item=await response.json() as {id:number};

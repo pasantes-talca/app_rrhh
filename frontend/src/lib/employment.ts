@@ -4,4 +4,4 @@ export class EmployeeInactiveError extends Error {
   constructor(message = employeeInactiveMessage) { super(message); this.name = "EmployeeInactiveError"; }
 }
 
-export const employmentStatusLabel = (state: string | null) => state === "Baja" ? "Dado de baja" : state || "Sin informar";
+export const employmentStatusLabel = (state: string | null) => state === 'Baja' || state === 'Dado de baja' ? 'Inactivo' : state || 'Sin informar';

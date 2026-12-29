@@ -34,7 +34,7 @@ def can_filter(user):
 def roster_filter(request):
     """Autogestión del directorio de RRHH, sin ampliar los filtros globales."""
     return bool(request and request.query_params.get('filter_context')=='roster'
-                and getattr(request,'path','').rstrip('/') in {'/api/v1/employees','/api/v1/company-scope'}
+                and getattr(request,'path','').rstrip('/') in {'/api/v1/employees','/api/v1/employees/export','/api/v1/company-scope'}
                 and has_role(request.user,'recursos_humanos','administrador'))
 
 

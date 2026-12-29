@@ -14,6 +14,9 @@ const userSchema = z.object({
   can_supervise: z.boolean().optional(),
   can_request_overtime: z.boolean().optional(),
   can_review_overtime: z.boolean().optional(),
+  can_export_vacations: z.boolean().optional(),
+  can_export_employees: z.boolean().optional(),
+  can_register_vacations: z.boolean().optional(),
   vacation_blocked_months: z.array(z.number().int().min(1).max(12)).optional(),
 });
 export type SessionUser = z.infer<typeof userSchema>;
@@ -43,7 +46,9 @@ const employeePageSchema = z.object({
   includes_unassigned: z.boolean().optional(),
 });
 export type EmployeePage = z.infer<typeof employeePageSchema>;
-const employeeDetailSchema = z.object({ id:z.number(), estado:z.string().nullable(), numero_legajo:z.string().nullable(), numero_documento:z.string().nullable(), nombre:z.string().nullable(), apellido:z.string().nullable(), nombre_completo:z.string().nullable(), empresa:z.string().nullable(), sector:z.string().nullable(), puesto:z.string().nullable(), fecha_ingreso:z.string().nullable(), correo:z.string().nullable(), telefono:z.string().nullable(), fecha_nacimiento:z.string().nullable(), sexo:z.string().nullable(), domicilio:z.string().nullable(), provincia:z.string().nullable(), codigo_postal:z.string().nullable(), cuil:z.string().nullable(), licencia_conducir:z.string().nullable() });
+export const employmentMovementSchema = z.object({ movimiento: z.enum(['egreso', 'reingreso', 'correccion_egreso']), fecha: z.string(), ingreso_original: z.string().nullable(), ingreso_periodo: z.string().nullable(), egreso_anterior: z.string().nullable() });
+export type EmploymentMovement = z.infer<typeof employmentMovementSchema>;
+const employeeDetailSchema = z.object({ id:z.number(), estado:z.string().nullable(), numero_legajo:z.string().nullable(), numero_documento:z.string().nullable(), nombre:z.string().nullable(), apellido:z.string().nullable(), nombre_completo:z.string().nullable(), empresa:z.string().nullable(), sector:z.string().nullable(), puesto:z.string().nullable(), fecha_ingreso:z.string().nullable(), fecha_egreso:z.string().nullable().optional(), fecha_reingreso:z.string().nullable().optional(), historial_laboral:z.array(employmentMovementSchema).optional(), correo:z.string().nullable(), telefono:z.string().nullable(), fecha_nacimiento:z.string().nullable(), sexo:z.string().nullable(), domicilio:z.string().nullable(), provincia:z.string().nullable(), codigo_postal:z.string().nullable(), cuil:z.string().nullable(), licencia_conducir:z.string().nullable() });
 export type EmployeeDetail = z.infer<typeof employeeDetailSchema>;
 
 const vacationSummarySchema = z.object({
@@ -108,7 +113,8 @@ const leaveTypeSchema = z.object({
   requested_days: z.number().nullable().optional(),
   balance: z.object({ year: z.number(), used_days: z.coerce.number(), pending_days: z.coerce.number(), available_days: z.coerce.number().nullable() }).optional(),
 }); export type LeaveType = z.infer<typeof leaveTypeSchema>;
-const leaveSchema = z.object({ id: z.number(), employee_id: z.number(), employee_name: z.string(), type_id: z.number(), type_name: z.string(), date_from: z.string(), date_to: z.string(), days: z.coerce.number().nullable(), reason: z.string().nullable(), status: z.string(), supervisor_status: z.string(), hr_observation: z.string().nullable(), supervisor_observation: z.string().nullable(), has_attachment: z.boolean(), created_at: z.string(), can_supervisor_resolve:z.boolean().optional(), can_hr_resolve:z.boolean().optional() }); export type Leave = z.infer<typeof leaveSchema>;
+const leaveSchema = z.object({ id: z.number(), employee_id: z.number(), employee_name: z.string(), type_id: z.number(), type_name: z.string(), date_from: z.string(), date_to: z.string(), days: z.coerce.number().nullable(), reason: z.string().nullable(), status: z.string(), supervisor_status: z.string(), hr_observation: z.string().nullable(), supervisor_observation: z.string().nullable(), has_attachment: z.boolean(), created_at: z.string(), can_supervisor_resolve:z.boolean().optional(), can_hr_resolve:z.boolean().optional(),vacation_details:z.object({calculation:z.object({return_date:z.string(),requested_date_to:z.string(),holiday_days:z.number(),balance_year:z.number()}).nullable(),registration:z.object({mode:z.string()}).nullable()}).nullable().optional() }); export type Leave = z.infer<typeof leaveSchema>;
+export function parseVacation(body:unknown){return leaveSchema.parse(body);}
 const organizationPersonSchema = z.object({ title: z.string(), name: z.string() });
 export type OrganizationTeam = {title:string;members:string[];layout_id?:string | undefined;children?:OrganizationTeam[] | undefined};
 const organizationTeamSchema: z.ZodType<OrganizationTeam> = z.lazy(()=>z.object({ title: z.string(), members: z.array(z.string()), layout_id:z.string().optional(), children:z.array(organizationTeamSchema).optional() }));
@@ -209,8 +215,8 @@ export async function deleteImportantDate(id: number): Promise<void> {
 }
 
 export type RosterFilters = {companies:string[];plazas:string[]};
-export async function listEmployees(query = "", page = 1, state = "", filters?:RosterFilters): Promise<EmployeePage> {
-  const params = new URLSearchParams({ q: query, page: String(page), page_size: "25" });
+export function employeeRosterParams(query = '', state = '', filters?:RosterFilters) {
+  const params = new URLSearchParams({q:query});
   if (state) params.set("state",state);
   if (filters) {
     params.set('filter_context','roster');
@@ -219,6 +225,12 @@ export async function listEmployees(query = "", page = 1, state = "", filters?:R
     if(filters.plazas.length) filters.plazas.forEach(value=>{params.append('plazas',value);});
     else params.set('plazas','');
   }
+  return params;
+}
+export async function listEmployees(query = "", page = 1, state = "", filters?:RosterFilters): Promise<EmployeePage> {
+  const params = employeeRosterParams(query,state,filters);
+  params.set('page',String(page));
+  params.set('page_size','25');
   const response = await request("/api/v1/employees?" + params.toString());
   if (!response.ok) throw new Error(response.status === 403 ? "No tenés permiso para consultar empleados" : "No fue posible cargar los empleados");
   return employeePageSchema.parse(await response.json());
@@ -231,9 +243,13 @@ export async function getEmployee(id: number, company?: string): Promise<Employe
   return employeeDetailSchema.parse(await response.json());
 }
 
-export async function setEmployeeStatus(id: number, estado: "Activo" | "Inactivo" | "Baja"): Promise<EmployeeDetail> {
-  const response = await request(`/api/v1/employees/${String(id)}/employment-status`, { method: "PATCH", body: JSON.stringify({ estado }) });
-  if (!response.ok) throw new Error(response.status === 403 ? "No tenés permiso para cambiar este estado, o se trata de tu propia cuenta o una cuenta protegida." : "No fue posible actualizar el estado del empleado.");
+export async function setEmployeeStatus(id: number, estado: 'Activo' | 'Inactivo', fechaEgreso?: string, fechaReingreso?: string): Promise<EmployeeDetail> {
+  const response = await request(`/api/v1/employees/${String(id)}/employment-status`, { method: "PATCH", body: JSON.stringify({ estado, ...(estado === 'Inactivo' ? { fecha_egreso: fechaEgreso } : fechaReingreso ? { fecha_reingreso: fechaReingreso } : {}) }) });
+  if (!response.ok) {
+    const error = z.object({ fecha_egreso: z.array(z.string()).optional(), fecha_reingreso: z.array(z.string()).optional() }).safeParse(await response.json().catch(() => null));
+    const message = error.success ? [...(error.data.fecha_egreso ?? []), ...(error.data.fecha_reingreso ?? [])].join(' · ') : '';
+    throw new Error(response.status === 403 ? "No tenés permiso para cambiar este estado, o se trata de tu propia cuenta o una cuenta protegida." : message || "No fue posible actualizar el estado del empleado.");
+  }
   return employeeDetailSchema.parse(await response.json());
 }
 
@@ -249,7 +265,7 @@ export type EmployeeInput = {
   supervisor_id?: number | null; jornada_id?: number | null; jornada_horas?: number | null;
   correo?: string | null; telefono?: string | null; domicilio?: string | null;
   provincia?: string | null; codigo_postal?: string | null; licencia_conducir?: string | null;
-  genero?: string | null; fecha_nacimiento?: string | null; fecha_ingreso?: string | null; estado?: string;
+  genero?: string | null; fecha_nacimiento?: string | null; fecha_ingreso?: string | null; fecha_egreso?: string | null; estado?: string;
 };
 
 export async function createEmployee(data: EmployeeInput): Promise<EmployeeDetail> {
@@ -276,6 +292,25 @@ export async function getVacationPeople() {
   const response = await request("/api/v1/vacations/people");
   if (!response.ok) throw new Error("No fue posible consultar el personal.");
   return z.array(z.object({id:z.number(),name:z.string(),employee_number:z.string().nullable()})).parse(await response.json());
+}
+export async function downloadVacationsExcel(year: number, employeeId?: number): Promise<void> {
+  const params = new URLSearchParams({year: String(year)});
+  if (employeeId !== undefined) params.set('employee_id', String(employeeId));
+  const response = await request('/api/v1/vacations/export?' + params.toString());
+  if (!response.ok) throw new Error(response.status === 403
+    ? 'No tenés permiso para descargar las vacaciones en Excel.'
+    : response.status === 404 ? 'El empleado no está disponible dentro del filtro actual.'
+    : 'No fue posible descargar el Excel de vacaciones. Intentá nuevamente.');
+  if (!response.headers.get('content-type')?.includes('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')) {
+    throw new Error('El servidor no devolvió un Excel válido. Actualizá la página e intentá nuevamente.');
+  }
+  const href = URL.createObjectURL(await response.blob());
+  const anchor = document.createElement('a');
+  anchor.href = href;
+  anchor.download = `vacaciones-${String(year)}.xlsx`;
+  document.body.append(anchor);
+  try { anchor.click(); }
+  finally { anchor.remove(); window.setTimeout(() => { URL.revokeObjectURL(href); }, 1000); }
 }
 export async function getVacationRequests(scope:string, employeeId?:number) {
   const response = await request("/api/v1/vacations/requests?scope="+scope+(employeeId?"&employee_id="+String(employeeId):""));

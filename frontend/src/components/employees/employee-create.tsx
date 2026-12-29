@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { createEmployee, getProfileCatalogs, type EmployeeInput, type ProfileCatalogs,type EmployeeDetail } from "../../api/rrhh";
 import { Button } from "../ui/button";
+import { useState } from 'react';
 
 const textFields = [
   ["nombre_apellido", "Nombre y apellido", "text", 150], ["dni", "DNI", "text", 20],
@@ -20,6 +21,7 @@ const selects: [keyof EmployeeInput, string, Exclude<keyof ProfileCatalogs, "emp
 
 export function EmployeeCreate({onClose,onCreated,onDirtyChange,onBusyChange}:{onClose:()=>void;onCreated?:(employee:EmployeeDetail)=>void;onDirtyChange?:(dirty:boolean)=>void;onBusyChange?:(busy:boolean)=>void}) {
   const client = useQueryClient();
+  const [state, setState] = useState('Activo');
   const navigate = useNavigate();
   const catalogs = useQuery({ queryKey: ["profile-catalogs"], queryFn: getProfileCatalogs });
   const create = useMutation({ mutationFn: createEmployee,onMutate:()=>{onBusyChange?.(true);},onSettled:()=>{onBusyChange?.(false);}, onSuccess: async employee => {
@@ -47,7 +49,8 @@ export function EmployeeCreate({onClose,onCreated,onDirtyChange,onBusyChange}:{o
         {selects.map(([name, label, catalog]) => <label key={name} className="min-w-0 space-y-2 text-sm font-semibold">{label}<SearchableSelect aria-label={label} name={name} defaultValue="" disabled={!catalogs.data} className="block w-full min-w-0 rounded-xl border p-3"><option value="">Sin informar</option>{catalogs.data?.[catalog].map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</SearchableSelect></label>)}
         <label className="space-y-2 text-sm font-semibold">Horas de jornada<input name="jornada_horas" type="number" min="0" max="99.99" step="0.01" className="block w-full rounded-xl border p-3"/></label>
         <label className="space-y-2 text-sm font-semibold">Género<SearchableSelect name="genero" defaultValue="" className="block w-full rounded-xl border p-3">{["", "Masculino", "Femenino", "Otro", "Prefiere no informar"].map(value => <option key={value} value={value}>{value || "Sin informar"}</option>)}</SearchableSelect></label>
-        <label className="space-y-2 text-sm font-semibold">Estado<SearchableSelect name="estado" defaultValue="Activo" className="block w-full rounded-xl border p-3">{["Activo", "Inactivo", "Baja"].map(value => <option key={value} value={value}>{value === "Baja" ? "Dado de baja" : value}</option>)}</SearchableSelect></label>
+        <label className="space-y-2 text-sm font-semibold">Estado<SearchableSelect aria-label="Estado" name="estado" value={state} onChange={event => { setState(event.target.value); }} className="block w-full rounded-xl border p-3">{["Activo", "Inactivo"].map(value => <option key={value} value={value}>{value}</option>)}</SearchableSelect></label>
+        {state === 'Inactivo' && <label className="space-y-2 text-sm font-semibold">Fecha de egreso<input name="fecha_egreso" type="date" required className="block w-full rounded-xl border p-3"/></label>}
       </fieldset>
       {create.isError && <p role="alert" className="rounded-xl bg-talca-50 p-4 text-sm text-talca-600">{create.error.message}</p>}
       <div className="flex flex-wrap gap-3"><Button type="submit" disabled={create.isPending || !catalogs.data}>{create.isPending ? "Guardando…" : "Guardar empleado"}</Button><Button type="button" variant="outline" disabled={create.isPending} onClick={onClose}>Cancelar</Button></div>

@@ -1,1 +1,1 @@
-"""Configuración Django de Talca Personas."""
+"""Configuración Django de Talca Capital Humano."""

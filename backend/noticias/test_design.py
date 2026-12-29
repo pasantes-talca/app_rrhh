@@ -43,6 +43,23 @@ class NewsDesignTests(OfflineTestCase):
             item.refresh_from_db()
             self.assertEqual(item.contenido, content)
 
+    def test_reference_layout_and_literal_copy_round_trip_without_rewriting_existing_news(self):
+        previous = Noticia.objects.create(titulo='Anterior', contenido='Texto que no se toca', visible_todos=True, creado_en=timezone.now())
+        payload = self.payload('nacimiento', reference=True, birth_variant='hija', collaborator='Colaborador sintético', event_date='2026-12-28')
+        payload['title'] = '¡Bienvenida!'
+        payload['content'] = 'Le damos la bienvenida a la familia Talca y felicitamos a nuestro colaborador Colaborador sintético por el nacimiento de su hija.\n\n¡Le enviamos nuestros mejores deseos!'
+        result = self.post('/api/v1/news', payload)
+        self.assertEqual(result.status_code, 201, result.data)
+        self.assertEqual(result.data['content'], payload['content'])
+        self.assertEqual(result.data['design']['data']['reference'], True)
+        self.assertEqual(result.data['design']['data']['birth_variant'], 'hija')
+        self.login(self.owner)
+        item = next(row for row in self.client.get('/api/v1/news').json() if row['id'] == result.data['id'])
+        self.assertEqual(item['content'], payload['content'])
+        self.assertEqual(item['design'], result.data['design'])
+        previous.refresh_from_db()
+        self.assertEqual(previous.contenido, 'Texto que no se toca')
+
     def test_reserved_prefix_as_user_text_round_trips_without_being_interpreted(self):
         forged = pack_content('Texto interno', self.payload()['design'])
         self.assertEqual(unpack(pack_content(forged, {'template': 'comunicado', 'data': {}}))[0], forged)
@@ -67,6 +84,7 @@ class NewsDesignTests(OfflineTestCase):
             'jubilacion': {'person_name': 'Prueba'}, 'aniversario': {'years': 21},
             'evento': {'event_date': '2027-01-10', 'time_from': '18:00', 'time_until': '20:00', 'place': 'Planta', 'rsvp': 'Confirmar a RRHH', 'rescheduled': True},
             'efemeride': {}, 'valor': {},
+            'pausas_activas': {'intro': 'Próximos encuentros', 'instructor': 'Persona sintética'},
         }
         for template, data in samples.items():
             with self.subTest(template=template):
@@ -85,6 +103,8 @@ class NewsDesignTests(OfflineTestCase):
             {'template': 'cumpleanos', 'data': {'month': 4, 'people': [{'day': 31, 'name': 'Prueba'}]}},
             {'template': 'evento', 'data': {'event_date': '2027-01-10', 'time_from': '20:00', 'time_until': '18:00', 'place': 'Planta'}},
             {'template': 'valor', 'data': {'person_name': 'x'*141}},
+            {'template': 'pausas_activas', 'data': {'intro': 'x'*241}},
+            {'template': 'pausas_activas', 'data': {'instructor': 'x'*141}},
             {'template': 'afiche', 'data': {}}, [], None,
         ]
         for design in bad:
@@ -139,12 +159,30 @@ class NewsDesignTests(OfflineTestCase):
         self.assertEqual(self.post('/api/v1/news', self.payload()).status_code, 403)
 
     def test_visual_occasions_round_trip_and_are_validated_without_schema_changes(self):
-        for template, occasions in [('efemeride', ['patria', 'san_martin', 'madre', 'padre', 'ninez']),
+        for template, occasions in [('efemeride', ['patria', 'san_martin', 'bandera', 'revolucion_mayo', 'trabajador', 'aguas_gaseosas', 'mujer', 'madre', 'padre', 'ninez', 'navidad']),
                                     ('valor', ['respeto', 'recursos', 'transparencia', 'personas', 'flexibilidad'])]:
             for occasion in occasions:
                 result = self.post('/api/v1/news', self.payload(template, occasion=occasion))
                 self.assertEqual(result.status_code, 201, result.data)
                 self.assertEqual(result.data['design']['data']['occasion'], occasion)
-        for template, occasion in [('valor', 'patria'), ('bienvenida', 'madre'), ('efemeride', '<script>')]:
+                self.assertEqual(unpack(Noticia.objects.get(pk=result.data['id']).contenido)[1], result.data['design'])
+        for template, occasion in [('valor', 'patria'), ('bienvenida', 'madre'), ('valor', 'navidad'), ('efemeride', '<script>')]:
             result = self.post('/api/v1/news', self.payload(template, occasion=occasion))
             self.assertEqual(result.status_code, 400, result.data)
+
+    def test_active_breaks_editable_fields_survive_save_edit_and_personal_channels(self):
+        payload = self.payload('pausas_activas', reference=True, intro='NO TE PIERDAS DE\nNUESTROS PRÓXIMOS ENCUENTROS', instructor='Persona sintética')
+        payload['title'] = 'Pausas\nactivas'
+        payload['content'] = 'Viernes 5/6\nViernes 12/6\nViernes 19/6\n\nMueve el cuerpo,\ndespeja la mente!'
+        created = self.post('/api/v1/news', payload)
+        self.assertEqual(created.status_code, 201, created.data)
+        pk = created.data['id']
+        payload['design']['data']['instructor'] = 'Otra persona sintética'
+        updated = self.client.put(f'/api/v1/news/{pk}', payload, format='json', **self.headers)
+        self.assertEqual(updated.status_code, 200, updated.data)
+        self.login(self.owner)
+        for route in ['/api/v1/news', '/api/v1/news/featured']:
+            saved = next(item for item in self.client.get(route).json() if item['id'] == pk)
+            self.assertEqual(saved['content'], payload['content'])
+            self.assertEqual(saved['design'], updated.data['design'])
+            self.assertEqual(saved['design']['data']['instructor'], 'Otra persona sintética')

@@ -1,14 +1,5 @@
 /* Layout families based on the supplied Talca communications, with editable text. */
 .news-brief-fields { margin-bottom: 20px; }
-.news-auto-format { margin: 0 0 24px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--canvas); }
-.news-auto-format > label { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 13px; font-weight: 700; cursor: pointer; }
-.news-auto-format input { accent-color: var(--primary); }
-.news-auto-format > p { margin: 10px 0 6px; color: var(--ink); font-size: 12px; line-height: 1.6; }
-.news-auto-format > small { display: block; color: var(--muted); font-size: 10px; line-height: 1.6; }
-.news-format-suggestion { margin: 12px 0; padding: 14px; border: 1px solid var(--line); border-radius: 10px; }
-.news-format-suggestion p { margin: 0 0 10px; color: var(--ink); font-size: 12px; line-height: 1.6; }
-.news-format-suggestion button { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 7px; max-width: 100%; padding: 10px 12px; background: var(--primary); color: #fff; border: 0; border-radius: 8px; font-size: 12px; font-weight: 700; }
-.news-format-suggestion button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 .news-plain--comunicado { border-top: 5px solid #302990; background: var(--surface); }
 .news-general-brand { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 18px 22px; color: #fff; background: linear-gradient(110deg,#302990,#181459); }
 .news-general-brand > span { font-family: Montserrat,sans-serif; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
@@ -90,6 +81,13 @@
 .news-live-preview .news-poster--evento .news-poster-sheet, .news-live-preview .news-poster--aniversario .news-poster-sheet { padding-bottom: 85px; }
 .news-live-preview .news-occasion--patria .news-poster-sheet { padding-top: 90px; padding-bottom: 90px; }
 .news-live-preview .news-occasion--san_martin .news-poster-sheet { padding-top: 135px; }
+.portal-module .news-occasion--navidad.news-palette--azul { --poster-bg: #282384; background-color: var(--poster-bg); background-image: radial-gradient(ellipse at 50% 45%,#4640ad55,transparent 75%),repeating-linear-gradient(105deg,#ffffff03 0 1px,transparent 1px 3px); }
+.news-occasion--navidad .news-poster-sheet { min-height: 540px; padding: 100px 46px 90px; justify-content: center; gap: 30px; }
+.news-occasion--navidad .news-poster-kicker { display: none; }
+.portal-module .news-occasion--navidad .news-poster-title { color: var(--poster-ink); background: none; padding: 0; box-shadow: none; font-size: clamp(23px,7.5cqi,40px); line-height: 1.12; }
+.portal-module .news-occasion--navidad .news-poster-message { font-size: clamp(14px,4.3cqi,22px); text-align: center; }
+.news-occasion--navidad .news-poster-brand { padding-top: 10px; }
+.news-live-preview .news-occasion--navidad .news-poster-sheet { padding: 90px 40px 85px; }
 @media (max-width: 420px) {
   .news-occasion--madre .news-poster-sheet { margin-inline: 22px; padding-inline: 18px; }
   .news-occasion--padre .news-poster-sheet { margin-inline: 20px; padding-inline: 18px; }

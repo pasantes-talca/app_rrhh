@@ -13,18 +13,19 @@
 .roster-search > svg { flex-shrink: 0; }
 .roster-search button { display: grid; flex-shrink: 0; place-items: center; width: 25px; height: 28px; border: 0; border-radius: 5px; background: transparent; color: var(--muted); cursor: pointer; }
 .roster-search button:hover { background: var(--surface); color: var(--ink); }
-.original-portal .roster-workspace .company-filter-compact { flex: 0 1 435px; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; }
+.roster-filter-bar { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 16px; padding: 0 22px 16px; }
+.roster-filter-label { display: block; margin-bottom: 5px; color: var(--muted); font-size: 10px; font-weight: 650; }
+.roster-workspace .roster-state-control { display: block; box-sizing: border-box; flex: 0 0 190px; min-width: 0; min-height: 62px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--canvas); }
+.portal-module .roster-workspace .roster-state-control select { width: 100%; min-height: 20px; margin: 0; padding: 0 20px 0 0; border: 0; border-radius: 0; background-color: transparent; color: var(--ink); font-size: 12px; box-shadow: none; }
+.original-portal .roster-workspace .company-filter-compact { flex: 1 1 360px; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; }
 .roster-workspace .company-filter-compact .company-filter-row { display: block; }
 .roster-workspace .company-filter-compact .company-filter-controls { width: 100%; flex-direction: row; }
 .roster-workspace .company-filter-compact .company-multiselect { min-width: 0; }
 .roster-workspace .company-filter-compact .company-multiselect-menu { width: 320px; }
-.roster-workspace .company-filter-compact summary { min-height: 44px; height: 44px; border-radius: 10px; }
+.roster-workspace .company-filter-compact summary { min-height: 62px; border-radius: 10px; }
+.roster-workspace .company-filter-compact .company-filter-value { white-space: normal; }
 .roster-workspace .company-filter-compact .company-filter-tags { justify-content: flex-start; }
 .roster-list-controls { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 0 22px 18px; }
-.roster-status-filters { display: flex; gap: 3px; padding: 4px; border-radius: 10px; background: var(--canvas); }
-.roster-workspace .roster-status-filters button { min-height: 32px; padding: 6px 13px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--muted); font-size: 11px; cursor: pointer; white-space: nowrap; }
-.roster-workspace .roster-status-filters button:hover { color: var(--ink); }
-.roster-workspace .roster-status-filters button[aria-pressed=true] { border-color: var(--line); background: var(--surface); color: var(--ink); box-shadow: 0 1px 4px #0000000c; }
 .roster-result-count { display: flex; align-items: center; gap: 16px; font-size: 11px; }
 .roster-result-count > span { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
 .roster-workspace .roster-result-count button { display: inline-flex; align-items: center; gap: 5px; padding: 3px 0; border: 0; background: transparent; color: var(--ink); font-size: 10px; cursor: pointer; }
@@ -136,6 +137,7 @@
   .roster-toolbar { gap: 12px; }
 }
 @media (max-width: 850px) {
+  .roster-filter-bar { padding: 0 16px 16px; }
   .roster-workspace .roster-header { align-items: flex-start; gap: 16px; }
   .roster-workspace .roster-header h1 { font-size: 26px; }
   .roster-toolbar { flex-wrap: wrap; padding: 17px 16px 15px; gap: 12px; }
@@ -158,6 +160,7 @@
   .roster-help { padding: 15px 1px; }
 }
 @media (max-width: 575px) {
+  .roster-workspace .roster-state-control { flex-basis: 100%; width: 100%; }
   .roster-workspace .roster-header { flex-wrap: wrap; margin-bottom: 19px; }
   .roster-workspace .roster-header p:not(.roster-eyebrow) { font-size: 12px; line-height: 1.6; }
   .roster-header > button { width: 100%; }
@@ -166,8 +169,6 @@
   .roster-workspace .company-filter-compact .company-filter-value { font-size: 10px; }
   .roster-workspace .company-filter-compact .company-multiselect-menu { width: min(320px,calc(100vw - 56px)); }
   .roster-workspace .company-filter-compact .company-multiselect:first-child .company-multiselect-menu { left: 0; right: auto; }
-  .roster-status-filters { width: 100%; gap: 2px; }
-  .roster-workspace .roster-status-filters button { flex: 1; padding-left: 5px; padding-right: 5px; font-size: 10px; }
   .roster-result-count { justify-content: space-between; width: 100%; }
   .roster-pagination button { padding: 6px 8px; }
   .roster-pagination button span { font-size: 9px; }

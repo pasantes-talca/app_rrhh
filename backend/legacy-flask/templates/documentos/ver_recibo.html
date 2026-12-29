@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Recibo {{ recibo.periodo }} · Talca Personas{% endblock %}
+{% block title %}Recibo {{ recibo.periodo }} · Talca Capital Humano{% endblock %}
 {% block content %}
 <a href="{{ url_for('documentos.mis_recibos') if es_titular else url_for('documentos.recibos') }}" class="back-link"><i class="bi bi-arrow-left"></i>Volver a recibos</a>
 <div class="page-heading"><span class="eyebrow">RECIBO DE SUELDO</span><h1>Período {{ recibo.periodo[5:7] }}/{{ recibo.periodo[:4] }}</h1><p>{{ recibo.empleado.nombre_apellido }} · Legajo {{ recibo.empleado.legajo or '-' }}</p></div>

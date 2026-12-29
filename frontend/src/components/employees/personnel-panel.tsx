@@ -21,15 +21,16 @@ function Summary({data,onView}:{data:EmployeeEditor;onView:Props['onView']}){
   const values=data.values;
   const shared=data.supervisor_id?[]:data.shared_supervisors??[];
   const assigned=Boolean(data.supervisor_id||shared.length);
+  const available=assigned&&data.supervisor_has_account;
   const catalog=(key:'companies'|'sectors'|'positions'|'schedules',id:number|null)=>data.catalogs[key].find(item=>item.id===id)?.name;
   const company=catalog('companies',values.empresa_id),sector=catalog('sectors',values.sector_id),position=catalog('positions',values.puesto_id);
   const blocks=[
-    {title:'Información laboral',icon:<BriefcaseBusiness size={17}/>,rows:[['Empresa',company],['Plaza',values.employee_data.plaza],['Sector',sector],['Puesto',position],['Fecha de ingreso',date(values.fecha_ingreso)],['Jornada',catalog('schedules',values.jornada_id)]]},
+    {title:'Información laboral',icon:<BriefcaseBusiness size={17}/>,rows:[['Empresa',company],['Plaza',values.employee_data.plaza],['Sector',sector],['Puesto',position],['Fecha de ingreso original',date(values.fecha_ingreso)],['Último reingreso',date(data.fecha_reingreso??null)],['Fecha de egreso',date(values.employee_data.fecha_egreso??null)],['Jornada',catalog('schedules',values.jornada_id)]]},
     {title:'Datos personales',icon:<ContactRound size={17}/>,rows:[['DNI',values.dni],['CUIL',values.cuil],['Fecha de nacimiento',date(values.fecha_nacimiento)],['Género',values.genero]]},
     {title:'Contacto',icon:<MapPin size={17}/>,rows:[['Correo',values.correo],['Teléfono',values.telefono],['Domicilio',values.employee_data.domicilio_completo||values.domicilio],['Provincia',values.provincia]]},
   ];
   return <div className="personnel-summary">
-    <section className={`personnel-supervisor-card${!assigned?' needs-assignment':''}`}><span className="personnel-card-icon"><UserRoundCheck size={22}/></span><div><small>SUPERVISOR PARA SOLICITUDES</small><h3>{shared.length?'Supervisión compartida':data.supervisor_name||'Sin supervisor asignado'}</h3><p>{shared.length?shared.map(person=>person.name).join(' · '):data.supervisor_id?'Revisa primero las licencias, vacaciones y horas extra.':'Asigná quién revisará primero las solicitudes de esta persona.'}</p></div><button type="button" disabled={!data.can_edit} onClick={()=>{onView('supervisor');}}>{assigned?'Cambiar':'Asignar'}<ArrowRight size={15}/></button></section>
+    <section className={`personnel-supervisor-card${!available?' needs-assignment':''}`}><span className="personnel-card-icon"><UserRoundCheck size={22}/></span><div><small>SUPERVISOR PARA SOLICITUDES</small><h3>{assigned&&!available?'Sin supervisor disponible':shared.length?'Supervisión compartida':data.supervisor_name||'Sin supervisor asignado'}</h3><p>{assigned&&!available?'La asignación anterior se conserva, pero RRHH debe revisar el estado o asignar un supervisor activo.':shared.length?shared.map(person=>person.name).join(' · '):data.supervisor_id?'Revisa primero las licencias, vacaciones y horas extra.':'Asigná quién revisará primero las solicitudes de esta persona.'}</p></div><button type="button" disabled={!data.can_edit} onClick={()=>{onView('supervisor');}}>{assigned?'Cambiar':'Asignar'}<ArrowRight size={15}/></button></section>
     {blocks.map(block=><section className="personnel-summary-section" key={block.title}><h3>{block.icon}{block.title}</h3><dl>{block.rows.map(([label,value])=><div key={label}><dt>{label}</dt><dd className={!value?'is-missing':''}>{value||'Sin informar'}</dd></div>)}</dl></section>)}
     <Button variant="outline" disabled={!data.can_edit} onClick={()=>{onView('data');}}>Editar datos del empleado<ArrowRight size={16}/></Button>
   </div>;
@@ -92,7 +93,7 @@ export function PersonnelPanel({employeeId,creating,name,photoUrl,view,onClose,o
         {view==='summary'&&<Summary data={data} onView={onView}/>}
         {view==='data'&&<EmployeeEdit employeeId={data.id} company="" {...(data.can_edit?{initialData:data}:{})} {...callbacks}/>}
         {view==='supervisor'&&<SupervisorAssignment employeeId={data.id} company="" embedded {...callbacks}/>}
-        {view==='status'&&<EmploymentStatus id={data.id} estado={data.estado} {...callbacks}/>}
+        {view==='status'&&<EmploymentStatus key={data.id} id={data.id} estado={data.estado} fechaIngreso={data.values.fecha_ingreso} fechaEgreso={data.values.employee_data.fecha_egreso} fechaReingreso={data.fecha_reingreso} historial={data.historial_laboral} {...callbacks}/>}
       </>:null}
     </div>
     <footer className="personnel-panel-footer"><span role="status">{saving?<><LoaderCircle size={14} className="roster-spinner"/>Guardando cambios…</>:<><Check size={14}/>Los cambios se aplican a la ficha de RRHH.</>}</span><Button variant="outline" disabled={saving} onClick={onClose}>Volver a la nómina</Button></footer>

@@ -1,5 +1,5 @@
 import {z} from 'zod';
-import {profileCatalogsSchema,request} from './rrhh';
+import {profileCatalogsSchema,request,employmentMovementSchema} from './rrhh';
 
 const values=z.object({
   nombre_apellido:z.string(),dni:z.string(),legajo:z.string().nullable(),cuil:z.string().nullable(),
@@ -11,7 +11,7 @@ const values=z.object({
 });
 const editor=z.object({id:z.number(),values,version:z.string(),can_edit:z.boolean(),catalogs:profileCatalogsSchema,
   supervisor_id:z.number().nullable(),supervisor_name:z.string().nullable(),supervisor_has_account:z.boolean(),
-  shared_supervisors:z.array(z.object({id:z.number(),name:z.string()})).optional(),estado:z.string().nullable()});
+  shared_supervisors:z.array(z.object({id:z.number(),name:z.string()})).optional(),estado:z.string().nullable(),fecha_reingreso:z.string().nullable().optional(),historial_laboral:z.array(employmentMovementSchema).optional()});
 export type EmployeeEditor=z.infer<typeof editor>;
 export type EmployeeValues=z.infer<typeof values>;
 export type EmployeePatch=Partial<EmployeeValues>;

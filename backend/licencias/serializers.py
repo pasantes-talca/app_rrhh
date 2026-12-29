@@ -52,10 +52,22 @@ class SolicitudLicenciaSerializer(serializers.ModelSerializer):
     created_at = serializers.DateTimeField(source="creado_en")
     can_supervisor_resolve = serializers.SerializerMethodField()
     can_hr_resolve = serializers.SerializerMethodField()
+    vacation_details = serializers.SerializerMethodField()
 
     class Meta:
         model = SolicitudLicencia
-        fields = ["id", "employee_id", "employee_name", "type_id", "type_name", "date_from", "date_to", "days", "reason", "status", "supervisor_status", "hr_observation", "supervisor_observation", "has_attachment", "created_at", "can_supervisor_resolve", "can_hr_resolve"]
+        fields = ["id", "employee_id", "employee_name", "type_id", "type_name", "date_from", "date_to", "days", "reason", "status", "supervisor_status", "hr_observation", "supervisor_observation", "has_attachment", "created_at", "can_supervisor_resolve", "can_hr_resolve", "vacation_details"]
+
+    def get_vacation_details(self, obj):
+        from vacaciones.services import is_vacation
+        if not is_vacation(obj.tipo_licencia.nombre):
+            return None
+        cache = self.context.setdefault('vacation_snapshots', {})
+        if obj.pk not in cache:
+            from tramites.models import ConstanciaVacaciones
+            cache[obj.pk] = ConstanciaVacaciones.objects.filter(licencia_id=obj.pk).order_by('-pk').values_list('datos', flat=True).first() or {}
+        data = cache[obj.pk]
+        return {'calculation': data.get('calculation'), 'registration': data.get('registration')}
 
     def get_can_supervisor_resolve(self,obj):
         request=self.context.get('request')

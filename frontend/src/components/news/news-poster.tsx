@@ -1,9 +1,11 @@
-import { Baby, CalendarDays, Cake, Flag, HeartHandshake, MapPin, PartyPopper, Sparkles, Sun, UserRound } from 'lucide-react';
+import { Baby, CalendarDays, Cake, Flag, HeartHandshake, MapPin, PartyPopper, Sparkles, Sun, TreePine, UserRound } from 'lucide-react';
 import type { NewsDesign } from '../../lib/news-design';
-import { newsDate, newsMonths } from '../../lib/news-design';
+import { isFixedNews, newsDate, newsMonths } from '../../lib/news-design';
 import './news-design.css';
 import './news-reference-styles.css';
 import { PosterDecoration } from './poster-decoration';
+import { NewsReferencePoster } from './news-reference-poster';
+import { NewsOriginalArtwork } from './news-original-artwork';
 
 type Props = { title: string; content: string; design?: NewsDesign | null | undefined; imageSrc?: string | undefined; preview?: boolean };
 
@@ -12,15 +14,16 @@ export function NewsPoster({ title, content, design, imageSrc, preview = false }
   const data = design?.data ?? { palette: 'azul' };
   const occasion = data.occasion ?? 'general';
   const Heading = preview ? 'h3' : 'h2';
+  if (isFixedNews(design)) return <div className="news-fixed-artwork" data-original-artwork="true"><NewsOriginalArtwork src={imageSrc} title={`${title}\n${content}`}/></div>;
+  if (design?.data.reference && template !== 'comunicado' && template !== 'afiche') return <NewsReferencePoster title={title} content={content} design={design} imageSrc={imageSrc} preview={preview}/>;
   if (template === 'comunicado' || template === 'afiche') return <div className={`news-plain news-plain--${template}`}>
     {template === 'comunicado' && <div className="news-general-brand"><span>Comunicado Talca</span><img src="/logo-talca.png" alt="Talca"/></div>}
     {imageSrc && <img src={imageSrc} alt={template === 'afiche' ? title || 'Afiche de la noticia' : ''} className="news-original-image" loading={preview ? 'eager' : 'lazy'}/>}
     {template === 'afiche' && !imageSrc && <div className="news-photo-placeholder"><Sparkles aria-hidden="true"/><span>Tu afiche completo aparecerá aquí</span></div>}
     <div className="news-plain-copy"><Heading>{title || (preview ? 'Título de la noticia' : '')}</Heading><p>{content || (preview ? 'El texto que acompañará a la publicación.' : '')}</p></div>
   </div>;
-  const Icon = template === 'nacimiento' ? Baby : template === 'cumpleanos' ? Cake : template === 'evento' ? CalendarDays : template === 'efemeride' ? occasion === 'patria' ? Sun : Flag : template === 'valor' ? HeartHandshake : template === 'bienvenida' ? UserRound : PartyPopper;
-  const photo = imageSrc ? <img className="news-poster-photo" src={imageSrc} alt={data.person_name ? `Foto de ${data.person_name}` : ''} loading={preview ? 'eager' : 'lazy'}/> :
-    preview && ['bienvenida', 'jubilacion', 'nacimiento'].includes(template) ? <div className="news-photo-placeholder"><Icon aria-hidden="true"/><span>Podés agregar una foto</span></div> : null;
+  const Icon = template === 'nacimiento' ? Baby : template === 'cumpleanos' ? Cake : template === 'evento' ? CalendarDays : template === 'efemeride' ? occasion === 'navidad' ? TreePine : occasion === 'patria' ? Sun : Flag : template === 'valor' ? HeartHandshake : template === 'bienvenida' ? UserRound : PartyPopper;
+  const photo = imageSrc ? <img className="news-poster-photo" src={imageSrc} alt={data.person_name ? `Foto de ${data.person_name}` : ''} loading={preview ? 'eager' : 'lazy'}/> : null;
   return <div className={`news-poster news-poster--${template} news-palette--${data.palette} news-occasion--${occasion}${imageSrc ? ' has-photo' : ''}`}>
     <PosterDecoration template={template} occasion={occasion}/>
     {['jubilacion', 'efemeride'].includes(template) && photo}
@@ -37,7 +40,7 @@ export function NewsPoster({ title, content, design, imageSrc, preview = false }
       {template === 'bienvenida' && <p className="news-position"><small>Se suma al equipo como</small><strong>{data.position || 'Puesto de la persona'}</strong></p>}
       {template === 'evento' && <div className="news-event-details"><p><CalendarDays size={18} aria-hidden="true"/><span>{newsDate(data.event_date) || 'Fecha del encuentro'}{data.time_from && <strong>{data.time_from} a {data.time_until || '—'} h</strong>}</span></p><p><MapPin size={18} aria-hidden="true"/><span>{data.place || 'Lugar del encuentro'}</span></p>{data.rsvp && <p className="news-event-rsvp">{data.rsvp}</p>}</div>}
       {['nacimiento', 'valor', 'aniversario', 'evento'].includes(template) && photo}
-      <footer className="news-poster-brand"><img src="/logo-talca.png" alt="Talca"/><span>Personas · Siempre con vos</span></footer>
+      <footer className="news-poster-brand"><img src="/logo-talca.png" alt="Talca"/><span>Capital Humano</span></footer>
     </div>
   </div>;
 }

@@ -19,6 +19,9 @@
 .news-banner-symbol > strong { font-family: Georgia,serif; font-size: 96px; font-weight: 400; line-height: 1; }
 .news-banner-logo { position: relative; z-index: 2; display: block; width: 108px; height: auto; margin-top: auto; }
 .news-banner-photo { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; object-position: center 25%; }
+.original-dashboard .news-banner-fixed { color: var(--ink); background: var(--surface); }
+.news-banner-fixed .news-banner-visual { padding: 12px; background: #171344; }
+.news-banner-fixed .news-banner-visual > .news-original-image { width: 100%; height: 280px; object-fit: contain; background: transparent; }
 .news-banner-has-image .news-banner-visual { min-height: 280px; justify-content: flex-end; }
 .news-banner-has-image .news-banner-visual::after { content: ''; position: absolute; z-index: 1; inset: 55% 0 0; background: linear-gradient(transparent,#0007); pointer-events: none; }
 .news-banner-copy { position: relative; min-width: 0; padding: 30px 34px; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
@@ -27,6 +30,7 @@
 .news-banner-meta time { font-weight: 400; white-space: nowrap; }
 .original-dashboard .news-banner .news-banner-copy > h3 { margin: 0; max-width: 100%; color: inherit; font-family: Montserrat,Inter,sans-serif; font-size: clamp(21px,2vw,30px); font-weight: 850; line-height: 1.25; letter-spacing: -.025em; overflow-wrap: anywhere; }
 .original-dashboard .news-banner .news-banner-message { margin: 0; color: inherit; font-size: 14px; line-height: 1.65; white-space: pre-line; overflow-wrap: anywhere; }
+.original-dashboard .news-banner-reference .news-banner-message { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
 .original-dashboard .news-banner .news-banner-person { display: flex; flex-direction: column; gap: 4px; margin: 0; color: inherit; font-size: 18px; font-weight: 800; line-height: 1.5; overflow-wrap: anywhere; }
 .news-banner-person > span { font-size: 12px; font-weight: 500; }
 .original-dashboard .news-banner .news-banner-details { margin: 0; display: grid; gap: 3px; color: inherit; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
@@ -65,6 +69,16 @@
 .news-banner-occasion--padre .news-banner-copy, .news-banner-occasion--ninez .news-banner-copy { margin: 20px; outline: 5px dotted currentColor; outline-offset: -2px; }
 .news-banner-occasion--san_martin .news-banner-visual { background-color: #10103d; }
 .news-banner-occasion--san_martin.news-banner-has-image .news-banner-visual::after { inset: 0; background: #1a147e77; }
+.original-dashboard .news-banner-occasion--navidad.news-palette--azul { background: radial-gradient(ellipse at 50% 45%,#4640ad55,transparent 75%),#282384; }
+.news-banner-occasion--navidad .news-banner-symbol { padding: 42px 18px 28px; }
+.news-banner-occasion--navidad .news-banner-logo { width: 100px; }
+.original-dashboard .news-banner--pausas_activas.news-palette--verde { --poster-bg: #5b8724; --poster-ink: #fff; }
+.original-dashboard .news-banner--pausas_activas .news-banner-copy > h3 { color: #ffda22; }
+.original-dashboard .news-banner .news-banner-pause-intro, .original-dashboard .news-banner .news-banner-pause-instructor { margin: 0; color: inherit; font-size: 11px; line-height: 1.4; font-weight: 700; overflow-wrap: anywhere; }
+.original-dashboard .news-banner--pausas_activas .news-banner-pause-intro { white-space: normal; }
+.original-dashboard .news-banner-occasion--bandera.news-palette--celeste, .original-dashboard .news-banner-occasion--revolucion_mayo.news-palette--celeste { --poster-bg: #3265a4; --poster-ink: #fff; }
+.news-banner-occasion--bandera .news-banner-copy, .news-banner-occasion--mujer .news-banner-copy, .news-banner-occasion--aguas_gaseosas .news-banner-copy { margin: 18px; padding: 22px; color: #302990; background: #f6f5ee; }
+.original-dashboard .news-banner-occasion--trabajador .news-banner-message { padding: 6px 12px; color: #fff; background: #e51925; font-weight: 800; }
 @media (max-width: 767px) {
   .news-banner-layout { grid-template-columns: minmax(0,1fr); }
   .news-banner-visual { min-height: 165px; padding: 24px; flex-direction: row; gap: 20px; }

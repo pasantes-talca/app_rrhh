@@ -37,9 +37,9 @@ export function LoginPage() {
         {Array.from({ length: 9 }, (_, index) => <i key={index} />)}
       </div>
 
-      <div className="talca-login-brand">
+      <div className="talca-login-brand" aria-label="Talca Capital Humano">
         <img src="/logo-talca.png" alt="Talca" />
-        <span>Personas · Siempre con vos</span>
+        <span>Capital Humano</span>
       </div>
 
       <button className="talca-theme-button" type="button" onClick={() => { setDark((value) => !value); }} aria-label={dark ? "Activar modo claro" : "Activar modo oscuro"}>
@@ -48,7 +48,7 @@ export function LoginPage() {
 
       <section className="talca-login-card">
         <div className="talca-login-heading">
-          <span>Portal de personas</span>
+          <span>Portal de Capital Humano</span>
           <h1>Bienvenido</h1>
           <p>Ingresá tus datos para acceder al sistema.</p>
         </div>

@@ -1,8 +1,9 @@
 from unittest.mock import patch
+from datetime import date
 from django.utils import timezone
 from rest_framework.test import APIClient
 from core.testing import OfflineTestCase
-from administracion.models import SesionUsuario
+from administracion.models import Auditoria, SesionUsuario
 from usuarios.models import Usuario, UsuarioRol, PermisoUsuario
 from licencias.models import EmpleadoLegacy
 from perfil.services import apply_profile
@@ -15,8 +16,73 @@ class EmploymentStatusTests(OfflineTestCase):
         self.url = f"/api/v1/employees/{self.employee.pk}/employment-status"
         self.login(self.hr)
 
-    def change(self, estado):
-        return self.client.patch(self.url, {"estado": estado}, format="json", **self.headers)
+    def change(self, estado, **data):
+        return self.client.patch(self.url, {"estado": estado, **({'fecha_egreso': '2026-12-28'} if estado in ['Baja', 'Inactivo'] else {'fecha_reingreso': '2026-12-29'} if estado == 'Activo' else {}), **data}, format="json", **self.headers)
+
+    def test_exit_date_is_required_and_invalid_dates_do_not_change_employee_or_sessions(self):
+        SesionUsuario.objects.create(id='exit-date-test', usuario=self.owner, iniciada_en=timezone.now(), ultima_actividad=timezone.now())
+        for extra in [{}, {'fecha_egreso': None}, {'fecha_egreso': ''}, {'fecha_egreso': 'invalid'}, {'fecha_egreso': '2026-02-30'}]:
+            with self.subTest(extra=extra):
+                response = self.client.patch(self.url, {'estado': 'Baja', **extra}, format='json', **self.headers)
+                self.assertEqual(response.status_code, 400, response.data)
+                self.assertIn('fecha_egreso', response.data)
+        self.employee.refresh_from_db()
+        self.assertEqual(self.employee.estado, 'Activo')
+        self.assertIsNone(self.employee.fecha_egreso)
+        self.assertIsNone(self.employee.actualizado_en)
+        self.assertIsNone(SesionUsuario.objects.get(pk='exit-date-test').cerrada_en)
+        self.assertFalse(Auditoria.objects.filter(accion='empleado_baja').exists())
+
+    def test_exit_date_is_saved_in_master_employee_and_returned_in_record(self):
+        self.employee.fecha_ingreso = date(2020, 2, 1)
+        self.employee.fecha_nacimiento = date(1990, 1, 2)
+        self.employee.save(update_fields=['fecha_ingreso', 'fecha_nacimiento'])
+        result = self.change('Baja', fecha_egreso='2026-11-30')
+        self.assertEqual(result.status_code, 200, result.data)
+        self.assertEqual(result.data['fecha_egreso'], '2026-11-30')
+        self.employee.refresh_from_db()
+        self.assertEqual(self.employee.estado, 'Inactivo')
+        self.assertEqual(self.employee.fecha_egreso, date(2026, 11, 30))
+        self.assertEqual(self.employee.fecha_ingreso, date(2020, 2, 1))
+        self.assertEqual(self.employee.fecha_nacimiento, date(1990, 1, 2))
+        self.assertIsNotNone(self.employee.actualizado_en)
+        self.assertEqual(self.client.get(f'/api/v1/employees/{self.employee.pk}').json()['fecha_egreso'], '2026-11-30')
+        self.assertEqual(self.client.get(f'/api/v1/employees/{self.employee.pk}/edit').json()['values']['employee_data']['fecha_egreso'], '2026-11-30')
+
+    def test_exit_date_cannot_precede_start_date_but_can_equal_it(self):
+        self.employee.fecha_ingreso = date(2026, 12, 1)
+        self.employee.save(update_fields=['fecha_ingreso'])
+        invalid = self.change('Baja', fecha_egreso='2026-11-30')
+        self.assertEqual(invalid.status_code, 400, invalid.data)
+        self.employee.refresh_from_db()
+        self.assertEqual(self.employee.estado, 'Activo')
+        self.assertIsNone(self.employee.fecha_egreso)
+        self.assertFalse(Auditoria.objects.filter(accion='empleado_baja').exists())
+        self.assertEqual(self.change('Baja', fecha_egreso='2026-12-01').status_code, 200)
+
+    def test_reentry_archives_previous_exit_and_preserves_original_entry(self):
+        self.assertEqual(self.change('Baja', fecha_egreso='2026-10-15').status_code, 200)
+        result = self.change('Activo', fecha_reingreso='2026-11-01')
+        self.assertEqual(result.status_code, 200, result.data)
+        self.employee.refresh_from_db()
+        self.assertIsNone(self.employee.fecha_egreso)
+        self.assertIsNone(self.employee.fecha_ingreso)
+        self.assertEqual(result.data['fecha_reingreso'], '2026-11-01')
+        self.assertEqual(result.data['historial_laboral'][-1]['egreso_anterior'], '2026-10-15')
+        self.assertEqual(self.change('Activo', fecha_egreso='2026-10-16').status_code, 400)
+
+    def test_correcting_exit_date_while_already_discharged_is_explicit_and_idempotent(self):
+        self.assertEqual(self.change('Baja', fecha_egreso='2026-10-15').status_code, 200)
+        self.assertEqual(self.change('Baja', fecha_egreso='2026-10-16').status_code, 200)
+        self.employee.refresh_from_db()
+        updated = self.employee.actualizado_en
+        self.assertEqual(self.employee.fecha_egreso, date(2026, 10, 16))
+        self.assertEqual(Auditoria.objects.filter(accion='empleado_inactivo').count(), 1)
+        self.assertEqual(Auditoria.objects.filter(accion='fecha_egreso_actualizada').count(), 1)
+        self.assertEqual(self.change('Baja', fecha_egreso='2026-10-16').status_code, 200)
+        self.employee.refresh_from_db()
+        self.assertEqual(self.employee.actualizado_en, updated)
+        self.assertEqual(Auditoria.objects.filter(accion='fecha_egreso_actualizada').count(), 1)
 
     def password_login(self, client, password="Synthetic!2026"):
         csrf = client.get("/api/v1/auth/csrf").json()["csrf_token"]
@@ -27,12 +93,12 @@ class EmploymentStatusTests(OfflineTestCase):
         original_password = Usuario.objects.get(pk=self.owner.pk).password
         self.assertEqual(self.change("Baja").status_code, 200)
         self.employee.refresh_from_db()
-        self.assertEqual(self.employee.estado, "Baja")
+        self.assertEqual(self.employee.estado, "Inactivo")
         blocked = APIClient(enforce_csrf_checks=True)
         response = self.password_login(blocked)
         self.assertEqual(response.status_code, 403)
         self.assertEqual(response.json()["detail"], "employee_inactive")
-        self.assertIn("dado de baja", response.json()["message"])
+        self.assertIn("inactiva", response.json()["message"])
         self.assertNotIn("user", response.json())
         self.assertEqual(self.password_login(blocked, "wrong").status_code, 401)
         self.assertEqual(self.change("Activo").status_code, 200)
@@ -88,6 +154,7 @@ class EmploymentStatusTests(OfflineTestCase):
             with self.assertRaises(RuntimeError):
                 self.change("Baja")
         self.assertEqual(EmpleadoLegacy.objects.get(pk=self.employee.pk).estado, "Activo")
+        self.assertIsNone(EmpleadoLegacy.objects.get(pk=self.employee.pk).fecha_egreso)
 
     def test_status_applies_to_all_accounts_linked_to_employee(self):
         other_account = self.make_user("same-employee-account", "recursos_humanos", self.employee.pk)

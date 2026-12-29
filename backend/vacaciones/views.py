@@ -32,6 +32,7 @@ from licencias.models import SolicitudLicencia
 from licencias.supervision import supervisor_users, supervisor_assigned, resolution_recipients, supervised_employee_ids
 
 from .models import MovimientoVacaciones
+from .holidays import vacation_plan
 
 MANAGEMENT_ROLES = {"administrador", "recursos_humanos", "gerencia"}
 
@@ -166,6 +167,73 @@ class VacationInput(serializers.Serializer):
     reason = serializers.CharField(max_length=2000,allow_blank=True,required=False)
 
 
+def require_manual(user):
+    for action in ('consultar', 'crear'):
+        require(user, 'vacaciones', action, {'administrador', 'recursos_humanos'})
+
+
+@api_view(['GET'])
+def preview(request):
+    require(request.user, 'vacaciones', 'consultar', personal=True)
+    payload = VacationInput(data=request.query_params)
+    payload.is_valid(raise_exception=True)
+    return Response(vacation_plan(payload.validated_data['date_from'], payload.validated_data['date_to']))
+
+
+def validate_overlap(employee, start, end):
+    if vacation_requests().filter(empleado_id=employee.pk, estado__in=['Pendiente', 'Aprobada'], fecha_desde__lte=end, fecha_hasta__gte=start).exists():
+        raise ValidationError('Ya existe una solicitud pendiente o aprobada que se superpone con esas fechas.')
+    source = source_for(employee.pk)
+    if source:
+        movements = MovimientoVacaciones.objects.filter(empleado_id=source.pk, tipo__in=['GOCE', 'HISTORICO_IMPORTADO'], fecha_desde__lte=end, fecha_hasta__gte=start)
+        for movement in movements:
+            visual_end = movement.fecha_hasta
+            span, informed = (visual_end - movement.fecha_desde).days + 1, int(movement.dias or 0)
+            if span > 60 and 0 < informed <= 60:
+                visual_end = movement.fecha_desde + timedelta(days=informed - 1)
+            if visual_end >= start:
+                raise ValidationError('El período se superpone con vacaciones históricas ya registradas.')
+
+
+@api_view(['POST'])
+def manual(request):
+    require_manual(request.user)
+    class ManualInput(VacationInput):
+        employee_id = serializers.IntegerField(min_value=1, max_value=2147483647)
+    payload = ManualInput(data=request.data)
+    payload.is_valid(raise_exception=True)
+    employee_id = payload.validated_data['employee_id']
+    get_object_or_404(operational(EmpleadoLegacy.objects.all(), request, 'pk'), pk=employee_id)
+    if employee_id == request.user.empleado_id:
+        raise PermissionDenied('Otra persona de RRHH debe registrar tus vacaciones; no podés aprobarlas para vos mismo.')
+    plan = vacation_plan(payload.validated_data['date_from'], payload.validated_data['date_to'])
+    start, end, days = date.fromisoformat(plan['date_from']), date.fromisoformat(plan['date_to']), Decimal(plan['days']).quantize(Decimal('0.01'))
+    with transaction.atomic():
+        employee = get_object_or_404(EmpleadoLegacy.objects.select_for_update(), pk=employee_id)
+        from empleados.employment import employment_state
+        if employment_state(employee.estado) != 'Activo':
+            raise ValidationError('Seleccioná un empleado activo para registrar vacaciones.')
+        if employee.fecha_ingreso and start < employee.fecha_ingreso:
+            raise ValidationError('El período no puede comenzar antes de la fecha de ingreso del empleado.')
+        from .policy import validate_dates
+        validate_dates(employee, start, end)
+        validate_overlap(employee, start, end)
+        balance = summary(employee, source_for(employee.pk), start.year)
+        if days > balance['available_to_request']:
+            raise ValidationError('El empleado no tiene saldo disponible suficiente para ese período.')
+        now = timezone.now()
+        item = SolicitudLicencia.objects.create(empleado=employee, tipo_licencia=request_type(), fecha_desde=start, fecha_hasta=end,
+            cantidad_dias=days, motivo=payload.validated_data.get('reason'), estado='Aprobada', estado_supervisor='No requerido',
+            aprobado_por=request.user.pk, fecha_resolucion=now, creado_en=now)
+        from tramites.vacations import capture
+        capture(item, calculation=plan, registration={'mode': 'manual', 'registered_by': request.user.pk})
+        record(request, 'vacaciones', 'registro_manual', item.pk, 201)
+        # Aviso al empleado, nunca una tarea de aprobación al supervisor.
+        _notify(Usuario.objects.filter(activo=True, empleado_id=employee.pk), 'Vacaciones registradas por RRHH',
+            f'RRHH registró tus vacaciones del {start:%d/%m/%Y} al {end:%d/%m/%Y}. Regreso: {date.fromisoformat(plan["return_date"]):%d/%m/%Y}.', item.pk, 'license')
+    return Response(SolicitudLicenciaSerializer(item, context={'request': request}).data, status=201)
+
+
 @contextmanager
 def vacation_attachment(request):
     upload=request.FILES.get('attachment')
@@ -199,7 +267,12 @@ def solicitudes(request):
             if not management:
                 raise PermissionDenied()
             requests = requests.filter(empleado_id=query_int(request,'employee_id',0,1,2147483647))
-        return Response(SolicitudLicenciaSerializer(requests,many=True,context={'request':request}).data)
+        requests = list(requests)
+        from tramites.models import ConstanciaVacaciones
+        snapshots = {}
+        for row in ConstanciaVacaciones.objects.filter(licencia_id__in=[item.pk for item in requests]).order_by('licencia_id', '-pk'):
+            snapshots.setdefault(row.licencia_id, row.datos)
+        return Response(SolicitudLicenciaSerializer(requests,many=True,context={'request':request, 'vacation_snapshots': {item.pk: snapshots.get(item.pk, {}) for item in requests}}).data)
     return create_vacation(request)
 
 
@@ -211,16 +284,14 @@ def create_vacation(request,leave_type=None):
         raise ValidationError('RRHH debe vincular tu cuenta con tu ficha de empleado antes de solicitar vacaciones.')
     payload=VacationInput(data=request.data)
     payload.is_valid(raise_exception=True)
-    start,end=payload.validated_data['date_from'],payload.validated_data['date_to']
-    if end<start or start.year!=end.year or (end-start).days>=365:
-        raise ValidationError('Seleccioná un período válido dentro del mismo año.')
-    days=Decimal((end-start).days+1)
+    plan=vacation_plan(payload.validated_data['date_from'],payload.validated_data['date_to'])
+    start,end=date.fromisoformat(plan['date_from']),date.fromisoformat(plan['date_to'])
+    days=Decimal(plan['days']).quantize(Decimal('0.01'))
     with vacation_attachment(request) as attachment_path, transaction.atomic():
         employee=get_object_or_404(EmpleadoLegacy.objects.select_for_update(),pk=request.user.empleado_id)
         from .policy import validate_dates
         validate_dates(employee,start,end)
-        if vacation_requests().filter(empleado_id=employee.pk,estado__in=['Pendiente','Aprobada'],fecha_desde__lte=end,fecha_hasta__gte=start).exists():
-            raise ValidationError('Ya tenés una solicitud pendiente o aprobada que se superpone con esas fechas.')
+        validate_overlap(employee,start,end)
         balance=summary(employee,source_for(employee.pk,request.user),start.year)
         if days>balance['available_to_request']:
             raise ValidationError('No tenés saldo disponible suficiente para ese período.')
@@ -230,7 +301,7 @@ def create_vacation(request,leave_type=None):
         item=SolicitudLicencia.objects.create(empleado=employee,tipo_licencia=vacation_type,fecha_desde=start,fecha_hasta=end,
             cantidad_dias=days,motivo=payload.validated_data.get('reason'),archivo_adjunto=attachment_path,estado='Pendiente',estado_supervisor=supervisor_state,creado_en=timezone.now())
         from tramites.vacations import capture
-        capture(item)
+        capture(item, calculation=plan, registration={'mode': 'request'})
         recipients=supervisors if supervisor_state=='Pendiente' else users_with_roles(Usuario.objects.filter(activo=True),'recursos_humanos')
         _notify(recipients.exclude(pk=request.user.pk),
                 'Nueva solicitud de vacaciones' if supervisor_state=='Pendiente' else 'Vacaciones sin supervisor asignado',

@@ -18,5 +18,5 @@ if (-not (Test-Path -LiteralPath $pythonExecutable)) {
 }
 
 Set-Location -LiteralPath $legacyRoot
-Write-Host "Talca Personas estable (main) disponible en http://127.0.0.1:5000" -ForegroundColor Green
+Write-Host "Talca Capital Humano estable (main) disponible en http://127.0.0.1:5000" -ForegroundColor Green
 & $pythonExecutable app.py

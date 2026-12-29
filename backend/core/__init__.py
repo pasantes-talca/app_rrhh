@@ -1,1 +1,1 @@
-"""Servicios compartidos de Talca Personas."""
+"""Servicios compartidos de Talca Capital Humano."""

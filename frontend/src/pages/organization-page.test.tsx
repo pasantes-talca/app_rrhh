@@ -32,6 +32,7 @@ test("muestra nombres, acentos y descarga PDF", async () => {
   expect(await screen.findByText("Área sintética")).toBeInTheDocument();
   expect(screen.getByText("Persona Cuatro")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: /Descargar PDF/ })).toHaveAttribute("href", "/api/v1/organization/pdf?site=mendoza");
+  expect(screen.getByText(/una sola hoja horizontal de gran formato/)).toBeVisible();
 });
 
 test('abre el esquema por defecto y ofrece sólo tarjetas como alternativa, aunque exista un PDF de referencia',async()=>{

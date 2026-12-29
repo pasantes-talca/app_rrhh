@@ -6,8 +6,24 @@ export async function downloadNewsPdf(node: HTMLElement, title: string) {
     await image.decode();
     if (!image.naturalWidth) throw new Error('No se pudo cargar una imagen de la noticia.');
   }));
+  if (node.dataset.originalArtwork === 'true') {
+    const image = node.querySelector('img');
+    if (!image?.naturalWidth) throw new Error('Falta el JPG original.');
+    const response = await fetch(image.src, { credentials: 'same-origin' });
+    if (!response.ok) throw new Error('No se pudo descargar el JPG original.');
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+    pdf.setProperties({ title: title.slice(0, 200), subject: 'Noticia Talca', creator: 'Talca Capital Humano' });
+    const width = pdf.internal.pageSize.getWidth(), height = pdf.internal.pageSize.getHeight();
+    const scale = Math.min((width - 16) / image.naturalWidth, (height - 16) / image.naturalHeight);
+    // Embed the original JPEG stream, without rasterizing HTML or recompressing.
+    pdf.addImage(bytes, 'JPEG', (width - image.naturalWidth * scale) / 2, 8, image.naturalWidth * scale, image.naturalHeight * scale);
+    downloadBlob(pdf.output('blob'), title);
+    return;
+  }
   const canvas = await toCanvas(node, {
-    backgroundColor: '#ffffff',
+    // Freeze the displayed color; a hard-coded white override hides white text.
+    style: { backgroundColor: getComputedStyle(node).backgroundColor },
     pixelRatio: Math.min(2, 14000 / Math.max(1, node.scrollHeight)),
     cacheBust: false,
     includeQueryParams: true,
@@ -15,7 +31,7 @@ export async function downloadNewsPdf(node: HTMLElement, title: string) {
   });
   if (!canvas.width || !canvas.height) throw new Error('La noticia no tiene contenido para exportar.');
   const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
-  pdf.setProperties({ title: title.slice(0, 200), subject: 'Noticia Talca', creator: 'Talca Personas' });
+  pdf.setProperties({ title: title.slice(0, 200), subject: 'Noticia Talca', creator: 'Talca Capital Humano' });
   const pageWidth = pdf.internal.pageSize.getWidth();
   const pageHeight = pdf.internal.pageSize.getHeight();
   const margin = 8;
@@ -41,8 +57,12 @@ export async function downloadNewsPdf(node: HTMLElement, title: string) {
       slice.width = slice.height = 0;
     }
   }
+  downloadBlob(pdf.output('blob'), title);
+}
+
+function downloadBlob(blob: Blob, title: string) {
   const filename = title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80) || 'noticia';
-  const url = URL.createObjectURL(pdf.output('blob'));
+  const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
   anchor.download = `talca-${filename}.pdf`;

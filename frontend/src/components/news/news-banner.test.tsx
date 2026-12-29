@@ -9,6 +9,13 @@ afterEach(cleanup);
 const base: NewsItem = { id: 73, title: 'Noticia de prueba', content: 'Mensaje para el equipo', has_image: false, visible_to_all: true, is_important_date: false, important_date: null, company_id: null, sector_id: null, published_at: '2026-12-24T12:00:00Z' };
 const show = (item: NewsItem) => render(<MemoryRouter><div className="original-dashboard"><NewsBanner item={item}/></div></MemoryRouter>);
 
+test('las noticias fijas muestran el JPG guardado completo sin decoraciones ni logotipo agregado', () => {
+  show({ ...base, has_image: true, design: { template: 'efemeride', data: { palette: 'azul', occasion: 'trabajador', fixed_artwork: true } } });
+  expect(screen.getByRole('img')).toHaveAttribute('src', '/api/v1/news/73/image');
+  expect(screen.getByRole('link')).toHaveClass('news-banner-fixed');
+  expect(document.querySelector('.news-banner-logo, .news-poster-art, .news-banner-message')).not.toBeInTheDocument();
+});
+
 test.each(newsTemplates.map(item => item.id))('Inicio presenta %s en un banner y enlaza al registro correcto', template => {
   show({ ...base, design: newNewsDesign(template) });
   const link = screen.getByRole('link', { name: 'Leer noticia: Noticia de prueba' });
@@ -51,4 +58,12 @@ test('noticias anteriores sin diseño usan un comunicado y no revelan rutas de g
   show({ ...base, has_image: true });
   expect(screen.getByRole('link')).toHaveClass('news-banner--comunicado');
   expect(document.querySelector('.news-banner-photo')).toHaveAttribute('src', '/api/v1/news/73/image');
+});
+
+test('Inicio conserva literal el contenido de referencia, sin cortar la cadena ni agregar frases al nacimiento', () => {
+  const content = 'Le damos la bienvenida a la familia Talca.\n\nTexto original sin reformular. '.repeat(8);
+  show({ ...base, content, design: { template: 'nacimiento', data: { reference: true, palette: 'celeste', collaborator: 'Persona', event_date: '2026-12-28' } } });
+  expect(document.querySelector('.news-banner-message')?.textContent).toBe(content);
+  expect(screen.queryByText(/Una alegría que compartimos con/)).not.toBeInTheDocument();
+  expect(screen.getByText('Nació el 28/12')).toBeVisible();
 });

@@ -25,6 +25,7 @@ test('descarga sólo el diseño en PDF, sanea el nombre y libera el archivo temp
   const { node, click, url, revoke } = setup();
   await downloadNewsPdf(node, '../¡Feliz día!');
   expect(mock.canvas).toHaveBeenCalledWith(node, expect.objectContaining({ includeQueryParams: true, fetchRequestInit: { credentials: 'same-origin' } }));
+  expect(mock.canvas.mock.calls[0]?.[1]).not.toHaveProperty('backgroundColor');
   expect(mock.addImage).toHaveBeenCalledTimes(1);
   expect(mock.addPage).not.toHaveBeenCalled();
   expect(url).toHaveBeenCalledWith(expect.any(Blob));
@@ -50,4 +51,24 @@ test('no descarga un PDF vacío ni omite silenciosamente una imagen que falló',
   await expect(downloadNewsPdf(node, 'Noticia')).rejects.toThrow('No cargó');
   expect(mock.canvas).not.toHaveBeenCalled();
   expect(click).not.toHaveBeenCalled();
+});
+
+test('el PDF de una pieza fija incrusta los bytes JPEG originales sin pasar por canvas', async () => {
+  const { node, click } = setup();
+  node.dataset.originalArtwork = 'true';
+  const image = document.createElement('img');
+  image.src = '/api/v1/news/artworks/trabajador';
+  image.decode = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperties(image, { naturalWidth: { value: 900 }, naturalHeight: { value: 1600 } });
+  node.appendChild(image);
+  const bytes = new Uint8Array([255, 216, 255, 217]);
+  const fetch = vi.fn().mockResolvedValue({ ok: true, arrayBuffer: () => Promise.resolve(bytes.buffer) });
+  vi.stubGlobal('fetch', fetch);
+  await downloadNewsPdf(node, 'Día del Trabajador');
+  expect(fetch).toHaveBeenCalledWith(image.src, { credentials: 'same-origin' });
+  expect(mock.canvas).not.toHaveBeenCalled();
+  expect(mock.addImage.mock.calls[0]?.[0]).toEqual(bytes);
+  expect(mock.addImage.mock.calls[0]?.[1]).toBe('JPEG');
+  expect(mock.addPage).not.toHaveBeenCalled();
+  expect(click).toHaveBeenCalled();
 });

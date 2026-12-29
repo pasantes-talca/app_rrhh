@@ -16,6 +16,9 @@ from . import inbox
 
 def _visible(user):
     rows = Notificacion.objects.filter(usuario_id=user.id)
+    from empleados.notifications import EMPLOYEE_NOTICE, HR_NOTICE, hr_notice_scope
+    rows = rows.exclude(Q(tipo=HR_NOTICE) & (~Q(referencia_id__in=hr_notice_scope(user).values('pk')) | Q(referencia_id=None)))
+    rows = rows.exclude(Q(tipo=EMPLOYEE_NOTICE) & ~Q(referencia_id=user.empleado_id))
     from noticias.views import _visible as visible_news
     # Una exclusión o finalización también retira el texto del aviso anterior.
     rows = rows.exclude(Q(referencia_tipo='noticia') & ~Q(referencia_id__in=visible_news(user).values('pk')))

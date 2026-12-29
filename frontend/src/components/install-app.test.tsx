@@ -59,7 +59,7 @@ test('minimizar conserva un acceso y no insiste en la siguiente visita de la ses
   unmount();
   render(<InstallApp/>);
   expect(screen.getByRole('button', {name: 'Instalar aplicación'})).toBeVisible();
-  expect(screen.queryByText('Talca Personas en tu celular')).not.toBeInTheDocument();
+  expect(screen.queryByText('Talca Capital Humano en tu celular')).not.toBeInTheDocument();
 });
 
 test('ya instalada o ejecutándose como app no vuelve a ofrecer instalación', () => {

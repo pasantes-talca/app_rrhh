@@ -9,7 +9,7 @@ from rest_framework.decorators import api_view
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
-from core.files import private_file, save_image
+from core.files import private_file
 from licencias.models import EmpleadoLegacy
 from notificaciones.models import Notificacion
 from usuarios.models import Usuario
@@ -20,6 +20,22 @@ from core.personnel_policy import can_publish_news
 
 def _management(user):
     return has_role(user, "administrador", "recursos_humanos")
+
+
+@api_view(['GET'])
+def original_artwork(request, occasion):
+    from django.http import HttpResponse
+    from rest_framework.exceptions import ValidationError, NotFound
+    from .artworks import original
+    if not can_publish_news(request.user):
+        raise PermissionDenied()
+    try:
+        response = HttpResponse(original(occasion), content_type='image/jpeg')
+    except ValidationError as error:
+        raise NotFound('El JPG original todavía no está disponible.') from error
+    response['Cache-Control'] = 'private, no-store'
+    response['X-Content-Type-Options'] = 'nosniff'
+    return response
 
 
 def _require_management(user):
@@ -90,7 +106,10 @@ def _save(request, instance=None):
     design = validate_design(request, instance)
     serializer = NoticiaSerializer(instance, data=request.data)
     serializer.is_valid(raise_exception=True)
-    image_path = save_image(request.FILES["image"]) if "image" in request.FILES else None
+    from .artworks import save_for_news
+    from .design import unpack
+    effective_design = design if design is not None else unpack(instance.contenido)[1] if instance else None
+    image_path = save_for_news(effective_design, instance, request.FILES.get('image'))
     try:
         with transaction.atomic():
             extra = {"estado": "Publicada", "publicado_por": request.user.pk}
@@ -101,6 +120,10 @@ def _save(request, instance=None):
                              empresa_id=None, sector_id=None)
             if image_path:
                 extra["imagen"] = image_path
+            elif instance and design is not None:
+                from .artworks import is_fixed
+                if is_fixed(unpack(instance.contenido)[1]) and not is_fixed(design):
+                    extra['imagen'] = None
             extra['contenido'] = pack_content(serializer.validated_data['contenido'], design, instance)
             item = serializer.save(**extra)
             save_publication(item, publication)

@@ -31,7 +31,7 @@ def _values(employee):
 
 
 def _version(employee):
-    value = {'values': _values(employee), 'supervisor': employee.supervisor_id, 'estado': employee.estado}
+    value = {'values': _values(employee), 'supervisor': employee.supervisor_id, 'estado': employee.estado, 'updated': employee.actualizado_en}
     return hashlib.sha256(json.dumps(value, cls=DjangoJSONEncoder, sort_keys=True).encode()).hexdigest()
 
 
@@ -53,7 +53,9 @@ def _view(request, employee):
     catalogs['supervisors'] = [{'id': pk, 'name': name} for pk, name in candidates.order_by('nombre_apellido', 'pk').values_list('pk', 'nombre_apellido')]
     catalogs['employee_fields'] = EXTRA_FIELDS
     supervisor = people.filter(pk=employee.supervisor_id).values_list('nombre_apellido', flat=True).first() if employee.supervisor_id else None
-    has_account = Usuario.objects.filter(empleado_id=employee.supervisor_id, activo=True).exists() if employee.supervisor_id else False
+    from licencias.supervision import supervisor_users
+    from .employment import employment_state, employment_metadata
+    has_account = supervisor_users(employee.pk).exists()
     shared = []
     if employee.supervisor_id is None:
         from licencias.supervision import supervisor_users
@@ -62,7 +64,7 @@ def _view(request, employee):
         has_account = bool(shared)
     return {'id': employee.pk, 'values': _values(employee), 'version': _version(employee), 'can_edit': editable,
             'catalogs': catalogs, 'supervisor_id': employee.supervisor_id, 'supervisor_name': supervisor,
-            'supervisor_has_account': has_account, 'shared_supervisors': shared, 'estado': employee.estado}
+            'supervisor_has_account': has_account, 'shared_supervisors': shared, 'estado': employment_state(employee.estado), **employment_metadata(employee)}
 
 
 class EditInput(serializers.Serializer):

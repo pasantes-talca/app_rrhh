@@ -1,0 +1,76 @@
+import {expect,test} from '@playwright/test';
+
+test('RRHH carga vacaciones manualmente y ve el regreso calculado con Año Nuevo en celular',async({page})=>{
+  await page.setViewportSize({width:390,height:900});
+  await page.goto('/login');
+  await page.getByLabel('Usuario',{exact:true}).fill('synthetic-hr');
+  await page.getByLabel('Contraseña',{exact:true}).fill('Synthetic!2026');
+  await page.getByRole('button',{name:'Ingresar',exact:true}).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.goto('/vacaciones?vista=gestion&year=2027&month=1');
+  await page.getByRole('button',{name:'Registrar vacaciones',exact:true}).click();
+  const form=page.getByRole('article',{name:'Registro manual de vacaciones'});
+  await form.getByRole('combobox',{name:'Empleado para registrar vacaciones'}).selectOption({label:'Persona Sintética · SYNTHETIC-1'});
+  await form.getByLabel('Desde',{exact:true}).fill('2027-01-01');
+  await form.getByLabel('Hasta (sin adicionar feriados)',{exact:true}).fill('2027-01-03');
+  const plan=form.getByRole('region',{name:'Cálculo del período de vacaciones'});
+  await expect(plan.getByText('04/01/2027',{exact:true})).toBeVisible();
+  await expect(plan.getByText('05/01/2027',{exact:true})).toBeVisible();
+  await expect(plan).toContainText('1 feriados inamovibles adicionados');
+  await form.getByLabel('Observación (opcional)',{exact:true}).fill('Registro sintético de prueba');
+  const responsePromise=page.waitForResponse(response=>response.url().endsWith('/api/v1/vacations/manual')&&response.request().method()==='POST');
+  await form.getByRole('button',{name:'Guardar vacaciones',exact:true}).click();
+  const response=await responsePromise;
+  expect(response.status(),await response.text()).toBe(201);
+  const body=await response.json() as {status:string;supervisor_status:string;days:string;date_to:string;vacation_details:{calculation:{return_date:string}}};
+  expect(body.status).toBe('Aprobada');
+  expect(body.supervisor_status).toBe('No requerido');
+  expect(body.days).toBe('3.00');
+  expect(body.date_to).toBe('2027-01-04');
+  expect(body.vacation_details.calculation.return_date).toBe('2027-01-05');
+  await expect(page.getByText('Vacaciones registradas y aprobadas por RRHH, sin intervención del supervisor.')).toBeVisible();
+  await expect(page.getByText('Registro manual RRHH',{exact:true})).toBeVisible();
+  await expect(page.getByText('Regreso: 05/01/2027 · 1 feriados adicionados',{exact:true})).toBeVisible();
+  await page.reload();
+  await expect(page.getByText('Registro manual RRHH',{exact:true})).toBeVisible();
+  await page.screenshot({path:'test-results/vacations-manual-mobile.png',fullPage:true});
+});
+
+test('la solicitud personal mantiene su supervisión y adiciona también los feriados de la extensión',async({page})=>{
+  await page.goto('/login');
+  await page.getByLabel('Usuario',{exact:true}).fill('synthetic');
+  await page.getByLabel('Contraseña',{exact:true}).fill('Synthetic!2026');
+  await page.getByRole('button',{name:'Ingresar',exact:true}).click();
+  await expect(page).toHaveURL(/\/$/);
+  const example=await page.request.get('/api/v1/vacations/preview?date_from=2026-12-28&date_to=2027-01-05');
+  expect(example.status()).toBe(200);
+  expect((await example.json() as {return_date:string}).return_date).toBe('2027-01-07');
+  await page.goto('/vacaciones');
+  await expect(page.getByRole('button',{name:'Registrar vacaciones',exact:true})).toHaveCount(0);
+  await page.getByRole('button',{name:'Solicitar mis vacaciones',exact:true}).click();
+  await page.getByLabel('Desde',{exact:true}).fill('2027-03-23');
+  await page.getByLabel('Hasta',{exact:true}).fill('2027-03-25');
+  const plan=page.getByRole('region',{name:'Cálculo del período de vacaciones'});
+  await expect(plan.getByText('27/03/2027',{exact:true})).toBeVisible();
+  await expect(plan.getByText('28/03/2027',{exact:true})).toBeVisible();
+  const responsePromise=page.waitForResponse(response=>response.url().endsWith('/api/v1/vacations/requests')&&response.request().method()==='POST');
+  await page.getByRole('button',{name:'Enviar solicitud',exact:true}).click();
+  const response=await responsePromise;
+  expect(response.status(),await response.text()).toBe(201);
+  const body=await response.json() as {status:string;supervisor_status:string;days:string;date_to:string};
+  expect(body).toMatchObject({status:'Pendiente',supervisor_status:'Pendiente',days:'3.00',date_to:'2027-03-27'});
+});
+
+test('Gerencia no obtiene la carga manual aunque tenga permiso de crear vacaciones',async({page})=>{
+  await page.goto('/login');
+  await page.getByLabel('Usuario',{exact:true}).fill('synthetic-manager');
+  await page.getByLabel('Contraseña',{exact:true}).fill('Synthetic!2026');
+  await page.getByRole('button',{name:'Ingresar',exact:true}).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.goto('/vacaciones?vista=gestion');
+  await expect(page.getByRole('heading',{name:'Gestión de vacaciones'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Registrar vacaciones',exact:true})).toHaveCount(0);
+  const csrf=await (await page.request.get('/api/v1/auth/csrf')).json() as {csrf_token:string};
+  const response=await page.request.post('/api/v1/vacations/manual',{data:{employee_id:1,date_from:'2027-01-10',date_to:'2027-01-12'},headers:{'X-CSRF-Token':csrf.csrf_token,Origin:'http://localhost:4173'}});
+  expect(response.status()).toBe(403);
+});

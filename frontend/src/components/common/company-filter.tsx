@@ -66,7 +66,7 @@ export function CompanyFilter({roster,compact=false}:Props={}) {
     <div className="company-filter-row">{!compact&&<span className="company-filter-caption"><span className="company-filter-symbol"><Building2 size={18}/></span><span><strong>Empresa de los empleados</strong><small>Personalizá la información que querés ver</small></span></span>}
       <div className="company-filter-controls"><details ref={dropdown} className="company-multiselect" onToggle={event => { if (!event.currentTarget.open) setCompanySearch(''); }}>
         <summary aria-label="Filtrar por empresas" title={title}>
-          <SlidersHorizontal size={16}/><span className="company-filter-value">{query.isLoading ? "Cargando empresas…" : shortTitle}</span>
+          <SlidersHorizontal size={16}/><span className="company-filter-value">{compact&&<small className="roster-filter-label">Empresa</small>}{query.isLoading ? "Cargando empresas…" : shortTitle}</span>
           {selected.length > 0 && <span className="company-filter-count" aria-hidden="true">{selected.length}</span>}
           {change.isPending ? <LoaderCircle size={16} className="company-filter-spinner"/> : <ChevronDown size={16} className="company-filter-chevron"/>}
         </summary>
@@ -89,7 +89,7 @@ export function CompanyFilter({roster,compact=false}:Props={}) {
         </div>
       </details>
       <details ref={regionDropdown} className="company-multiselect region-multiselect" onToggle={event => { if (!event.currentTarget.open) setPlazaSearch(''); }}>
-        <summary aria-label="Filtrar por plazas"><MapPin size={16}/><span className="company-filter-value">{selectedPlazas.length === 0 ? "Todas las plazas" : plazas.filter(plaza => selectedPlazas.includes(plaza.value)).map(plaza => plaza.label).join(", ")}</span><ChevronDown size={16}/></summary>
+        <summary aria-label="Filtrar por plazas"><MapPin size={16}/><span className="company-filter-value">{compact&&<small className="roster-filter-label">Plaza</small>}{selectedPlazas.length === 0 ? "Todas las plazas" : plazas.filter(plaza => selectedPlazas.includes(plaza.value)).map(plaza => plaza.label).join(", ")}</span><ChevronDown size={16}/></summary>
         <div className="company-multiselect-menu" role="group" aria-label="Plazas de los empleados">
           <header className="company-multiselect-heading"><strong>Filtrar por plaza</strong><span>Elegí una o varias plazas laborales registradas en las fichas.</span></header>
           <label className="company-multiselect-search"><Search size={16} aria-hidden="true"/><input type="search" aria-label="Buscar plazas" placeholder="Buscar plaza…" value={plazaSearch} onChange={event => { setPlazaSearch(event.target.value); }}/></label>

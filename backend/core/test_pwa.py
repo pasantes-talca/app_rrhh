@@ -19,6 +19,7 @@ class AppInstallationTests(SimpleTestCase):
         self.addCleanup(_icon.cache_clear)
         self.public = settings.BASE_DIR.parent / 'frontend' / 'public'
         (self.root / 'manifest.webmanifest').write_bytes((self.public / 'manifest.webmanifest').read_bytes())
+        (self.root / 'favicon-capital-humano.png').write_bytes((self.public / 'favicon-capital-humano.png').read_bytes())
         Image.new('RGBA', (600, 300), '#ed1c24').save(self.root / 'logo-talca.png')
 
     def test_manifest_and_icons_are_public_without_authentication_or_database(self):
@@ -28,7 +29,8 @@ class AppInstallationTests(SimpleTestCase):
         self.assertEqual(response['Cache-Control'], 'no-cache')
         manifest = json.loads(b''.join(response.streaming_content))
         response.close()
-        self.assertEqual(manifest['name'], 'Talca Personas')
+        self.assertEqual(manifest['name'], 'Talca Capital Humano')
+        self.assertEqual(manifest['short_name'], 'Talca Capital Humano')
         self.assertEqual(manifest['id'], '/')
         self.assertEqual(manifest['scope'], '/')
         self.assertEqual(manifest['start_url'], '/')
@@ -58,6 +60,24 @@ class AppInstallationTests(SimpleTestCase):
         self.assertIn('rel="apple-touch-icon"', html)
         self.assertIn('/api/v1/app-icons/180.png', html)
         self.assertIn('apple-mobile-web-app-capable', html)
+        self.assertIn('<title>Talca Capital Humano</title>', html)
+        self.assertIn('name="apple-mobile-web-app-title" content="Talca Capital Humano"', html)
+
+    def test_favicon_serves_original_png_publicly_without_replacing_logo(self):
+        source = (self.public / 'favicon-capital-humano.png').read_bytes()
+        logo_before = (self.root / 'logo-talca.png').read_bytes()
+        html = (settings.BASE_DIR.parent / 'frontend' / 'index.html').read_text(encoding='utf-8')
+        self.assertIn('rel="icon" type="image/png" sizes="any" href="/favicon-capital-humano.png"', html)
+        response = self.client.get('/favicon-capital-humano.png')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response['Content-Type'], 'image/png')
+        self.assertEqual(b''.join(response.streaming_content), source)
+        response.close()
+        original = Image.open(BytesIO(source))
+        self.assertEqual(original.format, 'PNG')
+        self.assertEqual(original.mode, 'RGBA')
+        self.assertEqual(original.width, original.height)
+        self.assertEqual((self.root / 'logo-talca.png').read_bytes(), logo_before)
 
     def test_icon_generation_does_not_touch_source_and_missing_logo_is_404(self):
         before = (self.root / 'logo-talca.png').read_bytes()

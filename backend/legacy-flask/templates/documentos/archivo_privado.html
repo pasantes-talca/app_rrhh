@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Archivo privado de RR. HH. · Talca Personas{% endblock %}
+{% block title %}Archivo privado de RR. HH. · Talca Capital Humano{% endblock %}
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 page-heading"><div><span class="eyebrow">ACCESO RESTRINGIDO</span><h1>Archivo privado de RR. HH.</h1><p>Información interna y confidencial que nunca es visible para empleados.</p></div><div class="d-flex gap-2"><a href="{{ url_for('documentos.recibidos') }}" class="btn btn-outline-secondary"><i class="bi bi-people me-2"></i>Legajos</a><a href="{{ url_for('documentos.subir') }}" class="btn btn-primary"><i class="bi bi-lock me-2"></i>Agregar archivo privado</a></div></div>
 <div class="private-archive-warning mb-4"><i class="bi bi-shield-lock-fill"></i><div><strong>Uso exclusivo de Recursos Humanos</strong><span>Incluye documentos generales y documentos relacionados con empleados que están marcados como “Solo RR. HH.”.</span></div></div>

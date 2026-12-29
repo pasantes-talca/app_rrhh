@@ -1,2 +1,2 @@
-"""Pruebas de caracterización de Talca Personas."""
+"""Pruebas de caracterización de Talca Capital Humano."""
 

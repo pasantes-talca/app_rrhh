@@ -1,26 +1,143 @@
-# Talca Personas
+# Talca Capital Humano
 
 Sistema interno de Recursos Humanos de TALCA.
+
+## Sectores según organigramas — 29/12/2026
+
+Primero se aplicaron 108 actualizaciones por área completa sobre `rrhh.empleados`.
+Tras la aclaración de RRHH, se aplicaron **35 correcciones** para conservar los
+**sectores específicos**, sin sumar estas cifras como si fueran personas distintas.
+La comprobación posterior encuentra **115 fichas coincidentes y cero correcciones
+inequívocas pendientes** bajo las decisiones revisadas.
+
+Se mantienen Soplado separado de Producción, Almacén separado de Supply Chain y
+Expedición separada del área logística general, entre otras ramas explícitas. Los
+responsables y subordinados de una rama comparten su sector; los cargos no crean
+sectores automáticamente. Las reglas son específicas de cada área: el auxiliar de
+Sistemas con tareas de facturación sigue en Sistemas. Compras y Facturación se
+incorporaron como sectores propios por figurar como ramas concretas. No se borran
+sectores generales existentes ni se alteran las asignaciones de personas ajenas al
+organigrama. Se actualizan juntos `sector_id`, `sector` y `actualizado_en`;
+supervisores, estados, plazas, usuarios y la réplica Trilay no se modifican.
+No se crearon tablas ni migraciones.
+
+La asignación es puntual, **no una sincronización automática al iniciar ni al
+editar el organigrama**. El comando `assign_organization_sectors` prepara por
+defecto un informe JSON en `PRIVATE_UPLOAD_ROOT/organization-sector-plans/`;
+no actualiza datos. `--apply NOMBRE --confirm SHA256` requiere el hash del plan
+revisado y `--create-missing` explícito si hay que crear sectores. Relee y verifica
+las fichas, el catálogo y ambas versiones antes de aplicar; un cambio concurrente
+invalida el plan. Guarda un respaldo privado previo y una auditoría por ficha,
+todo dentro de una transacción. Los informes y respaldos están fuera de Git y no
+tienen una ruta pública. No editar la réplica para corregir el sector del portal.
+
+Los nombres se cruzan por palabras completas, admitiendo tildes, orden y nombres
+adicionales, sin aproximaciones generales. Las coincidencias con homónimos
+inactivos y los IDs ya verificados del padrón de operarios permiten desambiguar
+sin crear fichas. Si una persona aparece en distintas áreas, no se escoge una
+por su cuenta: `--resolutions` admite decisiones explícitas ID → área de origen,
+o se puede repetir `--resolve ID=AREA`. `--defer ID` deja una ficha expresamente
+pendiente, aunque se pudiera deducir un sector por otra regla. La política por
+defecto es `--sector-level specific`; el agrupamiento `area` sólo se conserva
+como opción explícita. El nivel, las resoluciones y los pendientes forman parte
+del plan protegido por hash y no se cambian al aplicarlo.
+
+Por indicación expresa, **Hugo Portal y Felipe Olivares quedaron en Distribución**.
+Pendientes, sin modificar: Miguel Barbero, Manuel Castillo, Damián Díaz, Jorge
+Guillén y Patricia Nicastro. Celeste Rosales y Julieta Aparicio no tienen coincidencia en las fichas
+maestras; no se dieron de alta. Por indicación explícita posterior, Sol Alonso
+quedó en **Presidencia** e Ignacio Díaz en **Gerencia**, con respaldo privado y
+auditoría; sus cargos, supervisores, estados y permisos no cambiaron. Estas dos
+asignaciones son manuales: no se deducen de su posición por encima de las áreas.
+Las personas no nominadas
+en ninguno de los dos organigramas permanecen sin cambios.
+
+## Noticias: selección automática de JPG fijos — 29/12/2026
+
+Las nuevas noticias de **Trabajador, Revolución de Mayo, Niñez, Madre, Navidad,
+Independencia, Trabajador de Aguas Gaseosas, Padre, San Martín, Bandera y Mujer**
+usan automáticamente su JPG original al elegir la ocasión. En esos once casos
+no se ofrecen título, mensaje, paleta ni imagen adjunta: no se recompone el diseño
+con HTML/CSS ni se agrega texto o logotipo sobre el JPG. Los campos de audiencia,
+fecha/hora y confirmación de lectura siguen disponibles.
+
+**Pendiente de archivos:** los JPG adjuntados en el chat no están en las rutas
+locales proporcionadas. No se incluyeron recreaciones ni sustitutos. Incorporar
+una sola vez los originales en `backend/noticias/originales/`, con los nombres del
+[catálogo de imágenes fijas](backend/noticias/originales/LEEME.md). Luego basta con
+seleccionar la ocasión; no se adjunta un archivo en cada publicación. Si falta o
+es inválido, el editor avisa y bloquea publicación/PDF; el servidor también lo
+valida. El servidor efímero de Playwright usa fixtures sintéticos en su carpeta
+temporal, nunca en el catálogo real.
+
+La noticia completa muestra únicamente la imagen, con el texto transcrito como
+alternativa accesible. Inicio la contiene entera en su tarjeta horizontal, sin
+recortarla. El PDF incrusta los bytes JPEG originales en una sola página, sin
+canvas ni recompresión. Cada publicación guarda su propia copia privada: cambiar
+el catálogo no altera publicaciones anteriores. Las rutas conservan permisos,
+audiencia y programación. `fixed_artwork` se guarda en el JSON existente, sin
+tablas ni migraciones nuevas. Actualizar backend y frontend juntos.
+
+Las publicaciones históricas sin `fixed_artwork` no se convierten al abrirlas.
+Elegir explícitamente una de estas ocasiones aplica el JPG al borrador. Las
+descripciones HTML/CSS de la sección siguiente corresponden a los diseños
+editables y a las publicaciones históricas, no a las nuevas piezas fijas.
 
 ## Noticias: formatos editables de Talca — 24/12/2026
 
 Desde **Noticias → Publicar noticia**, las cuentas autorizadas pueden elegir
 comunicado, nuevo ingreso, nacimiento, cumpleaños del mes, jubilación,
-aniversario, evento/invitación, fecha especial, valores o afiche ya diseñado.
+aniversario, evento/invitación, pausas activas, fecha especial, valores o afiche ya diseñado.
 El editor muestra una vista previa y ofrece los campos correspondientes, colores
 y una imagen opcional. Los afiches completos se muestran sin recortarlos.
 No se publican los ejemplos enviados por RRHH ni se modifican fichas personales.
 
-Al crear una noticia, **Elegir formato automáticamente** está activado: el título
-y el mensaje se comparan con reglas locales en español, sin IA externa ni envío
-de información a terceros. La vista previa se adapta al tipo detectado; las
-coincidencias ambiguas se avisan y se mantienen como comunicado hasta elegir.
-Las tarjetas permiten corregir el resultado y pasan a modo manual. Las noticias
-guardadas se abren en modo manual para no alterar su diseño al corregir texto.
-Si el texto de una noticia guardada coincide con otro diseño, aparece
-**Aplicar formato: …**, sin cambiarlo hasta que RRHH lo confirme. La vista previa
-indica el formato efectivamente aplicado. Títulos genéricos como «prueba 3»
-usan un comunicado con cabecera y colores de Talca; no se inventa un motivo.
+**Días patrios** aparece como categoría propia en Tipo de noticia. Su selector
+**Día patrio** ofrece **Día de la Independencia**, **Gral. San Martín**,
+**Día de la Bandera** y **Revolución de Mayo**, precargados
+con sus textos de referencia y símbolos argentinos. Las demás fechas especiales
+siguen en su categoría. Un día patrio guardado anteriormente se reconoce sin
+reescribirlo. La categoría es sólo de interfaz: se conserva el formato almacenado
+`efemeride` + ocasión, sin tablas ni migraciones nuevas.
+
+Ampliación del 28/12/2026: **Fecha especial** también incluye **Día del Trabajador**,
+**Día del Trabajador de Aguas Gaseosas** y **Día de la Mujer**. Cada uno carga sus
+textos literales y su composición propia (franja roja, nota con chinche o tarjeta
+clara). **Pausas activas** tiene tipo propio, fondo verde y amarillo, aviso y persona
+que coordina editables; los días, fechas y cierre se cambian en Contenido. Las fechas
+y el nombre precargados provienen del afiche de ejemplo y deben revisarse antes de
+publicar; no crean eventos ni publicaciones por sí solos. No se exige una fecha,
+hora o lugar de evento que no aparece en esa referencia. No requieren imagen adjunta.
+Todos funcionan en la vista completa, Inicio y PDF. Las fotografías de bandera y
+planta se representan con motivos SVG, no con las fotos originales; estas últimas
+no estaban disponibles en las rutas locales indicadas. Para conservar un JPG exacto
+se mantiene Afiche ya diseñado. Actualizar y reiniciar ambos servicios: las nuevas
+ocasiones y `pausas_activas` deben ser reconocidas por frontend y backend juntos.
+
+Las nuevas piezas cargan los textos transcritos de las referencias, con sus
+párrafos, destacados y cierres, no mensajes genéricos. Nacimiento permite elegir
+«¡Bienvenido!» / «¡Bienvenida!» y completar el nombre del colaborador; aniversario
+inserta los años indicados. Estos datos actualizan el texto mientras sea el original;
+un mensaje personalizado no se pisa. Título y contenido conservan saltos de línea.
+Se quitaron los rótulos de interfaz que no estaban en las piezas («Somos Talca»,
+«Capital Humano»). La pieza completa y su PDF usan el mismo componente.
+Los fondos y adornos son una recreación HTML/CSS/SVG, no una copia pixel a pixel de
+las fotos. Para publicar la imagen original sin alteraciones se usa Afiche ya diseñado.
+
+Las noticias ya guardadas conservan su texto y presentación. Al editarlas,
+«Restaurar textos y diseño de referencia» aplica explícitamente la nueva pieza al
+borrador, sin guardarlo ni publicarlo hasta confirmar. `reference` y `birth_variant`
+se guardan como campos opcionales del JSON existente; no hay migración ni tabla nueva.
+Actualizar backend y frontend juntos, recompilar y reiniciar el servidor.
+
+Al crear una noticia se elige primero **Tipo de noticia** en un desplegable. Hasta
+elegirlo no aparecen los datos ni los controles de publicación. Después se muestran
+sólo los campos correspondientes, seguidos de título, mensaje, destinatarios y
+horarios. Al editar se conserva el tipo guardado. El formato se elige únicamente
+desde **Tipo de noticia** y, para fechas especiales o valores, **Diseño de la pieza**.
+No hay una opción de detección automática ni sugerencias según el título o mensaje:
+escribir o corregir el texto nunca cambia el formato elegido. La vista previa
+indica el formato efectivamente aplicado. Comunicado usa una cabecera y colores de Talca.
 Se preservan los campos cargados al alternar tipos durante la edición. No se
 deducen nombres, fechas, destinatarios ni otros datos personales del mensaje.
 
@@ -40,9 +157,31 @@ No se vuelve a detectar el tipo ni cambian los permisos de acceso o destinatario
 La creación y edición se abren en una pantalla dedicada: todos los datos,
 destinatarios y horarios quedan a la izquierda y la vista previa en vivo a la
 derecha, visible al desplazarse. El muro no se renderiza mientras se carga la
-noticia; vuelve al cancelar, cerrar o guardar. «Cambiar formato» despliega los
-tipos alternativos sin ocupar espacio al empezar. En celular se alterna entre
+noticia; vuelve al cancelar, cerrar o guardar. «Tipo de noticia» permite cambiar
+el formulario sin perder los datos específicos de cada borrador. En celular se alterna entre
 «Completar datos» y «Ver vista previa» sin perder los valores cargados.
+
+Desde la vista previa se alterna **Noticia completa** / **En Inicio**: la segunda
+usa el mismo componente de Inicio, a escala y sin un enlace navegable ni fecha
+de publicación inventada. En celular representa su disposición apilada.
+**Descargar PDF** guarda la versión completa que se está viendo, con fotos,
+tipografías y colores; no incluye los controles, no guarda ni publica la noticia.
+Se genera localmente en el navegador con `html-to-image` y `jsPDF`, cargadas sólo
+al descargar. Es una copia visual rasterizada en A4: las piezas comunes caben
+completas en una hoja y el contenido largo continúa en hojas adicionales.
+Las imágenes de noticias guardadas conservan su ruta privada y permisos.
+
+Se agregó **Navidad** a Fecha especial, disponible en Diseño de la pieza. Mantiene
+el azul Talca y un marco SVG de ramas, esferas, bastones y regalos inspirado en
+la referencia, tanto en la pieza completa como en Inicio y PDF. El texto sigue
+siendo editable; no se publica el saludo de ejemplo automáticamente. Esta variante
+también requiere actualizar backend y frontend juntos; no agrega tablas.
+
+La carga de fotos se ofrece sólo en **Jubilación**, como opción, y en **Afiche ya
+diseñado**, donde el archivo es necesario. Nacimiento y las demás plantillas se
+arman con sus datos, sin pedir imagen ni mostrar un espacio vacío para fotos.
+Las imágenes de noticias anteriores se conservan. Al cambiar de plantilla, una
+foto recién elegida queda en el borrador de su tipo y no se adjunta a otro anuncio.
 
 No hay tablas, columnas ni migraciones nuevas. Sólo las noticias creadas o
 editadas con plantilla guardan un documento versionado en el `contenido`
@@ -83,7 +222,8 @@ legajo, empresa/plaza, sector/puesto y estado; en celular se adapta a tarjetas.
   búsqueda, los filtros ni la página de la lista.
 - **Datos** permite editar; **Supervisor** abre directamente su asignación y
   **Estado laboral** mantiene separados los controles de acceso/baja.
-- Los botones de lápiz y supervisor de cada fila abren esas secciones directamente.
+- Las acciones de cada fila son **Ver ficha** y el lápiz de **Editar datos**.
+  La supervisión sigue dentro de la ficha, no como acción separada en el listado.
 - **Agregar empleado** abre el formulario en el mismo panel y, al guardar,
   muestra la nueva ficha, incluso si no coincide con los filtros de la lista.
 - El panel conserva la navegación por teclado, se cierra con Escape y confirma
@@ -94,6 +234,59 @@ migraciones. Se mantienen los permisos del backend y la vista personal de los
 empleados sin acceso administrativo. El acceso directo `/empleados/<id>` sigue
 disponible. Para producción, actualizar código, compilar frontend y reiniciar
 el servidor con el procedimiento habitual.
+
+Actualización 29/12/2026:
+
+- Estado laboral es un desplegable (**Todos / Activos / Inactivos**) junto a los
+  selectores de empresa y plaza; pueden combinarse y restablecerse.
+- **Descargar Excel** abre una ventana para elegir **todos los empleados
+  filtrados, de todas las páginas**, o **empleados puntuales** con selección
+  persistente al buscar/paginar. Respeta empresa, plaza, estado y alcance
+  autorizado. La búsqueda del selector no elimina personas ya marcadas.
+- Los campos se eligen por grupos; por defecto sólo identificación básica y
+  datos laborales, sin DNI/CUIL, salud, domicilio ni banco. No se exportan
+  credenciales ni se agregan columnas desconocidas automáticamente.
+- Rutas: `GET /api/v1/employees/export/options` y
+  `POST /api/v1/employees/export?filter_context=roster&...`. Exige RRHH o
+  Administración y permisos `empleados.consultar` y `empleados.exportar`.
+  XLSX privado en memoria, con trazabilidad, fechas reales y ceros iniciales
+  preservados; las cadenas que empiezan con `=` son texto, no fórmulas.
+  No requiere migraciones ni cambia las fichas.
+
+## Vacaciones: registro manual y feriados — 29/12/2026
+
+En **Vacaciones → Gestión del personal → Registrar vacaciones**, RRHH y
+Administración eligen empleado, Desde y Hasta y una observación opcional. Se
+guarda una licencia **Aprobada**, con supervisión **No requerido** y responsable
+RRHH; no se envía al supervisor. Se controla saldo disponible (incluyendo
+reservas), empleado activo, ingreso, superposiciones con solicitudes/históricos,
+restricciones del sector y alcance de empresa/plaza. Otra persona de RRHH debe
+registrar las vacaciones de quien opera; no se habilita autoaprobación.
+
+El rango ingresado define los días de saldo. Los **feriados nacionales
+inamovibles** se excluyen de su consumo y extienden el último día de goce; también
+se revisan los feriados que caen en esa extensión. Sábados y domingos cuentan;
+trasladables, turísticos, locales y días no laborables no se adicionan. Es la
+regla interna solicitada, no una afirmación sobre el régimen legal de vacaciones.
+Ejemplo: 28/12/2026–05/01/2027 = 9 días de saldo, último día 06/01 y regreso 07/01.
+Puede cruzar de año; se utiliza el saldo del año de inicio, igual que en el
+cálculo existente. Se admiten hasta 365 días, entre 2018 y 2099.
+
+Fuente: [Argentina.gob.ar/feriados](https://www.argentina.gob.ar/feriados),
+mediante su JSON público `holidays-{año}-es.json`, únicamente tipo `inamovible`.
+Se consulta con timeout y caché por año. Si falta el año (2027 aún devuelve 404
+al verificar el 29/12/2026) o falla la fuente, se aplican las fechas recurrentes
+del art. 1 de la [Ley 27.399](https://www.argentina.gob.ar/normativa/nacional/ley-27399-281835/texto),
+incluidos Carnaval y Viernes Santo por cálculo gregoriano. La vista previa
+identifica ese respaldo, sin presentarlo como calendario anual publicado.
+
+Rutas nuevas: `GET /api/v1/vacations/preview` y
+`POST /api/v1/vacations/manual`. La personal conserva su aprobación habitual;
+no se habilita un bypass para Gerencia o empleados. Fechas efectivas y cálculo
+se archivan en las constancias existentes, se muestran en solicitudes,
+calendario, PDF y Excel. **No se recalculan registros previos**, ni se modifican
+saldos importados o crean tablas/migraciones. Compilar frontend y reiniciar el
+servidor para habilitar las nuevas rutas.
 
 La ficha también muestra las relaciones de supervisión compartida ya existentes,
 en vez de anunciarlas como «Sin asignar». En Producción puede revisar cualquiera
@@ -152,6 +345,16 @@ Las verificaciones utilizan SQLite y avisos sintéticos en navegador.
 
 ## Editor visual del organigrama — 23/12/2026
 
+Actualización 29/12/2026: **Descargar PDF** conserva el esquema completo de la
+sede elegida en **una sola hoja horizontal de gran formato**, sin dividirlo por
+áreas ni convertirlo en una captura. Usa los mismos rectángulos y conectores de
+la distribución publicada, con nombres centrados, la fuente Inter local embebida
+y texto vectorial seleccionable. Las versiones iniciales de Mendoza y Salta se
+exportan a 14 puntos, sin achicarlas para encajarlas en A4. Si una revisión fuera
+vertical, se amplía el ancho de la hoja sin girar ni redistribuir sus cuadros.
+La impresión ajustada a papel A4 reduce la letra; el PDF conserva la nitidez al
+ampliar. No se cambian revisiones, empleados, permisos ni archivos originales.
+
 «Editar estructura» abre un lienzo con cuadrícula, lista de cuadros y panel de
 propiedades, sin tener que recorrer todos los formularios. Permite seleccionar,
 arrastrar, redimensionar, acercar/alejar, agregar áreas y subramas, quitar ramas y
@@ -199,7 +402,10 @@ una lectura propia cuando no son destinatarios.
 
 «Pedir que confirmen que leyeron la noticia» explica el botón Confirmar lectura
 y el seguimiento de confirmados/pendientes. No es firma digital. La programación
-permite publicar ahora o definir inicio y fin, con horario argentino (UTC−3).
+ofrece «Publicar ahora» o «Programar fecha y hora», con horario argentino (UTC−3).
+Al elegir una fecha futura, «Guardar programación» guarda la noticia y confirma
+cuándo se publicará automáticamente, sin volver a entrar ni dejar el navegador
+abierto. El servidor debe permanecer encendido. No requiere una tabla nueva.
 El fin es opcional y exclusivo: a esa hora se oculta, sin borrar el historial.
 Inicio, destacados, calendario, imágenes, confirmaciones y avisos revalidan
 audiencia y vigencia en el backend; no alcanza con ocultar una tarjeta.
@@ -915,8 +1121,9 @@ comando habitual de Waitress en **127.0.0.1:5000**.
   bloqueada para resolución hasta revisar su asignación; no salta la primera etapa.
   Se usa primero `empleados.supervisor_id`, con respaldo de relaciones explícitas
   de Trilay cuando no hay supervisor maestro. Nadie resuelve su propia solicitud.
-- Los estados laborales disponibles son Activo, Inactivo y Dado de baja (valor
-  histórico `Baja` en la BD). Inactivo y Baja bloquean acceso y cierran sesiones.
+- Los estados laborales disponibles son Activo e Inactivo. Desde el 28/12, el
+  valor histórico `Baja` se muestra como Inactivo; ambos bloquean el acceso y
+  cierran sesiones. Los nuevos egresos y reingresos requieren su fecha.
   El directorio permite filtrar estado e incluir fichas sin empresa dentro del
   alcance autorizado. La reactivación no habilita cuentas de consultoras.
 - Se marcaron **117 fichas sin empresa como Inactivo**, con respaldo completo
@@ -1245,6 +1452,24 @@ No requiere cambios de esquema ni modificar las notificaciones existentes.
 
 ### Vacaciones personales y gestión — 04/12/2026
 
+Actualización 29/12/2026: en **Vacaciones → Gestión del personal**, RRHH y
+Gerencia disponen de **Descargar Excel** (también Administración). El archivo
+`vacaciones-AAAA.xlsx` incluye **Saldos** del año seleccionado en el calendario
+e **historial completo de Solicitudes**, como en la pantalla. El selector de
+empleado filtra ambas hojas y se mantienen los filtros de empresa/plaza y el
+alcance obligatorio de cada cuenta. Requiere `vacaciones.consultar` y
+`vacaciones.exportar`; no habilita exportación a empleados ni supervisores por
+tener permisos sueltos. La sesión informa `can_export_vacations` para mostrar
+la acción sólo cuando corresponde.
+
+`GET /api/v1/vacations/export?year=AAAA&employee_id=ID` genera el XLSX en memoria,
+sin publicar archivos ni cambiar saldos. Se audita la descarga y se responde
+con `Cache-Control: private, no-store`. Los saldos se calculan en lote con la
+misma lógica que la consulta individual, sin duplicar movimientos históricos.
+Se conservan legajos con ceros iniciales y todos los textos se exportan como
+texto, sin ejecutar fórmulas. La verificación se realiza con SQLite y datos
+sintéticos; no requiere migraciones ni conexiones a la base corporativa.
+
 Actualización 16/12/2026: Licencias también separa **Mis licencias** de
 **Gestión del personal**. RRHH conserva sus solicitudes propias y puede enviarlas
 igual que cualquier empleado con ficha vinculada; no puede resolver las suyas.
@@ -1307,14 +1532,61 @@ Fue aplicado a la base configurada con respaldo previo; para otro destino,
 respaldar y aplicar antes de desplegar este código. No contiene cambios a datos
 existentes ni credenciales. Los valores personales no se incluyen en auditoría.
 
-### Baja y reactivación de empleados — 03/12/2026
+### Estado laboral, egresos y reingresos — 28/12/2026
 
 RRHH (incluido como rol adicional) y Administración pueden abrir una ficha en
-**Empleados → Estado laboral** y usar **Dar de baja** o **Dar de alta nuevamente**,
+**Nómina → Ficha → Estado laboral** y usar **Desactivar empleado** o **Registrar reingreso**,
 con confirmación. Se aplica el permiso individual `empleados.editar`, el filtro
 de empresa y el control de rol en backend. No se permite la propia baja desde
 esta acción ni afectar cuentas protegidas/administradoras. El estado también
 se muestra en el directorio; no se borran fichas, contraseñas, roles ni historial.
+
+Los únicos estados del formulario y de las nuevas escrituras son **Activo** e
+**Inactivo**. Una baja corresponde a Inactivo; no se ofrece como tercer estado.
+Las fichas históricas con `Baja` o `Dado de baja` se muestran y filtran como
+Inactivo sin una actualización masiva de datos. El endpoint admite `Baja` de
+clientes anteriores como alias y guarda Inactivo, no el valor histórico.
+
+Al elegir **Inactivo** se pide **Fecha de egreso** de
+forma obligatoria. La confirmación muestra la fecha elegida y el servidor guarda
+estado, `rrhh.empleados.fecha_egreso` y la marca de actualización en la misma
+transacción, junto con la auditoría y el cierre de sesiones. No requiere tablas,
+columnas ni migraciones nuevas. Se rechazan fechas inválidas o anteriores al
+ingreso, sin aplicar una baja parcial. La fecha se muestra al consultar la ficha
+y en el resumen de Nómina; en una ficha ya dada de baja se puede corregir
+explícitamente con **Guardar fecha de egreso**.
+
+Al volver a **Activo**, se exige **Fecha de reingreso**, posterior al último
+egreso. Se conserva `empleados.fecha_ingreso` como ingreso original. El egreso
+anterior y la nueva fecha quedan en el **Historial laboral**; `fecha_egreso` se
+limpia como egreso vigente de una ficha que ya está activa. Un egreso posterior
+se compara con el último reingreso, no solo con el ingreso original. Los
+movimientos se guardan explícitamente en `auditoria` como `movimiento_laboral`
+(solo tipo de movimiento y fechas laborales), sin otra tabla. Los respaldos y
+la retención deben conservar estos registros: contienen el historial de períodos.
+La interfaz muestra el último reingreso y el historial. No se deducen movimientos
+históricos que no estén registrados; una ficha antigua conserva su último egreso
+en el movimiento de reingreso. Crear una ficha inactiva también exige egreso.
+
+Estas fechas son datos laborales: desactivar o registrar un reingreso se aplica
+al confirmar, no programa bloqueos ni accesos para fechas futuras.
+Las pruebas de esta ampliación usan sólo SQLite y empleados sintéticos.
+
+Si se inactiva un supervisor, se avisa a cada empleado activo que queda **sin
+supervisor disponible** y a las cuentas de RRHH autorizadas para esa ficha. La
+campana y el historial de RRHH enlazan a la sección para asignar supervisor en
+Nómina. El empleado recibe un aviso personal sin datos del motivo del egreso.
+Se respetan roles adicionales, permisos individuales, alcance por empresa y
+cuentas inactivas; el alcance se vuelve a verificar al consultar los avisos.
+En supervisión compartida no se informa «sin supervisor» mientras quede otro
+disponible. Una asignación manual sigue prevaleciendo sobre el organigrama.
+No se elige un reemplazo automáticamente ni se elimina el vínculo histórico;
+RRHH reasigna explícitamente. Las solicitudes pendientes no omiten la revisión
+por la pérdida de la cuenta del supervisor. Repetir la misma baja no duplica el
+aviso; un egreso posterior a un reingreso sí constituye un evento nuevo.
+Estado, fechas, auditoría, cierre de sesiones y avisos se guardan en la misma
+transacción. Se usa el orden de bloqueo de la asignación de supervisores para
+serializar cambios simultáneos. La réplica de Trilay no se modifica.
 
 `empleados.estado = 'Baja'` bloquea a todas las cuentas vinculadas mediante
 `usuarios.empleado_id`, independientemente de su rol. El login sólo informa la

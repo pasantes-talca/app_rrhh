@@ -15,12 +15,17 @@ def catalog_context():
 
 
 class EmpleadoListaSerializer(serializers.ModelSerializer):
+    estado = serializers.SerializerMethodField()
     employee_number = serializers.CharField(source="legajo", allow_null=True)
     display_name = serializers.CharField(source="nombre_apellido")
     company = serializers.SerializerMethodField()
     sector = serializers.SerializerMethodField()
     position = serializers.SerializerMethodField()
     photo_url = serializers.SerializerMethodField()
+
+    def get_estado(self, obj):
+        from .employment import employment_state
+        return employment_state(obj.estado)
 
     def get_photo_url(self, obj):
         stored = getattr(obj, 'profile_photo_storage', None)
@@ -44,6 +49,18 @@ class EmpleadoListaSerializer(serializers.ModelSerializer):
 
 
 class EmpleadoDetalleSerializer(EmpleadoListaSerializer):
+    estado = serializers.SerializerMethodField()
+    fecha_reingreso = serializers.SerializerMethodField()
+    historial_laboral = serializers.SerializerMethodField()
+
+    def get_fecha_reingreso(self, obj):
+        from .employment import employment_metadata
+        return employment_metadata(obj)['fecha_reingreso']
+
+    def get_historial_laboral(self, obj):
+        from .employment import employment_history
+        return employment_history(obj.pk)
+
     numero_legajo = serializers.CharField(source="legajo", allow_null=True)
     numero_documento = serializers.CharField(source="dni")
     nombre_completo = serializers.CharField(source="nombre_apellido")
@@ -63,15 +80,15 @@ class EmpleadoDetalleSerializer(EmpleadoListaSerializer):
         model = EmpleadoLegacy
         fields = [
             "id", "numero_legajo", "numero_documento", "nombre", "apellido",
-            "nombre_completo", "empresa", "sector", "puesto", "fecha_ingreso",
+            "nombre_completo", "empresa", "sector", "puesto", "fecha_ingreso", "fecha_egreso",
             "correo", "telefono", "fecha_nacimiento", "sexo", "domicilio",
-            "provincia", "codigo_postal", "cuil", "licencia_conducir", "estado",
+            "provincia", "codigo_postal", "cuil", "licencia_conducir", "estado", "fecha_reingreso", "historial_laboral",
         ]
 
 
 class EmpleadoAltaSerializer(serializers.ModelSerializer):
     correo = serializers.EmailField(max_length=150, required=False, allow_null=True, allow_blank=True)
-    estado = serializers.ChoiceField(choices=["Activo", "Inactivo", "Baja"], default="Activo")
+    estado = serializers.ChoiceField(choices=["Activo", "Inactivo"], default="Activo")
 
     def get_fields(self):
         fields = super().get_fields()
@@ -86,7 +103,7 @@ class EmpleadoAltaSerializer(serializers.ModelSerializer):
         fields = ["nombre_apellido", "dni", "legajo", "cuil", "estado", "empresa_id",
                   "sector_id", "puesto_id", "supervisor_id", "jornada_id", "jornada_horas",
                   "fecha_nacimiento", "domicilio", "telefono", "correo", "provincia",
-                  "codigo_postal", "fecha_ingreso", "licencia_conducir", "genero"]
+                  "codigo_postal", "fecha_ingreso", "fecha_egreso", "licencia_conducir", "genero"]
         extra_kwargs = {"jornada_horas": {"required": False, "min_value": 0}}
 
     def to_internal_value(self, data):
@@ -99,6 +116,12 @@ class EmpleadoAltaSerializer(serializers.ModelSerializer):
         return super().to_internal_value(data)
 
     def validate(self, data):
+        if data.get('estado') == 'Inactivo' and not data.get('fecha_egreso'):
+            raise serializers.ValidationError({'fecha_egreso': 'Indicá la fecha de egreso para registrar la ficha inactiva.'})
+        if data.get('fecha_egreso') and data.get('fecha_ingreso') and data['fecha_egreso'] < data['fecha_ingreso']:
+            raise serializers.ValidationError({'fecha_egreso': 'La fecha de egreso no puede ser anterior al ingreso.'})
+        if data.get('estado') == 'Activo' and data.get('fecha_egreso'):
+            raise serializers.ValidationError({'fecha_egreso': 'Una ficha activa no puede tener un egreso vigente.'})
         for field, model in (("empresa_id", Empresa), ("sector_id", Sector),
                              ("puesto_id", Puesto), ("jornada_id", Jornada)):
             if data.get(field) is not None and not model.objects.filter(pk=data[field], activo=True).exists():
@@ -113,7 +136,7 @@ class EmpleadoEdicionSerializer(EmpleadoAltaSerializer):
     jornada_horas = serializers.DecimalField(max_digits=4, decimal_places=2, min_value=0, max_value=24, allow_null=True, required=False)
 
     class Meta(EmpleadoAltaSerializer.Meta):
-        fields = [field for field in EmpleadoAltaSerializer.Meta.fields if field not in {'estado', 'supervisor_id'}] + ['employee_data']
+        fields = [field for field in EmpleadoAltaSerializer.Meta.fields if field not in {'estado', 'supervisor_id', 'fecha_egreso'}] + ['employee_data']
 
     def to_internal_value(self, data):
         if not isinstance(data, Mapping) or set(data) - set(self.Meta.fields):

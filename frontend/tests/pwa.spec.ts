@@ -2,10 +2,35 @@ import { expect, test } from '@playwright/test';
 
 declare global { interface Window { syntheticInstallCalls: number } }
 
+for (const width of [390, 1440]) test(`marca Capital Humano cabe en el menú a ${String(width)} px`, async ({page}) => {
+  await page.setViewportSize({width, height: 900});
+  await page.goto('/login');
+  await page.getByLabel('Usuario', {exact: true}).fill('synthetic-hr');
+  await page.getByLabel('Contraseña', {exact: true}).fill('Synthetic!2026');
+  await page.getByRole('button', {name: 'Ingresar', exact: true}).click();
+  await expect(page).toHaveURL(/\/$/);
+  if (width < 992) await page.getByRole('button', {name: 'Abrir menú', exact: true}).click();
+  const brand = page.getByRole('link', {name: 'Talca Capital Humano'});
+  await expect(brand).toBeVisible();
+  await expect(brand).toContainText('Capital Humano');
+  expect(await brand.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+  await page.screenshot({path: `test-results/brand-${String(width)}.png`, animations: 'disabled'});
+});
+
 test.use({ viewport: {width: 390, height: 844}, reducedMotion: 'reduce' });
 
 test('instalación móvil usa manifiesto, iconos públicos y confirmación del usuario', async ({page}) => {
   await page.goto('/login');
+  await expect(page).toHaveTitle('Talca Capital Humano');
+  const favicon = page.locator('link[rel="icon"]');
+  await expect(favicon).toHaveAttribute('href', '/favicon-capital-humano.png');
+  const faviconResponse = await page.request.get('/favicon-capital-humano.png');
+  expect(faviconResponse.status()).toBe(200);
+  expect(faviconResponse.headers()['content-type']).toContain('image/png');
+  expect((await faviconResponse.body()).subarray(0, 8)).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+  await expect(page.locator('.talca-login-brand')).toHaveAccessibleName('Talca Capital Humano');
+  await expect(page.locator('.talca-login-brand')).toContainText('Capital Humano');
+  await expect(page.locator('.talca-login-brand')).not.toContainText('Siempre con vos');
   await expect(page.getByRole('button', {name: 'Instalar aplicación', exact: true})).toBeVisible();
   // El acceso compacto no tapa el formulario de ingreso.
   await page.getByLabel('Usuario', {exact: true}).fill('synthetic');
@@ -14,7 +39,9 @@ test('instalación móvil usa manifiesto, iconos públicos y confirmación del u
   await page.getByRole('button', {name: 'Ingresar', exact: true}).click({trial: true});
   const manifestResponse = await page.request.get('/manifest.webmanifest');
   expect(manifestResponse.ok()).toBeTruthy();
-  const manifest = await manifestResponse.json() as {display: string; start_url: string; icons: Array<{src: string}>};
+  const manifest = await manifestResponse.json() as {name: string; short_name: string; display: string; start_url: string; icons: Array<{src: string}>};
+  expect(manifest.name).toBe('Talca Capital Humano');
+  expect(manifest.short_name).toBe('Talca Capital Humano');
   expect(manifest.display).toBe('standalone');
   expect(manifest.start_url).toBe('/');
   for (const icon of manifest.icons) {
@@ -37,7 +64,7 @@ test('instalación móvil usa manifiesto, iconos públicos y confirmación del u
   });
   expect(await page.evaluate(() => window.syntheticInstallCalls)).toBe(0);
   await page.getByRole('button', {name: 'Instalar aplicación', exact: true}).click();
-  await expect(page.getByRole('complementary', {name: 'Instalar Talca Personas'})).toHaveCount(0);
+  await expect(page.getByRole('complementary', {name: 'Instalar Talca Capital Humano'})).toHaveCount(0);
   expect(await page.evaluate(() => window.syntheticInstallCalls)).toBe(1);
 });
 
@@ -50,7 +77,7 @@ test('iPhone explica Compartir y Agregar a inicio, sin desbordar ni pedir permis
     await expect(page.getByRole('heading', {name: 'Bienvenido', exact: true})).toBeVisible();
     await expect(page.locator('.talca-login-card')).toHaveCSS('opacity', '1');
     await page.getByRole('button', {name: 'Instalar aplicación', exact: true}).click();
-    const panel = page.getByRole('complementary', {name: 'Instalar Talca Personas'});
+    const panel = page.getByRole('complementary', {name: 'Instalar Talca Capital Humano'});
     await expect(panel.getByText('Compartir', {exact: true})).toBeVisible();
     await expect(panel.getByText('Agregar a pantalla de inicio', {exact: true})).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);

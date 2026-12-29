@@ -1,5 +1,7 @@
 """Calendario de solicitudes según el sector de la ficha maestra."""
 import unicodedata
+from calendar import monthrange
+from datetime import date
 
 from perfil.models import Sector
 from rest_framework.exceptions import ValidationError
@@ -22,5 +24,6 @@ def blocked_months(employee):
 def validate_dates(employee, start, end):
     months = blocked_months(employee)
     # Inclusive overlap, including a period starting before the closed months.
-    if any(start.month <= month <= end.month for month in months):
+    if any(start <= date(year, month, monthrange(year, month)[1]) and end >= date(year, month, 1)
+           for year in range(start.year, end.year + 1) for month in months):
         raise ValidationError(MESSAGE)

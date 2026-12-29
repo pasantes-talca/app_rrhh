@@ -57,6 +57,19 @@ def main():
         settings.MEDIA_ROOT = Path(folder)
         settings.LEGACY_UPLOAD_ROOT = Path(folder) / "old"
         settings.LEGACY_MEDIA_ROOT = Path(folder) / "older"
+        # Piezas de prueba inequívocas, sólo en este servidor SQLite efímero.
+        # Nunca copiar estas imágenes al catálogo real de noticias.
+        from PIL import Image, ImageDraw
+        from noticias.artworks import OCCASIONS
+        settings.NEWS_ARTWORK_ROOT = Path(folder) / 'synthetic-news-artworks'
+        settings.NEWS_ARTWORK_ROOT.mkdir()
+        for occasion in OCCASIONS:
+            artwork = Image.new('RGB', (360, 640), '#17234a')
+            drawing = ImageDraw.Draw(artwork)
+            drawing.rectangle((12, 12, 347, 627), outline='white', width=4)
+            drawing.text((25, 295), 'SYNTHETIC TEST ONLY', fill='white')
+            drawing.text((25, 320), occasion, fill='white')
+            artwork.save(settings.NEWS_ARTWORK_ROOT / f'{occasion}.jpg', format='JPEG')
         # Función de introspección equivalente para el esquema efímero de prueba.
         names = set(connection.introspection.table_names())
         connection.connection.create_function("to_regclass", 1,

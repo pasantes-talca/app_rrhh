@@ -1,17 +1,71 @@
-"""PDF vectorial: panorama y ramas por área, con cuadros y conectores reales."""
+"""PDF vectorial: esquema completo en una lámina horizontal, sin capturas de pantalla."""
+from functools import lru_cache
 from io import BytesIO
 from math import hypot
+from pathlib import Path
+from threading import Lock
 from xml.sax.saxutils import escape
 from reportlab.pdfgen.canvas import Canvas
 from reportlab.lib import colors
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.platypus import Paragraph
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
 
 RED=colors.HexColor('#d71920')
 INK=colors.HexColor('#272125')
 LINE=colors.HexColor('#a69a9d')
 PAPER=colors.HexColor('#fff8f6')
 CONNECTOR=colors.HexColor('#70686d')
+_FONT_LOCK = Lock()
+
+
+@lru_cache(maxsize=1)
+def diagram_font():
+    """La misma Inter local del portal, embebida y sin recursos de Internet."""
+    name = 'TalcaInter'
+    with _FONT_LOCK:
+        if name not in pdfmetrics.getRegisteredFontNames():
+            root = Path(__file__).resolve().parents[2]
+            path = root / 'frontend' / 'public' / 'fonts' / 'inter-latin-variable.ttf'
+            pdfmetrics.registerFont(TTFont(name, str(path)))
+    return name
+
+
+def diagram_lines(text, font, size, width):
+    """Ajuste por ancho real; también corta palabras largas como overflow-wrap:anywhere."""
+    lines = []
+    current = ''
+    for word in text.split():
+        candidate = (current + ' ' + word).strip()
+        if pdfmetrics.stringWidth(candidate, font, size) <= width:
+            current = candidate
+            continue
+        if current:
+            lines.append(current)
+            current = ''
+        for char in word:
+            if current and pdfmetrics.stringWidth(current + char, font, size) > width:
+                lines.append(current)
+                current = ''
+            current += char
+    if current:
+        lines.append(current)
+    return lines or ['']
+
+
+def diagram_text(node, font):
+    """Padding, bloques, centrado y altura de línea de org-scheme-stage-source."""
+    size = 14
+    width = max(1, node['width'] - 23)
+    while True:
+        blocks = [(diagram_lines(node['title'], font, size, width), True)] if node['title'] else []
+        blocks += [(diagram_lines(name, font, size, width), False) for name in node['members']]
+        height = sum(len(lines) * size * 1.25 for lines, _ in blocks)
+        height += max(0, len(blocks) - 1) * 2 + (2 if node['title'] else 0)
+        if height <= node['height'] - 24 or size <= 2:
+            return size, height, blocks
+        size -= .5
 
 
 def connector(canvas, points, dashed=False, arrow=True):
@@ -47,30 +101,43 @@ def connector(canvas, points, dashed=False, arrow=True):
 
 
 def source_diagram_pdf(diagram, site='Mendoza'):
-    """Una lámina vectorial con la geometría y textos de la vista publicada."""
+    """Una sola hoja horizontal de tamaño nativo: sin reducirla a A4 ni rasterizar."""
     output=BytesIO()
     height=diagram['height']
-    canvas=Canvas(output,pagesize=(diagram['width'],height),pageCompression=1)
+    # Si la revisión es vertical, ampliar la hoja en lugar de girar los nombres
+    # o comprimir las letras. Los cuadros y sus conexiones no se redistribuyen.
+    width = max(diagram['width'], height * 1.414 if diagram['width'] <= height else diagram['width'])
+    canvas=Canvas(output,pagesize=(width,height),pageCompression=1)
     canvas.setTitle('Organigrama TALCA '+site+' · '+diagram['source'])
+    canvas.setAuthor('Talca Capital Humano')
+    canvas.setSubject('Organigrama completo en una hoja horizontal de gran formato; texto vectorial ampliable.')
+    canvas.translate((width - diagram['width']) / 2, 0)
+    font = diagram_font()
     for edge in diagram['edges']:
         connector(canvas, [(x, height-y) for x,y in edge['points']],
                   dashed=edge['dashed'], arrow=edge['arrow'])
     for node in diagram['nodes']:
         x,y,w,h=node['x'],height-node['y']-node['height'],node['width'],node['height']
-        canvas.setStrokeColor(RED if node['id']==diagram['focus_id'] else LINE)
-        canvas.setFillColor(PAPER)
-        canvas.roundRect(x,y,w,h,12,fill=1,stroke=1)
-        size=14
-        while True:
-            title,title_h=paragraph(node['title'],w-28,True,size)
-            body,body_h=paragraph('\n'.join(node['members']),w-28,size=size) if node['members'] else (None,0)
-            if title_h+body_h+8<=h-16 or size<=2:
-                break
-            size-=.5
-        top=y+(h+title_h+body_h+8)/2
-        title.drawOn(canvas,x+14,top-title_h)
-        if body:
-            body.drawOn(canvas,x+14,top-title_h-8-body_h)
+        root = node['id']==diagram['focus_id']
+        canvas.setLineWidth(2 if root else 1.5)
+        canvas.setStrokeColor(colors.HexColor('#e51b23') if root else colors.HexColor('#71696b'))
+        canvas.setFillColor(colors.HexColor('#fffdfb'))
+        # El borde CSS está dentro del rectángulo, no crece hacia sus conectores.
+        inset = 1 if root else .75
+        canvas.roundRect(x+inset,y+inset,w-2*inset,h-2*inset,8,fill=1,stroke=1)
+        size, text_height, blocks = diagram_text(node, font)
+        top = y + (h + text_height) / 2
+        canvas.setFont(font, size)
+        canvas.setFillColor(colors.HexColor('#252224'))
+        canvas.setStrokeColor(colors.HexColor('#252224'))
+        for lines, bold in blocks:
+            canvas.setLineWidth(size * .025 if bold else 0)
+            for line in lines:
+                # Inter embebida + énfasis vectorial para el cargo; nombres
+                # separados y centrados como los bloques HTML de la pantalla.
+                canvas.drawCentredString(x+w/2, top-size, line, mode=2 if bold else 0)
+                top -= size * 1.25
+            top -= 4 if bold else 2
     canvas.showPage()
     canvas.save()
     output.seek(0)

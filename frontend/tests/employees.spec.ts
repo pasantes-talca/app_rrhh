@@ -82,7 +82,7 @@ test('RRHH filtra Sin empresa desde el desplegable de Nómina, sola o junto a Oe
   await page.getByRole('button',{name:'Ingresar',exact:true}).click();
   await expect(page).toHaveURL(/\/$/);
   const csrf=await (await page.request.get('/api/v1/auth/csrf')).json() as {csrf_token:string};
-  const response=await page.request.post('/api/v1/employees',{data:{nombre_apellido:'Ficha sintética sin empresa',dni:'SYNTH-UNASSIGNED',estado:'Inactivo',empresa_id:null},headers:{'X-CSRF-Token':csrf.csrf_token,'Origin':'http://localhost:4173'}});
+  const response=await page.request.post('/api/v1/employees',{data:{nombre_apellido:'Ficha sintética sin empresa',dni:'SYNTH-UNASSIGNED',estado:'Inactivo',fecha_egreso:'2026-12-28',empresa_id:null},headers:{'X-CSRF-Token':csrf.csrf_token,'Origin':'http://localhost:4173'}});
   expect(response.status(),await response.text()).toBe(201);
   await page.goto('/nomina');
   await expect(page.getByRole('link',{name:'Ficha sintética sin empresa',exact:true})).toHaveCount(0);

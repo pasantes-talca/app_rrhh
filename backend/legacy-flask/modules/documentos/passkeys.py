@@ -121,7 +121,7 @@ def register_routes(blueprint):
                 db.session.commit()
                 abort(403, description='La contraseña actual no es correcta.')
             options = generate_registration_options(
-                rp_id=rp_id, rp_name='Talca Personas',
+                rp_id=rp_id, rp_name='Talca Capital Humano',
                 user_id=hashlib.sha256(f'talca-user:{current_user.id}'.encode()).digest(),
                 user_name=current_user.usuario, challenge=challenge.challenge,
                 authenticator_selection=AuthenticatorSelectionCriteria(

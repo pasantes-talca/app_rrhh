@@ -29,10 +29,40 @@ class UsuarioSerializer(serializers.ModelSerializer):
     can_request_overtime = serializers.SerializerMethodField()
     can_review_overtime = serializers.SerializerMethodField()
     vacation_blocked_months = serializers.SerializerMethodField()
+    can_export_vacations = serializers.SerializerMethodField()
+    can_export_employees = serializers.SerializerMethodField()
+    can_register_vacations = serializers.SerializerMethodField()
 
     class Meta:
         model = Usuario
-        fields = ["id", "username", "display_name", "role", "roles", "employee_id", "employee2_id", "must_change_password", "permissions", "can_publish_news", "can_supervise", "can_request_overtime", "can_review_overtime", "vacation_blocked_months"]
+        fields = ["id", "username", "display_name", "role", "roles", "employee_id", "employee2_id", "must_change_password", "permissions", "can_publish_news", "can_supervise", "can_request_overtime", "can_review_overtime", "vacation_blocked_months", "can_export_vacations", "can_export_employees", "can_register_vacations"]
+
+    def get_can_register_vacations(self, obj):
+        from vacaciones.views import require_manual
+        from rest_framework.exceptions import PermissionDenied
+        try:
+            require_manual(obj)
+        except PermissionDenied:
+            return False
+        return True
+
+    def get_can_export_employees(self, obj):
+        from empleados.export import require_export
+        from rest_framework.exceptions import PermissionDenied
+        try:
+            require_export(obj)
+        except PermissionDenied:
+            return False
+        return True
+
+    def get_can_export_vacations(self, obj):
+        from vacaciones.export import require_export
+        from rest_framework.exceptions import PermissionDenied
+        try:
+            require_export(obj)
+        except PermissionDenied:
+            return False
+        return True
 
     def get_vacation_blocked_months(self, obj):
         from licencias.models import EmpleadoLegacy

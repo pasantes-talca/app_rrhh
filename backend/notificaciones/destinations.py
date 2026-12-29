@@ -25,6 +25,12 @@ def resolve_destination(item,user):
     if not pk or pk<1:
         return None
     kind=item.referencia_tipo
+    if kind == 'sin_supervisor_rrhh':
+        from empleados.notifications import hr_notice_scope
+        employee = hr_notice_scope(user).filter(pk=pk).first()
+        return {'url': f'/nomina?employee={pk}&employee_view=supervisor', 'label': 'Asignar supervisor a ' + employee.nombre_apellido} if employee else None
+    if kind == 'sin_supervisor':
+        return {'url': '/perfil', 'label': 'Ver mi perfil'} if user.empleado_id == pk else None
     if kind == 'alta_trilay':
         from integraciones.notifications import notice_employee_scope
         employee = notice_employee_scope(user).filter(pk=pk).first()

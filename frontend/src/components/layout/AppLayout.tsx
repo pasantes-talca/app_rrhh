@@ -79,7 +79,7 @@ export function AppLayout() {
     <aside className={cn("sidebar offcanvas-lg offcanvas-start", menuOpen && "show")} id="appSidebar">
       <button className="native-close-menu" aria-label="Cerrar menú lateral" onClick={() => { setMenuOpen(false); }}><X size={20}/></button>
       <div className="sidebar-inner">
-        <NavLink to="/" className="brand"><img src="/logo-talca.png" className="brand-logo" alt="Talca"/><span className="brand-copy"><small>Personas · Siempre con vos</small></span></NavLink>
+        <NavLink to="/" className="brand" aria-label="Talca Capital Humano"><img src="/logo-talca.png" className="brand-logo" alt="Talca"/><span className="brand-copy"><small>Capital Humano</small></span></NavLink>
         <span className="nav-caption">MENÚ PRINCIPAL</span>
         <nav className="nav flex-column">
           {links.map(({to, label, icon: Icon}) => <NavLink key={to} to={to} end={to === "/" || to.startsWith("/documentos")} onClick={() => { setMenuOpen(false); }} className={({isActive}) => cn("nav-link", (isActive || to === "/nomina" && (location.pathname === "/empleados" || location.pathname.startsWith("/empleados/"))) && !to.includes("?") && "active")}><Icon/><span>{label}</span></NavLink>)}

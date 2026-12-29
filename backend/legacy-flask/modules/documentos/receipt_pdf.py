@@ -81,7 +81,7 @@ def signed_copy(source, name, signed_at, response, reference):
         y -= 12
     pen.save()
     target.merge_page(PdfReader(overlay).pages[0])
-    writer.add_metadata({'/Title': 'Recibo de sueldo con constancia de firma', '/Author': 'Talca Personas'})
+    writer.add_metadata({'/Title': 'Recibo de sueldo con constancia de firma', '/Author': 'Talca Capital Humano'})
     result = BytesIO()
     writer.write(result)
     result.seek(0)

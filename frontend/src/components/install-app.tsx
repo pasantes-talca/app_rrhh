@@ -45,10 +45,10 @@ export function InstallApp() {
       setNotice('El navegador no pudo abrir la instalación. Podés agregarla desde su menú.');
     } finally { setBusy(false); }
   };
-  return <aside className={`talca-install ${expanded ? '' : 'talca-install-collapsed'}`} aria-label="Instalar Talca Personas">
+  return <aside className={`talca-install ${expanded ? '' : 'talca-install-collapsed'}`} aria-label="Instalar Talca Capital Humano">
     {expanded ? <>
       <button type="button" className="talca-install-close" aria-label="Minimizar aviso de instalación" onClick={close}><X size={18}/></button>
-      <div className="talca-install-title"><Smartphone size={22}/><strong>Talca Personas en tu celular</strong></div>
+      <div className="talca-install-title"><Smartphone size={22}/><strong>Talca Capital Humano en tu celular</strong></div>
       <p>Agregala a tu pantalla de inicio y abrila como una app. Necesita conexión a Internet.</p>
       {!window.isSecureContext ? <p>Para instalarla, abrí el <a href="https://rrhh.talca.com.ar" target="_blank" rel="noopener noreferrer">sitio seguro de TALCA</a>.</p>
         : !ios && <button type="button" className="talca-install-action" disabled={busy} onClick={() => { void install(); }}><Download size={17}/>{busy ? 'Abriendo instalación…' : 'Instalar aplicación'}</button>}

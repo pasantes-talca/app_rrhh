@@ -131,7 +131,7 @@ def opciones(request, receipt_id=None):
                 challenge.consumed_at = now
                 challenge.save()
                 return Response({"detail": "La contraseña actual no es correcta."}, status=403)
-            options = generate_registration_options(rp_id=settings.WEBAUTHN_RP_ID, rp_name="Talca Personas",
+            options = generate_registration_options(rp_id=settings.WEBAUTHN_RP_ID, rp_name="Talca Capital Humano",
                 user_id=hashlib.sha256(f"talca-user:{user.pk}".encode()).digest(), user_name=user.usuario,
                 challenge=bytes(challenge.challenge), authenticator_selection=AuthenticatorSelectionCriteria(
                     authenticator_attachment=AuthenticatorAttachment.PLATFORM, user_verification=UserVerificationRequirement.REQUIRED))

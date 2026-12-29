@@ -26,6 +26,14 @@ function show(role:string, roles:string[], temporary=false, path='/empleados', o
 beforeEach(() => { vi.clearAllMocks(); window.localStorage.setItem("talca-theme","light"); vi.mocked(getNotifications).mockResolvedValue([]); });
 afterEach(() => { cleanup(); window.localStorage.removeItem("talca-theme"); });
 
+test('muestra Talca Capital Humano en la marca del portal', async () => {
+  show('empleado', ['empleado']);
+  const brand = await screen.findByRole('link', {name: 'Talca Capital Humano'});
+  expect(brand).toHaveAttribute('href', '/');
+  expect(brand).toHaveTextContent('Capital Humano');
+  expect(brand).not.toHaveTextContent('Siempre con vos');
+});
+
 test.each([0,1,12,100])('contador de notificaciones legible y accesible: %s',async count=>{
   vi.mocked(getNotifications).mockResolvedValue(Array.from({length:count},(_,index)=>({
     id:index+1,title:'Aviso',message:'Mensaje de prueba',kind:'general',read:false,created_at:'2026-12-23T12:00:00Z',

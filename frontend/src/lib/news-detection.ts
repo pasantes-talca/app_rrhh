@@ -9,6 +9,7 @@ const occasionRules: { occasion: NewsOccasion; expression: RegExp }[] = [
   { occasion: 'madre', expression: /\b(dia de la madre|dia de las madres|feliz dia a (todas )?las mamas)\b/ },
   { occasion: 'padre', expression: /\b(dia del padre|dia de los padres|feliz dia a (todos )?los papas)\b/ },
   { occasion: 'ninez', expression: /\b(dia de la ninez|dia del nino|dia de las infancias|dia de los ninos)\b/ },
+  { occasion: 'navidad', expression: /\b(navidad|nochebuena|saludo navideno|saludos navidenos|felicitacion navidena|felicitaciones navidenas)\b/ },
   { occasion: 'respeto', expression: /\b(respeto por nuestra historia)\b/ },
   { occasion: 'recursos', expression: /\b(cuidado de los recursos)\b/ },
   { occasion: 'transparencia', expression: /\btransparencia\b/ },

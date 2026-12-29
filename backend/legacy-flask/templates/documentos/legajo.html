@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Legajo de {{ empleado.nombre_apellido }} · Talca Personas{% endblock %}
+{% block title %}Legajo de {{ empleado.nombre_apellido }} · Talca Capital Humano{% endblock %}
 {% macro lista_documentos(documentos, vacio) %}
   <div class="document-record-list">{% for doc in documentos %}<a class="document-record-row" href="{{ url_for('documentos.detalle', id=doc.id) }}"><span class="activity-file"><i class="bi bi-file-earmark-text"></i></span><span class="document-record-main"><strong>{{ doc.nombre_documento }}</strong><small>{{ doc.tipo_documento.nombre if doc.tipo_documento else 'Sin tipo' }} · {{ doc.creado_en.strftime('%d/%m/%Y') }} · {{ doc.nombre_archivo }}</small></span><span class="badge {% if doc.estado == 'Activo' %}bg-success-subtle text-success{% else %}bg-secondary-subtle text-secondary{% endif %}">{{ doc.estado }}</span><i class="bi bi-chevron-right"></i></a>{% else %}<div class="document-record-empty"><i class="bi bi-inbox"></i><span>{{ vacio }}</span></div>{% endfor %}</div>
 {% endmacro %}

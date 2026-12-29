@@ -11,6 +11,7 @@ const designs = [
   { template: 'evento', data: { palette: 'azul', event_date: '2027-01-10', time_from: '18:00', time_until: '20:00', place: 'Nuestra planta', rescheduled: true } },
   { template: 'efemeride', data: { palette: 'celeste', occasion: 'patria' } },
   { template: 'efemeride', data: { palette: 'azul', occasion: 'madre' } },
+  { template: 'efemeride', data: { palette: 'azul', occasion: 'navidad' } },
   { template: 'valor', data: { palette: 'verde', occasion: 'recursos' } },
   { template: 'afiche', data: { palette: 'azul' } },
   { template: 'comunicado', data: { palette: 'azul' } },

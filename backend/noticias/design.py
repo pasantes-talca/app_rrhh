@@ -4,7 +4,7 @@ import json
 from rest_framework import serializers
 
 TEMPLATES = ['comunicado', 'bienvenida', 'nacimiento', 'cumpleanos', 'jubilacion',
-             'aniversario', 'evento', 'efemeride', 'valor', 'afiche']
+             'aniversario', 'evento', 'pausas_activas', 'efemeride', 'valor', 'afiche']
 PALETTES = ['azul', 'celeste', 'rosa', 'lila', 'verde', 'amarillo', 'naranja', 'gris']
 
 
@@ -47,7 +47,11 @@ class BirthdayPerson(StrictSerializer):
 
 class DesignData(StrictSerializer):
     palette = serializers.ChoiceField(choices=PALETTES, default='azul')
-    occasion = serializers.ChoiceField(choices=['general', 'patria', 'san_martin', 'madre', 'padre', 'ninez',
+    reference = serializers.BooleanField(required=False)
+    fixed_artwork = serializers.BooleanField(required=False)
+    birth_variant = serializers.ChoiceField(choices=['hijo', 'hija'], required=False)
+    occasion = serializers.ChoiceField(choices=['general', 'patria', 'san_martin', 'bandera', 'revolucion_mayo',
+        'trabajador', 'aguas_gaseosas', 'mujer', 'madre', 'padre', 'ninez', 'navidad',
         'respeto', 'recursos', 'transparencia', 'personas', 'flexibilidad'], required=False)
     person_name = serializers.CharField(max_length=140, required=False, allow_blank=True)
     position = serializers.CharField(max_length=160, required=False, allow_blank=True)
@@ -58,6 +62,8 @@ class DesignData(StrictSerializer):
     place = serializers.CharField(max_length=240, required=False, allow_blank=True)
     rsvp = serializers.CharField(max_length=240, required=False, allow_blank=True)
     rescheduled = serializers.BooleanField(required=False)
+    intro = serializers.CharField(max_length=240, required=False, allow_blank=True)
+    instructor = serializers.CharField(max_length=140, required=False, allow_blank=True)
     years = serializers.IntegerField(min_value=1, max_value=999, required=False)
     month = serializers.IntegerField(min_value=1, max_value=12, required=False)
     people = BirthdayPerson(many=True, max_length=100, required=False)
@@ -70,8 +76,13 @@ class DesignInput(StrictSerializer):
     def validate(self, value):
         template, data = value['template'], value['data']
         occasion = data.get('occasion', 'general')
+        if data.get('fixed_artwork'):
+            from .artworks import OCCASIONS
+            if template != 'efemeride' or occasion not in OCCASIONS:
+                raise serializers.ValidationError('La imagen fija no corresponde al tipo de noticia.')
         allowed_occasions = {
-            'efemeride': ['patria', 'san_martin', 'madre', 'padre', 'ninez'],
+            'efemeride': ['patria', 'san_martin', 'bandera', 'revolucion_mayo', 'trabajador',
+                          'aguas_gaseosas', 'mujer', 'madre', 'padre', 'ninez', 'navidad'],
             'valor': ['respeto', 'recursos', 'transparencia', 'personas', 'flexibilidad'],
         }
         if occasion != 'general' and occasion not in allowed_occasions.get(template, []):
@@ -110,8 +121,10 @@ def validate_input(request, instance=None):
     serializer.is_valid(raise_exception=True)
     # .data normaliza fechas y horas; nunca guardar objetos date/time en JSON.
     value = dict(serializer.data)
-    if value['template'] == 'afiche' and 'image' not in request.FILES and not (instance and instance.imagen):
-        raise serializers.ValidationError({'image': 'Adjuntá el afiche que querés publicar.'})
+    if value['template'] == 'afiche' and 'image' not in request.FILES:
+        from .artworks import is_fixed
+        if not (instance and instance.imagen) or is_fixed(unpack(instance.contenido)[1]):
+            raise serializers.ValidationError({'image': 'Adjuntá el afiche que querés publicar.'})
     return value
 
 

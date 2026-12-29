@@ -17,7 +17,7 @@ def pdf_bytes(title, rows, paragraphs=()):
     for text in paragraphs:
         content.extend([Spacer(1, 12), paragraph(text)])
     SimpleDocTemplate(output, pagesize=A4, leftMargin=45, rightMargin=45, topMargin=40, bottomMargin=40,
-                      title=title, author='Talca Personas').build(content)
+                      title=title, author='Talca Capital Humano').build(content)
     return output.getvalue()
 
 

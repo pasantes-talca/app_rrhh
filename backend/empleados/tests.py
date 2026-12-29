@@ -28,6 +28,30 @@ class OperationalEmployeesTests(OfflineTestCase):
         self.assertEqual(detail["numero_documento"], self.employee.dni)
         self.assertTrue(Empleado.objects.filter(pk=source.pk).exists())
 
+    def test_roster_combines_state_company_plaza_and_search_before_pagination(self):
+        other_company = Empresa.objects.create(nombre='Otra empresa sintética')
+        expected = {}
+        for index, (company, plaza, state) in enumerate([
+            (self.company, 'Salta', 'Activo'), (self.company, 'Salta', 'Inactivo'),
+            (self.company, 'Salta', 'Baja'), (self.company, 'Mendoza', 'Activo'),
+            (other_company, 'Salta', 'Activo'), (other_company, 'Mendoza', 'Inactivo'),
+        ]):
+            employee = EmpleadoLegacy.objects.create(
+                nombre_apellido=f'Filtro combinado {index}', dni=f'SYNTH-FILTER-{index}',
+                empresa_id=company.pk, plaza=plaza, estado=state,
+            )
+            expected[index] = employee.pk
+        filters = {'filter_context': 'roster', 'companies': str(self.company.pk),
+                   'plazas': 'salta', 'q': 'Filtro combinado', 'page_size': 1}
+        for state, indexes in [('Activo', [0]), ('Inactivo', [1, 2]), ('', [0, 1, 2])]:
+            seen = []
+            for page in range(1, len(indexes) + 1):
+                result = self.client.get('/api/v1/employees', {**filters, 'state': state, 'page': page})
+                self.assertEqual(result.status_code, 200)
+                self.assertEqual(result.json()['total'], len(indexes))
+                seen.extend(row['id'] for row in result.json()['items'])
+            self.assertEqual(seen, [expected[index] for index in indexes])
+
     def test_hr_creates_operational_employee_without_account_or_replica(self):
         users, sources = Usuario.objects.count(), Empleado.objects.count()
         result = self.post("/api/v1/employees", self.payload)

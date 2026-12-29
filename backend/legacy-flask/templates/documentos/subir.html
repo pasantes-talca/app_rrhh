@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% block title %}Subir documento · Talca Personas{% endblock %}
+{% extends "base.html" %}{% block title %}Subir documento · Talca Capital Humano{% endblock %}
 {% block content %}
 <div class="page-heading"><a href="{{ url_for('documentos.recibidos') }}" class="text-decoration-none small"><i class="bi bi-arrow-left me-1"></i>Volver a legajos</a><h1 class="mt-3">Subir documento</h1><p>Definí claramente si el archivo será privado de RR. HH. o compartido con un empleado.</p></div>
 <div class="row"><div class="col-xl-8"><div class="card no-hover"><div class="card-body p-4"><form method="POST" enctype="multipart/form-data">{{ form.hidden_tag() }}

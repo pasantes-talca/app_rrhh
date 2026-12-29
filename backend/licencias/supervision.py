@@ -14,15 +14,21 @@ def supervised_employee_ids(user):
 
 def supervisor_users(employee_id):
     supervisor_id = EmpleadoLegacy.objects.filter(pk=employee_id).values_list('supervisor_id',flat=True).first()
-    users = Usuario.objects.filter(activo=True).exclude(empleado_id=employee_id)
+    from core.personnel_policy import external_query, external_user_ids
+    unavailable = EmpleadoLegacy.objects.filter(Q(estado__iregex=r'^(Baja|Dado de baja|Inactivo)$') | external_query()).values('pk')
+    users = Usuario.objects.filter(activo=True).exclude(empleado_id=employee_id).exclude(empleado_id__in=unavailable)
     if supervisor_id:
-        return users.filter(empleado_id=supervisor_id)
+        matches = users.filter(empleado_id=supervisor_id)
+        return matches.exclude(pk__in=external_user_ids(matches))
     sources = Usuario.objects.filter(empleado_id=employee_id,empleado2_id__isnull=False).values('empleado2_id')
     ids = EmpleadoSupervisor.objects.filter(empleado2_id__in=sources,activo=True).values('supervisor_empleado2_id')
-    return users.filter(empleado2_id__in=ids)
+    matches = users.filter(empleado2_id__in=ids)
+    return matches.exclude(pk__in=external_user_ids(matches))
 
 
 def supervisor_assigned(employee_id):
+    # Una relación histórica sin cuenta disponible no debe omitir la primera
+    # revisión: se conserva pendiente y se informa a RRHH para reasignar.
     if EmpleadoLegacy.objects.filter(pk=employee_id,supervisor_id__isnull=False).exists():
         return True
     sources=Usuario.objects.filter(empleado_id=employee_id,empleado2_id__isnull=False).values('empleado2_id')

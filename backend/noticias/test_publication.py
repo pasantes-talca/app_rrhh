@@ -79,6 +79,10 @@ class NewsPublicationTests(OfflineTestCase):
         self.assertEqual(publish_due(), 0)
         with patch('django.utils.timezone.now', return_value=start):
             self.assertEqual(self.ids(self.owner), {pk})
+            self.assertEqual(self.ids(self.owner, '/api/v1/news/featured'), {pk})
+            self.assertEqual(self.ids(self.hr, '/api/v1/news?manage=1'), {pk})
+            self.assertEqual(self.client.get('/api/v1/news?manage=1').json()[0]['publication_status'], 'published')
+            self.login(self.owner)
             self.assertEqual(publish_due(), 1)
             self.assertEqual(publish_due(), 0)
             self.assertTrue(self.client.get('/api/v1/notifications').json())
@@ -201,3 +205,26 @@ class NewsPublicationTests(OfflineTestCase):
                 call_command('publicar_noticias', worker=True, stderr=errors, stdout=StringIO())
         self.assertIn('Se reintentará', errors.getvalue())
         self.assertFalse(PublicacionNoticia.objects.exists())
+
+    def test_worker_publishes_saved_schedule_after_author_logs_out_without_another_save(self):
+        start = self.now + timedelta(hours=1)
+        response = self.create(publish_from=start.isoformat())
+        pk = response.data['id']
+        self.client.logout()
+        clock = [self.now]
+
+        def next_tick(_interval):
+            if clock[0] == start:
+                raise KeyboardInterrupt
+            clock[0] = start
+
+        with patch('django.utils.timezone.now', side_effect=lambda: clock[0]):
+            with patch('noticias.management.commands.publicar_noticias.time.sleep', side_effect=next_tick):
+                call_command('publicar_noticias', worker=True, stdout=StringIO())
+        publication = PublicacionNoticia.objects.get(noticia_id=pk)
+        self.assertTrue(publication.notificada)
+        self.assertEqual(publication.desde, start)
+        self.assertEqual(Notificacion.objects.filter(referencia_id=pk, usuario_id=self.owner.pk).count(), 1)
+        with patch('django.utils.timezone.now', return_value=start):
+            self.assertEqual(self.ids(self.owner), {pk})
+            self.assertEqual(self.ids(self.owner, '/api/v1/news/featured'), {pk})
