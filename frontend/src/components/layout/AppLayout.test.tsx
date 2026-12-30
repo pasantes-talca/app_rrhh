@@ -106,13 +106,18 @@ test('Vacaciones no tiene un selector global por encima del módulo', async () =
   expect(screen.queryByTestId('company-selector')).not.toBeInTheDocument();
 });
 
-test.each(['empleado','supervisor','gerencia','recursos_humanos','administrador'])('el rol %s conserva las primeras seis secciones en el orden solicitado',async role=>{
+test.each(['empleado','supervisor','gerencia','recursos_humanos','administrador'])('el rol %s muestra Inicio primero y el resto de módulos en orden alfabético español',async role=>{
   show(role,[role]);
   await screen.findByText('Persona');
   const sidebar=document.getElementById('appSidebar');
   if(!sidebar) throw new Error('Falta el menú lateral');
   const menu=within(sidebar).getByRole('navigation');
-  expect(within(menu).getAllByRole('link').slice(0,6).map(link=>link.textContent)).toEqual(['Inicio','Estructura organizacional','Manual del trabajador','Nómina','Licencias','Vacaciones']);
+  const labels=within(menu).getAllByRole('link').map(link=>link.textContent);
+  expect(labels[0]).toBe('Inicio');
+  expect(labels.filter(label=>label==='Inicio')).toHaveLength(1);
+  expect(labels.slice(1)).toEqual([...labels.slice(1)].sort((a,b)=>a.localeCompare(b,'es',{sensitivity:'base'})));
+  expect(labels.indexOf('Nómina')).toBeLessThan(labels.indexOf('Noticias'));
+  if(role==='administrador')expect(labels.slice(0,4)).toEqual(['Inicio','Administración','Archivo privado','Ausentismo']);
   expect(within(menu).getByRole('link',{name:'Nómina'})).toHaveAttribute('href','/nomina');
   expect(within(menu).getByRole('link',{name:'Valores'})).toHaveAttribute('href','/valores');
   expect(within(menu).queryByRole('link',{name:/Enviar a RR/})).not.toBeInTheDocument();
@@ -122,4 +127,24 @@ test.each(['empleado','supervisor','gerencia','recursos_humanos','administrador'
   expect(within(menu).queryByRole('link',{name:'Fechas importantes'})).not.toBeInTheDocument();
   if(role==='empleado') expect(within(menu).getByRole('link',{name:'Mis documentos'})).toHaveAttribute('href','/documentos');
   if(role!=='administrador') expect(within(menu).queryByRole('link',{name:'Administración'})).not.toBeInTheDocument();
+});
+
+test('roles combinados y habilitación de horas extra conservan el orden sin duplicar módulos',async()=>{
+  show('empleado',['empleado','recursos_humanos','gerencia'],false,'/empleados',true);
+  await screen.findByText('Persona');
+  const menu=screen.getByRole('navigation',{name:'Menú principal'});
+  const labels=within(menu).getAllByRole('link').map(link=>link.textContent);
+  expect(labels[0]).toBe('Inicio');
+  expect(labels.slice(1)).toEqual([...labels.slice(1)].sort((a,b)=>a.localeCompare(b,'es',{sensitivity:'base'})));
+  expect(labels.filter(label=>label==='Horas extra')).toHaveLength(1);
+  expect(within(menu).getByRole('link',{name:'Indicadores'})).toHaveAttribute('href','/indicadores');
+  expect(within(menu).queryByRole('link',{name:'Administración'})).not.toBeInTheDocument();
+});
+
+test('Mis horas extra se ordena por el nombre que ve el empleado habilitado',async()=>{
+  show('empleado',['empleado'],false,'/empleados',true);
+  await screen.findByText('Persona');
+  const menu=screen.getByRole('navigation',{name:'Menú principal'});
+  const labels=within(menu).getAllByRole('link').map(link=>link.textContent);
+  expect(labels.slice(labels.indexOf('Mis documentos'),labels.indexOf('Mis recibos')+1)).toEqual(['Mis documentos','Mis horas extra','Mis recibos']);
 });

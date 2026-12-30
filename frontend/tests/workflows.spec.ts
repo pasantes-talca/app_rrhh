@@ -92,7 +92,7 @@ test('módulos retirados para todos, también por URL y desde Documentos',async(
       }
       await page.goto('/documentos');
       await expect(page.getByRole('link',{name:'Seguimiento de requisitos de ingreso'})).toHaveCount(0);
-      await expect(page.getByRole('link',{name:'Mis solicitudes y revisiones en Inicio'})).toBeVisible();
+      await expect(page.getByRole('link',{name:'Ver mis solicitudes'})).toHaveAttribute('href','/mis-solicitudes');
       if(['synthetic-hr','synthetic-admin','synthetic-dual'].includes(username)) {
         await page.goto('/empleados/1');
         await expect(page.getByRole('heading',{name:'Persona Sintética',exact:true})).toBeVisible();

@@ -151,7 +151,8 @@ def noticias(request):
 
 @api_view(["GET"])
 def destacadas(request):
-    items = _visible(request.user).filter(fecha_publicacion__gte=timezone.now() - timedelta(days=7)).order_by("-fecha_publicacion", "-id")[:3]
+    now = timezone.now()
+    items = _visible(request.user).filter(fecha_publicacion__gte=now - timedelta(days=7), fecha_publicacion__lte=now).order_by("-fecha_publicacion", "-id")
     return Response(_serialize(items, many=True))
 
 

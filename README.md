@@ -154,6 +154,13 @@ mensaje al otro. En celular se apila sin desbordar. Los afiches se ven completos
 los mensajes y listas extensas se resumen y enlazan a la publicación completa.
 No se vuelve a detectar el tipo ni cambian los permisos de acceso o destinatarios.
 
+La tarjeta **Novedades** de Inicio permite deslizar todas las noticias visibles
+publicadas en los últimos siete días (sin el límite anterior de tres). Incluye
+flechas, contador y navegación por teclado; en celular admite deslizamiento
+vertical. No avanza automáticamente. Las publicaciones anteriores siguen
+disponibles en el muro; las programadas, vencidas o ajenas a la audiencia no se
+incluyen. Los estados de carga y error se distinguen de una semana sin noticias.
+
 La creación y edición se abren en una pantalla dedicada: todos los datos,
 destinatarios y horarios quedan a la izquierda y la vista previa en vivo a la
 derecha, visible al desplazarse. El muro no se renderiza mientras se carga la
@@ -666,6 +673,13 @@ Para desplegar: actualizar backend, ejecutar `npm.cmd run build` en frontend,
 y reiniciar el arranque habitual. Los iconos PNG se generan únicamente desde
 el logo corporativo público; no se usan fotos de empleados.
 
+El favicon conserva el diseño anterior (`favicon-capital-humano.png`). El ícono
+de iPhone (180 px) y los de instalación (192/512 px) usan
+`logo-talca-capital-humano-ondas.png`, sin modificar el PNG original.
+Las URLs de instalación están versionadas para renovar la caché. En accesos ya
+instalados puede ser necesario quitar el acceso y volver a agregarlo para
+ver el nuevo ícono; esto no elimina la cuenta ni sus datos del servidor.
+
 ## Restablecimiento administrativo de contraseñas — 17/12/2026
 
 Administración → Usuarios ofrece «Restablecer contraseña» también en cuentas
@@ -917,13 +931,20 @@ de requisitos redirigen a Inicio. Se conservan los documentos, requisitos y
 presentaciones existentes en la BD y su consulta histórica desde Mis solicitudes;
 no se borraron datos ni se cambiaron los restantes circuitos de revisión.
 
-El seguimiento **Mis solicitudes** se muestra en Inicio, con historial paginado y
-desplazamiento interno; se retiró su entrada del menú lateral. El resumen es de
-consulta y abre el detalle original, donde se conservan los permisos para adjuntar
-respaldos, cancelar solicitudes propias o revisar trámites. Las URLs anteriores
-siguen funcionando para no romper notificaciones ni presentaciones existentes.
+El Inicio muestra, en orden: Novedades; checklist y calendario lado a lado en
+escritorio (apilados en celular); bloque Empleados con los filtros autorizados
+de empresa y plaza; tarjetas de resumen; cumpleaños personales y
+aniversarios laborales con su presentación habitual. Se retiraron de Inicio los
+paneles Mis solicitudes, Pendientes de mi aprobación y las listas de licencias,
+horas extra y documentos recibidos. No se eliminaron solicitudes ni historiales.
+Las notificaciones conservan la campanita y el historial para todos los roles;
+no se muestra un widget adicional en Inicio. No se eliminaron avisos ni se
+cambiaron sus permisos o filtros del servidor.
+**Mis solicitudes** conserva su pantalla `/mis-solicitudes`, accesible desde
+Documentos y Mi perfil; no se agregó una entrada al menú lateral. Los detalles y
+los permisos para adjuntar respaldos, cancelar o revisar trámites se conservan.
 
-Una bandeja separada **Pendientes de mi aprobación** reúne los trámites de
+La API de **Pendientes de mi aprobación**, aunque ya no se muestra en Inicio, conserva los trámites de
 perfil/legajo/documentación, licencias, vacaciones y horas extra manuales que
 corresponde revisar al usuario. Supervisión solo recibe solicitudes de personas
 directamente a cargo en su primera etapa; RRHH recibe las licencias/vacaciones
@@ -947,9 +968,11 @@ compilar React y reiniciar con el comando habitual del puerto 5000.
 
 ## Menú común y Nómina — 15/12/2026
 
-Todas las cuentas habilitadas ven primero: **Inicio → Estructura organizacional →
-Manual del trabajador → Nómina → Licencias → Vacaciones**. Después aparecen las
-demás secciones según el rol; el orden es el mismo en escritorio y celular.
+Actualización 30/12/2026: todas las cuentas habilitadas ven **Inicio primero**;
+los demás módulos visibles se ordenan alfabéticamente en español, por el nombre
+que ve cada usuario (incluidos tildes y nombres personales como «Mis documentos»).
+Se conserva el mismo orden en escritorio y celular, sin agregar ni quitar
+accesos. «Mi perfil» y «Cerrar sesión» siguen como acciones de cuenta al pie.
 
 `/nomina` conserva el directorio y el alta de empleados para RRHH/Administrador,
 con los permisos y filtros existentes. Las otras cuentas consultan únicamente su

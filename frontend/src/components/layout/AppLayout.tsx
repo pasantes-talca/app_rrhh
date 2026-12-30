@@ -49,7 +49,11 @@ export function AppLayout() {
       { to: "/recibos", label: "Mis recibos", icon: ReceiptText },
     ]),
     ...(hasRole(session.data, "administrador") ? [{ to: "/administracion", label: "Administración", icon: Settings }] : []),
-  ];
+  ].sort((left,right)=>{
+    if(left.to==='/')return right.to==='/'?0:-1;
+    if(right.to==='/')return 1;
+    return left.label.localeCompare(right.label,'es',{sensitivity:'base'});
+  });
   const [darkMode, setDarkMode] = useState(() => {
     const stored = window.localStorage.getItem("talca-theme");
     return stored ? stored === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
@@ -81,7 +85,7 @@ export function AppLayout() {
       <div className="sidebar-inner">
         <NavLink to="/" className="brand" aria-label="Talca Capital Humano"><img src="/logo-talca.png" className="brand-logo" alt="Talca"/><span className="brand-copy"><small>Capital Humano</small></span></NavLink>
         <span className="nav-caption">MENÚ PRINCIPAL</span>
-        <nav className="nav flex-column">
+        <nav className="nav flex-column" aria-label="Menú principal">
           {links.map(({to, label, icon: Icon}) => <NavLink key={to} to={to} end={to === "/" || to.startsWith("/documentos")} onClick={() => { setMenuOpen(false); }} className={({isActive}) => cn("nav-link", (isActive || to === "/nomina" && (location.pathname === "/empleados" || location.pathname.startsWith("/empleados/"))) && !to.includes("?") && "active")}><Icon/><span>{label}</span></NavLink>)}
         </nav>
         <div className="sidebar-footer">

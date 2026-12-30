@@ -1,5 +1,5 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { request } from "../../api/rrhh";
 import { CompanyFilter } from "./company-filter";
@@ -10,9 +10,102 @@ vi.mock("../../api/rrhh", () => ({ request: vi.fn() }));
 const companies = [{ value: "1", label: "Oeste" }, { value: "2", label: "Oelsas" }, { value: "3", label: "Consultora Officient" }, { value: "4", label: "Consultora Bakim" }, {value:"5",label:"PCM"}];
 beforeEach(() => { vi.clearAllMocks(); });
 afterEach(() => { cleanup(); });
-function show() {
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}><CompanyFilter/></QueryClientProvider>);
+function show(simplified=false,caption='Empresa de los empleados') {
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}><CompanyFilter simplified={simplified} caption={caption}/></QueryClientProvider>);
 }
+
+test.each(['companies', 'plazas'] as const)('actualiza %s sin desmontar el contenido ni perder el borrador y el desplegable', async field => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity }, mutations: { retry: false } } });
+  const scope = { selected: [] as string[], selected_plazas: [] as string[], companies, plazas: [{ value: 'salta', label: 'Salta' }] };
+  client.setQueryData(['company-scope'], scope);
+  client.setQueryData(['dashboard'], 'Datos anteriores');
+  client.setQueryData(['employees', 'inactive'], 'Datos guardados de otra pantalla');
+  client.setQueryData(['session'], { username: 'synthetic-manager' });
+  let finishRefresh!: (value: string) => void;
+  const fetchData = vi.fn(() => new Promise<string>(resolve => { finishRefresh = resolve; }));
+  vi.mocked(request).mockResolvedValue(Response.json({ ...scope, selected: field === 'companies' ? ['1'] : [], selected_plazas: field === 'plazas' ? ['salta'] : [] }));
+  function Page() {
+    const data = useQuery({ queryKey: ['dashboard'], queryFn: fetchData });
+    const [draft, setDraft] = useState('');
+    if (!data.data) return <p>Cargando pantalla</p>;
+    return <main><p>{data.data}</p><input aria-label="Borrador" value={draft} onChange={event => { setDraft(event.target.value); }}/><CompanyFilter simplified/></main>;
+  }
+  render(<QueryClientProvider client={client}><Page/></QueryClientProvider>);
+  const draft = screen.getByLabelText('Borrador');
+  fireEvent.change(draft, { target: { value: 'Tarea sin guardar' } });
+  const trigger = screen.getByLabelText(field === 'companies' ? 'Filtrar por empresas' : 'Filtrar por plazas');
+  fireEvent.click(trigger);
+  const search = screen.getByRole('searchbox', { name: field === 'companies' ? 'Buscar empresas' : 'Buscar plazas' });
+  const term = field === 'companies' ? 'Oeste' : 'Salta';
+  fireEvent.change(search, { target: { value: term } });
+  fireEvent.click(screen.getByRole('checkbox', { name: term }));
+  await waitFor(() => { expect(fetchData).toHaveBeenCalledTimes(1); });
+  expect(screen.getByText('Datos anteriores')).toBeVisible();
+  expect(screen.queryByText('Cargando pantalla')).not.toBeInTheDocument();
+  expect(screen.getByLabelText('Borrador')).toBe(draft);
+  expect(draft).toHaveValue('Tarea sin guardar');
+  expect(trigger.closest('details')).toHaveAttribute('open');
+  expect(search).toHaveValue(term);
+  expect(client.getQueryState(['employees', 'inactive'])?.isInvalidated).toBe(true);
+  expect(client.getQueryState(['session'])?.isInvalidated).toBe(false);
+  act(() => { finishRefresh('Datos filtrados'); });
+  expect(await screen.findByText('Datos filtrados')).toBeVisible();
+  await waitFor(() => { expect(screen.getByRole('checkbox', { name: term })).toBeEnabled(); });
+  expect(screen.getByLabelText('Borrador')).toBe(draft);
+  expect(draft).toHaveValue('Tarea sin guardar');
+  expect(trigger.closest('details')).toHaveAttribute('open');
+  expect(search).toHaveValue(term);
+});
+
+test('inicio simplificado muestra los nombres sin avatares, ayudas ni botones Listo y aplica al seleccionar',async()=>{
+  let selected:string[]=[],selectedPlazas:string[]=[];
+  const plazas=[{value:'mendoza',label:'Mendoza'},{value:'salta',label:'Salta'}];
+  vi.mocked(request).mockImplementation((_path,init)=>{
+    const values=typeof init?.body==='string'?JSON.parse(init.body) as {companies?:string[];plazas?:string[]}:{};
+    if(values.companies)selected=values.companies;
+    if(values.plazas)selectedPlazas=values.plazas;
+    return Promise.resolve(Response.json({selected,selected_plazas:selectedPlazas,companies,plazas}));
+  });
+  show(true,'Empleados');
+  expect(document.querySelector('.company-filter-caption strong')).toHaveTextContent(/^Empleados$/);
+  await waitFor(()=>{expect(screen.getByLabelText('Filtrar por empresas')).toHaveTextContent('Todas las empresas');});
+  fireEvent.click(screen.getByLabelText('Filtrar por empresas'));
+  const companyOptions=screen.getByRole('group',{name:'Empresas de los empleados'});
+  expect(within(companyOptions).queryByText(/Elegí una o varias/)).not.toBeInTheDocument();
+  expect(companyOptions.querySelector('.company-option-avatar')).toBeNull();
+  expect(within(companyOptions).queryByRole('button',{name:'Listo'})).not.toBeInTheDocument();
+  expect(within(companyOptions).queryByText(/Los cambios se aplican/)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('checkbox',{name:'Oeste'}));
+  await waitFor(()=>{expect(screen.getByRole('checkbox',{name:'Oeste'})).toBeChecked();expect(screen.getByRole('checkbox',{name:'Oeste'})).toBeEnabled();});
+  fireEvent.click(screen.getByRole('checkbox',{name:'Oelsas'}));
+  await waitFor(()=>{expect(screen.getByLabelText('Filtrar por empresas')).toHaveTextContent('2 empresas seleccionadas');expect(screen.getByRole('checkbox',{name:'Oelsas'})).toBeEnabled();});
+  fireEvent.click(screen.getByLabelText('Filtrar por plazas'));
+  const plazaOptions=screen.getByRole('group',{name:'Plazas de los empleados'});
+  expect(plazaOptions.querySelector('.company-option-avatar')).toBeNull();
+  expect(within(plazaOptions).queryByText(/Elegí una o varias|Los cambios se aplican/)).not.toBeInTheDocument();
+  expect(within(plazaOptions).queryByRole('button',{name:/Listo/})).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('checkbox',{name:'Salta'}));
+  await waitFor(()=>{expect(screen.getByRole('checkbox',{name:'Salta'})).toBeChecked();expect(screen.getByRole('checkbox',{name:'Salta'})).toBeEnabled();});
+  expect(request).toHaveBeenLastCalledWith('/api/v1/company-scope',{method:'POST',body:JSON.stringify({plazas:['salta']})});
+  expect(document.querySelector('.company-multiselect-footer')).toBeNull();
+  expect(screen.getByLabelText('Plazas seleccionadas').querySelector('svg')).toBeNull();
+  fireEvent.pointerDown(document.body);
+  expect(screen.getByLabelText('Filtrar por plazas').closest('details')).not.toHaveAttribute('open');
+  fireEvent.click(screen.getByLabelText('Filtrar por plazas'));
+  fireEvent.keyDown(document,{key:'Escape'});
+  expect(screen.getByLabelText('Filtrar por plazas')).toHaveFocus();
+});
+
+test('otros módulos conservan el selector habitual con sus acciones de cierre',async()=>{
+  vi.mocked(request).mockResolvedValue(Response.json({selected:[],companies,selected_plazas:[],plazas:[{value:'salta',label:'Salta'}]}));
+  show();
+  expect(document.querySelector('.company-filter-caption strong')).toHaveTextContent(/^Empresa de los empleados$/);
+  fireEvent.click(screen.getByLabelText('Filtrar por empresas'));
+  await screen.findByRole('checkbox',{name:'Oeste'});
+  expect(screen.getByText('Elegí una o varias empresas asignadas a los empleados.')).toBeVisible();
+  expect(screen.getByRole('button',{name:'Listo'})).toBeVisible();
+  expect(document.querySelector('.company-option-avatar')).not.toBeNull();
+});
 
 test('busca empresas y plazas sin quitar las selecciones que quedan ocultas por la búsqueda',async()=>{
   vi.mocked(request).mockResolvedValue(Response.json({selected:['1'],companies,selected_plazas:['mendoza'],plazas:[{value:'mendoza',label:'Mendoza'},{value:'salta',label:'Salta'}]}));

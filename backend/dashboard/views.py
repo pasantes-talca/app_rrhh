@@ -16,6 +16,7 @@ from .greeting import greeting_name
 from .calendar_events import news_events, personnel_events, month_bounds
 from perfil.models import Empresa
 from core.company_scope import names_query
+from vacaciones.services import vacation_requests
 
 
 MANAGEMENT_ROLES = {"administrador", "recursos_humanos", "gerencia"}
@@ -30,7 +31,9 @@ def resumen(request):
     employee_id = request.user.empleado_id
     name = greeting_name(request.user)
 
-    licenses = SolicitudLicencia.objects.filter(estado="Pendiente")
+    vacations = vacation_requests()
+    licenses = SolicitudLicencia.objects.filter(estado="Pendiente").exclude(pk__in=vacations.values('pk'))
+    vacations = vacations.filter(estado="Pendiente")
     overtime = HoraExtra.objects.filter(estado__in=['Pendiente','Pendiente RRHH'])
     documents = Documento.objects.filter(estado="Activo")
     receipts = Recibo.objects.filter(estado="Pendiente") if settings.PAYROLL_RECEIPTS_ENABLED else Recibo.objects.none()
@@ -38,11 +41,13 @@ def resumen(request):
     if not management:
         if employee_id:
             licenses = licenses.filter(empleado_id=employee_id)
+            vacations = vacations.filter(empleado_id=employee_id)
             overtime = overtime.filter(empleado_id=employee_id)
             documents = documents.filter(empleado_id=employee_id, visible_empleado=True)
             receipts = receipts.filter(empleado_id=employee_id)
         else:
             licenses, overtime, documents, receipts = licenses.none(), overtime.none(), documents.none(), receipts.none()
+            vacations = vacations.none()
     # Misma bandeja del inicio original: solo envíos de empleados a RR. HH.
     if management:
         licenses = licenses.filter(empleado__empresa_id__in=core_companies)
@@ -51,12 +56,13 @@ def resumen(request):
         receipts = receipts.filter(empleado__empresa_id__in=core_companies)
         documents = documents.filter(cargador__rol__nombre="empleado")
         licenses = operational(licenses, request)
+        vacations = operational(vacations, request)
         overtime = operational(overtime, request)
         documents = operational(documents, request)
         receipts = operational(receipts, request)
     core_people = EmpleadoLegacy.objects.filter(estado="Activo", empresa_id__in=core_companies)
     counts = {"active_employees": assigned_employees(request).filter(estado="Activo").count() if management else None,
-        "pending_licenses": licenses.count(), "pending_overtime": overtime.count(),
+        "pending_vacations": vacations.count(), "pending_licenses": licenses.count(), "pending_overtime": overtime.count(),
         "received_documents": documents.count(), "pending_receipts": receipts.count()}
     people = operational(core_people, request, "pk").values_list("pk", "nombre_apellido", "fecha_nacimiento", "fecha_ingreso")
     important_dates = Feriado.objects.filter(fecha__range=(today, today + timedelta(days=120))).order_by("fecha").values_list("fecha", "descripcion")

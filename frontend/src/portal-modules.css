@@ -1,4 +1,5 @@
 /* Lenguaje visual compartido del portal original; no cambia flujos ni permisos. */
+.original-portal .original-dashboard .dashboard-tools-grid { margin-bottom: 24px; }
 /* Limitar sólo el contenido de listas: títulos, avisos y controles quedan fuera. */
 .original-dashboard .activity-list,
 .original-dashboard .checklist-list,
@@ -88,6 +89,7 @@
 .original-portal .company-multiselect-footer small { display: block; margin-top: 4px; color: var(--muted); font-size: 9px; font-weight: 400; }
 .original-portal .company-multiselect-footer button { padding: 8px 15px; border-radius: 8px; color: white; background: #e51b23; font: inherit; font-size: 11px; cursor: pointer; }
 .original-portal .company-multiselect-menu button:focus-visible { outline: 2px solid #e51b23; outline-offset: 2px; }
+.original-portal .company-filter-simple label.company-multiselect-option { grid-template-columns: minmax(0,1fr) 20px; min-height: 42px; gap: 10px; }
 .original-portal .company-filter-tags { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-top: 10px; }
 .original-portal .company-filter-tags span { padding: 4px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--canvas); font-size: 10px; color: var(--muted); }
 .original-portal .company-filter-spinner { animation: company-spin .8s linear infinite; }

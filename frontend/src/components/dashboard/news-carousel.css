@@ -1,0 +1,46 @@
+.original-dashboard .dashboard-news-card {
+  display: block;
+  min-width: 0;
+  margin: 0 0 28px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--ink);
+  overflow: hidden;
+}
+.dashboard-news-card-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 88px; margin-bottom: 18px; padding: 16px 18px; border-radius: 12px; background: transparent; }
+.dashboard-news-heading { display: flex; align-items: center; gap: 15px; min-width: 0; }
+.dashboard-news-heading-icon { display: grid; place-items: center; flex-shrink: 0; width: 48px; height: 48px; border: 1px solid #ffffff40; border-radius: 15px; color: #fff; background: linear-gradient(145deg,#ff3745,#ce1027); box-shadow: 0 6px 16px color-mix(in srgb,var(--primary) 18%,transparent); transform: rotate(-6deg); }
+.dashboard-news-heading-icon > svg { transform: rotate(6deg); }
+.dashboard-news-heading-copy { min-width: 0; }
+.original-dashboard .dashboard-news-card-header h2 { position: relative; width: fit-content; margin: 0; padding-bottom: 10px; color: var(--ink); font-size: clamp(24px,2.2vw,30px); font-weight: 850; line-height: 1.15; letter-spacing: -.04em; }
+.dashboard-news-card-header h2::after { content: ''; position: absolute; left: 0; bottom: 0; width: 42px; height: 4px; border-radius: 999px; background: linear-gradient(90deg,var(--primary),#ff9a65); }
+.dashboard-news-card-header > a { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; color: var(--primary); font-size: 12px; font-weight: 600; text-decoration: none; }
+.dashboard-news-carousel { --dashboard-news-height: 360px; min-width: 0; }
+.dashboard-news-viewport { position: relative; width: 100%; height: var(--dashboard-news-height); overflow-y: auto; overflow-x: hidden; scroll-snap-type: y proximity; overscroll-behavior-y: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent; border-radius: 12px; }
+.dashboard-news-slide { min-width: 0; scroll-snap-align: start; }
+.dashboard-news-slide + .dashboard-news-slide { margin-top: 12px; }
+.dashboard-news-slide > .news-banner { box-sizing: border-box; }
+.dashboard-news-slide .news-banner-layout { min-height: var(--dashboard-news-height); }
+.dashboard-news-navigation { display: flex; align-items: center; justify-content: flex-end; gap: 16px; min-height: 44px; margin-top: 12px; }
+.dashboard-news-navigation > span { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.dashboard-news-navigation > div { display: flex; gap: 8px; }
+.dashboard-news-navigation button, .dashboard-news-message button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); background: var(--surface); cursor: pointer; }
+.dashboard-news-navigation button:hover:not(:disabled), .dashboard-news-message button:hover:not(:disabled) { color: var(--primary); background: var(--primary-soft); }
+.dashboard-news-navigation button:disabled { opacity: .35; cursor: default; }
+.dashboard-news-viewport:focus-visible, .dashboard-news-navigation button:focus-visible, .dashboard-news-card-header a:focus-visible, .dashboard-news-message button:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+.dashboard-news-message { margin: 0; padding: 20px 0; color: var(--muted); font-size: 13px; }
+.dashboard-news-message p { margin: 0 0 10px; }
+@media (max-width: 767px) {
+  .dashboard-news-carousel { --dashboard-news-height: min(560px, 70vh); }
+}
+@media (max-width: 575px) {
+  .original-dashboard .dashboard-news-card { padding: 14px; }
+  .dashboard-news-card-header { gap: 12px; flex-wrap: wrap; min-height: 78px; padding: 14px; }
+  .dashboard-news-heading { gap: 11px; }
+  .dashboard-news-heading-icon { width: 40px; height: 40px; border-radius: 12px; }
+  .dashboard-news-heading-icon > svg { width: 22px; height: 22px; }
+  .original-dashboard .dashboard-news-card-header h2 { font-size: 24px; }
+  .dashboard-news-card-header > a { font-size: 11px; }
+}

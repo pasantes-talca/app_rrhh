@@ -9,7 +9,7 @@ async function login(page:Page, username:string) {
 }
 
 for(const username of ['synthetic','synthetic-hr','synthetic-admin','synthetic-manager','synthetic-dual']) {
-  test(`${username}: checklist y calendario juntos, sin accesos rápidos`,async({page})=>{
+  test(`${username}: noticias, herramientas, resumen y fechas en orden, sin paneles retirados`,async({page})=>{
     await login(page,username);
     const tools=page.locator('.dashboard-tools-grid');
     await expect(tools.getByRole('heading',{name:'Mi checklist',exact:true})).toBeVisible();
@@ -17,6 +17,23 @@ for(const username of ['synthetic','synthetic-hr','synthetic-admin','synthetic-m
     await expect(page.locator('.dashboard-calendar')).toHaveCount(1);
     await expect(page.getByRole('heading',{name:'Accesos rápidos',exact:true})).toHaveCount(0);
     await expect(page.locator('.quick-actions')).toHaveCount(0);
+    for (const name of ['Mis solicitudes','Pendientes de mi aprobación','Licencias pendientes','Horas extra pendientes','Documentos recibidos','Mis licencias','Documentos recientes']) {
+      await expect(page.getByRole('heading',{name,exact:true})).toHaveCount(0);
+    }
+    await expect(page.locator('.dashboard-tools-grid')).toHaveCount(1);
+    expect(await page.locator('.dashboard-news-card').evaluate(element=>element.nextElementSibling?.classList.contains('dashboard-tools-grid'))).toBe(true);
+    await expect(page.getByRole('region',{name:'Notificaciones',exact:true})).toHaveCount(0);
+    const filters=page.locator('.original-dashboard .company-filter-simple');
+    if(await filters.count()) {
+      await expect(filters.locator('.company-filter-caption strong')).toHaveText('Empleados');
+      expect(await tools.evaluate(element=>element.nextElementSibling?.classList.contains('company-filter-simple'))).toBe(true);
+      expect(await filters.evaluate(element=>element.nextElementSibling?.classList.contains('dashboard-stats'))).toBe(true);
+    } else {
+      expect(await tools.evaluate(element=>element.nextElementSibling?.classList.contains('dashboard-stats'))).toBe(true);
+    }
+    expect(await page.locator('.dashboard-stats').evaluate(element=>element.nextElementSibling?.classList.contains('dashboard-people-dates'))).toBe(true);
+    await expect(page.getByRole('region',{name:'Cumpleaños personales',exact:true})).toBeVisible();
+    await expect(page.getByRole('region',{name:'Aniversarios laborales',exact:true})).toBeVisible();
     const list=tools.locator('.rrhh-checklist');
     const calendar=tools.locator('.dashboard-calendar');
     const left=await list.boundingBox();
@@ -24,6 +41,16 @@ for(const username of ['synthetic','synthetic-hr','synthetic-admin','synthetic-m
     if(!left||!right) throw new Error('Faltan las tarjetas del inicio');
     expect(right.x).toBeGreaterThanOrEqual(left.x+left.width);
     expect(Math.abs(left.y-right.y)).toBeLessThan(2);
+    const stats=await page.locator('.dashboard-stats').boundingBox();
+    const dates=await page.locator('.dashboard-people-dates').boundingBox();
+    if(!stats||!dates)throw new Error('Faltan el resumen o las fechas');
+    expect(stats.y).toBeGreaterThanOrEqual(Math.max(left.y+left.height,right.y+right.height));
+    expect(dates.y).toBeGreaterThanOrEqual(stats.y+stats.height);
+    const upcoming=await page.getByRole('region',{name:'Lista de fechas importantes',exact:true}).locator('..').boundingBox();
+    const content=await tools.boundingBox();
+    if(!upcoming||!content)throw new Error('Falta la tarjeta de fechas importantes');
+    expect(Math.abs(upcoming.width-content.width)).toBeLessThan(2);
+    if(username==='synthetic-hr')await page.locator('.original-dashboard').screenshot({path:'test-results/dashboard-order-desktop.png'});
     await list.getByLabel('Nueva tarea',{exact:true}).fill(`Recordatorio sintético ${username}`);
     await list.getByRole('button',{name:'Agregar',exact:true}).click();
     const row=list.locator('.checklist-item').filter({hasText:`Recordatorio sintético ${username}`});
@@ -39,6 +66,7 @@ for(const username of ['synthetic','synthetic-hr','synthetic-admin','synthetic-m
     if(!narrowLeft||!narrowRight) throw new Error('Faltan las tarjetas en celular');
     expect(narrowRight.y).toBeGreaterThanOrEqual(narrowLeft.y+narrowLeft.height);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth)).toBe(false);
+    if(username==='synthetic-hr')await page.locator('.original-dashboard').screenshot({path:'test-results/dashboard-order-mobile.png'});
     await page.getByRole('button',{name:'Activar modo oscuro',exact:true}).click();
     await expect(page.locator('.original-dashboard')).toHaveAttribute('data-theme','dark');
     await expect(page.getByRole('alert')).toHaveCount(0);

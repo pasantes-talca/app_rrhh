@@ -8,7 +8,7 @@ async function login(page:Page,username:string) {
   await expect(page).toHaveURL(/\/$/);
 }
 
-test('Inicio separa seguimiento propio y aprobaciones del supervisor y RRHH',async({browser})=>{
+test('al retirar los paneles de Inicio se conserva el historial y las revisiones en sus módulos',async({browser})=>{
   test.setTimeout(60000);
   const ownContext=await browser.newContext({viewport:{width:390,height:844}});
   const supervisorContext=await browser.newContext();
@@ -28,25 +28,31 @@ test('Inicio separa seguimiento propio y aprobaciones del supervisor y RRHH',asy
     const item=await response.json() as {id:number};
     await own.reload();
     await expect(own.locator('#appSidebar nav').getByRole('link',{name:'Mis solicitudes',exact:true})).toHaveCount(0);
-    const ownPanel=own.getByRole('region',{name:'Mis solicitudes',exact:true});
-    const ownRequest=ownPanel.locator(`a[href="/licencias?referencia=${String(item.id)}"]`);
+    await expect(own.getByRole('region',{name:'Mis solicitudes',exact:true})).toHaveCount(0);
+    await own.goto('/mis-solicitudes');
+    const ownRequest=own.getByRole('row').filter({has:own.locator(`a[href="/licencias?referencia=${String(item.id)}"]`)});
     await expect(ownRequest).toBeVisible();
-    await expect(ownPanel.getByRole('button',{name:'Aprobar',exact:true})).toHaveCount(0);
+    await expect(own.getByRole('button',{name:'Aprobar',exact:true})).toHaveCount(0);
     expect(await own.evaluate(()=>document.documentElement.scrollWidth>document.documentElement.clientWidth)).toBe(false);
     await login(supervisor,'synthetic-manager');
-    const supervisorPanel=supervisor.getByRole('region',{name:'Pendientes de mi aprobación',exact:true});
-    await supervisorPanel.locator(`a[href="/licencias?vista=gestion&referencia=${String(item.id)}"]`).click();
+    await expect(supervisor.getByRole('region',{name:'Pendientes de mi aprobación',exact:true})).toHaveCount(0);
+    const supervisorInbox=await (await supervisor.request.get('/api/v1/workflows/inbox')).json() as {items:Array<{url:string}>};
+    const supervisorRequest=supervisorInbox.items.find(row=>row.url===`/licencias?vista=gestion&referencia=${String(item.id)}`);
+    expect(supervisorRequest).toBeDefined();
+    await supervisor.goto(`/licencias?vista=gestion&referencia=${String(item.id)}`);
     await expect(supervisor).toHaveURL(new RegExp('/licencias\\?.*referencia='+String(item.id)));
     supervisor.once('dialog',dialog=>{void dialog.accept('Primera revisión');});
     await supervisor.getByRole('button',{name:'Aprobar',exact:true}).click();
     await login(hr,'synthetic-hr');
-    const hrPanel=hr.getByRole('region',{name:'Pendientes de mi aprobación',exact:true});
-    await expect(hrPanel).toContainText('Revisión de RRHH');
-    await hrPanel.locator(`a[href="/licencias?vista=gestion&referencia=${String(item.id)}"]`).click();
+    await expect(hr.getByRole('region',{name:'Pendientes de mi aprobación',exact:true})).toHaveCount(0);
+    const hrInbox=await (await hr.request.get('/api/v1/workflows/inbox')).json() as {items:Array<{url:string;stage:string}>};
+    expect(hrInbox.items.find(row=>row.url===`/licencias?vista=gestion&referencia=${String(item.id)}`)?.stage).toBe('Revisión de RRHH');
+    await hr.goto(`/licencias?vista=gestion&referencia=${String(item.id)}`);
     hr.once('dialog',dialog=>{void dialog.accept('Segunda revisión');});
     await hr.getByRole('button',{name:'Aprobar',exact:true}).click();
     await hr.goto('/');
-    await expect(hrPanel.locator(`a[href="/licencias?vista=gestion&referencia=${String(item.id)}"]`)).toHaveCount(0);
+    const resolvedInbox=await (await hr.request.get('/api/v1/workflows/inbox')).json() as {items:Array<{url:string}>};
+    expect(resolvedInbox.items.some(row=>row.url===`/licencias?vista=gestion&referencia=${String(item.id)}`)).toBe(false);
     await own.reload();
     await expect(ownRequest).toContainText('Aprobada');
   } finally {

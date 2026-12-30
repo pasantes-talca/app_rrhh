@@ -23,11 +23,14 @@ test('instalación móvil usa manifiesto, iconos públicos y confirmación del u
   await page.goto('/login');
   await expect(page).toHaveTitle('Talca Capital Humano');
   const favicon = page.locator('link[rel="icon"]');
+  await expect(favicon).toHaveCount(1);
   await expect(favicon).toHaveAttribute('href', '/favicon-capital-humano.png');
   const faviconResponse = await page.request.get('/favicon-capital-humano.png');
   expect(faviconResponse.status()).toBe(200);
   expect(faviconResponse.headers()['content-type']).toContain('image/png');
   expect((await faviconResponse.body()).subarray(0, 8)).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+  await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute('href', '/api/v1/app-icons/180.png?v=ondas-rojas-1');
+  expect((await page.request.get('/api/v1/app-icons/180.png?v=ondas-rojas-1')).status()).toBe(200);
   await expect(page.locator('.talca-login-brand')).toHaveAccessibleName('Talca Capital Humano');
   await expect(page.locator('.talca-login-brand')).toContainText('Capital Humano');
   await expect(page.locator('.talca-login-brand')).not.toContainText('Siempre con vos');
@@ -45,6 +48,7 @@ test('instalación móvil usa manifiesto, iconos públicos y confirmación del u
   expect(manifest.display).toBe('standalone');
   expect(manifest.start_url).toBe('/');
   for (const icon of manifest.icons) {
+    expect(icon.src).toContain('?v=ondas-rojas-1');
     const response = await page.request.get(icon.src);
     expect(response.status()).toBe(200);
     expect(response.headers()['content-type']).toContain('image/png');

@@ -27,7 +27,7 @@ export function RequestsPage() {
   const row=detail.data;
   const open=Boolean(row&&['Pendiente','En revisión','Falta documentación'].includes(row.status));
   return <section className="mx-auto max-w-6xl space-y-6">
-    <Link className="font-bold text-talca-600" to="/#mis-solicitudes">← Volver a mis solicitudes en Inicio</Link>
+    <Link className="font-bold text-talca-600" to="/">← Volver a Inicio</Link>
     <header><p className="eyebrow">AUTOGESTIÓN</p><h1 className="text-3xl font-black">{manage?'Gestión de trámites':'Mis solicitudes'}</h1><p className="mt-2 text-neutral-500">Solicitudes, documentación pendiente, resoluciones e historial en un solo lugar.</p></header>
     {canManage&&<nav className="flex flex-wrap gap-2" aria-label="Vistas de trámites"><Button variant={!manage?'default':'outline'} onClick={()=>{setPage(1);setParams({});}}>Mis solicitudes</Button><Button variant={manage?'default':'outline'} onClick={()=>{setPage(1);setParams({vista:'gestion'});}}>Gestión de RRHH</Button></nav>}
     {manage&&<SectionCompanyFilter/>}

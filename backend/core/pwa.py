@@ -11,9 +11,11 @@ from PIL import Image, ImageOps
 @lru_cache(maxsize=12)
 def _icon(path, modified, size):
     with Image.open(path) as source:
-        logo = ImageOps.contain(source.convert('RGBA'), (int(size * .7), int(size * .7)), Image.Resampling.LANCZOS)
-        canvas = Image.new('RGB', (size, size), '#1b1717')
-        canvas.paste(logo, ((size - logo.width) // 2, (size - logo.height) // 2), logo)
+        # El arte tiene márgenes laterales transparentes: el encuadre cuadrado
+        # central conserva completa la placa y mejora su lectura como ícono.
+        logo = ImageOps.fit(source.convert('RGBA'), (size, size), Image.Resampling.LANCZOS)
+        canvas = Image.new('RGB', (size, size), '#ffffff')
+        canvas.paste(logo, (0, 0), logo)
         output = BytesIO()
         canvas.save(output, format='PNG')
         return output.getvalue()
@@ -21,9 +23,9 @@ def _icon(path, modified, size):
 
 @require_safe
 def app_icon(request, size):
-    if size not in {180, 192, 512}:
+    if size not in {32, 48, 180, 192, 512}:
         raise Http404()
-    path = Path(settings.FRONTEND_DIST) / 'logo-talca.png'
+    path = Path(settings.FRONTEND_DIST) / 'logo-talca-capital-humano-ondas.png'
     try:
         content = _icon(str(path), path.stat().st_mtime_ns, size)
     except (OSError, ValueError):
