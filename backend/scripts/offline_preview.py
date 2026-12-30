@@ -53,6 +53,8 @@ def main():
     runner = get_runner(settings)(verbosity=0)
     state = runner.setup_databases()
     with TemporaryDirectory(prefix="talca-offline-") as folder:
+        from ausentismo.models import TipoAusencia
+        TipoAusencia.objects.create(codigo=5, categoria='INJUSTIFICADA', descripcion='FALTA SIN AVISO')
         settings.PRIVATE_UPLOAD_ROOT = Path(folder)
         settings.MEDIA_ROOT = Path(folder)
         settings.LEGACY_UPLOAD_ROOT = Path(folder) / "old"

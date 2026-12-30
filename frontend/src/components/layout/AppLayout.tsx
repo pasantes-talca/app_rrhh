@@ -1,6 +1,6 @@
 import { hasRole, roleLabel } from "../../lib/roles";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Activity, BookOpen, Building2, CalendarDays, CalendarX2, ChevronDown, Clock3, FileText, HeartHandshake, LayoutDashboard, LogOut, Megaphone, Menu, Moon, ReceiptText, Settings, ShieldAlert, ShieldCheck, Sun, UserRound, Users, X } from "lucide-react";
+import { Activity, BookOpen, Building2, CalendarDays, CalendarX2, ChevronDown, Clock3, FileText, HeartHandshake, LayoutDashboard, LogOut, Megaphone, Menu, Moon, ReceiptText, Settings, ShieldAlert, Sun, UserRound, Users, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { BackButton } from './back-button';
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
@@ -40,7 +40,6 @@ export function AppLayout() {
       { to: "/sanciones", label: "Sanciones", icon: ShieldAlert },
       { to: "/noticias", label: "Noticias", icon: Megaphone },
       { to: "/documentos", label: "Legajos digitales", icon: FileText },
-      { to: "/documentos?vista=privado", label: "Archivo privado", icon: ShieldCheck },
       { to: "/recibos", label: "Recibos de sueldo", icon: ReceiptText },
     ] : [
       ...(session.data?.can_request_overtime || session.data?.can_review_overtime ? [{ to: "/horas-extra", label: session.data.can_request_overtime ? "Mis horas extra" : "Revisión de horas extra", icon: Clock3 }] : []),

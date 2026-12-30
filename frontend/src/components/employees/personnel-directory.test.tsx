@@ -99,8 +99,9 @@ test('combina estado, empresa y plaza con búsqueda y restablece la página al f
   await waitFor(()=>{expect(listEmployees).toHaveBeenLastCalledWith('Persona',2,'',{companies:[],plazas:[]});});
   const filters=within(screen.getByRole('group',{name:'Filtros de nómina'}));
   expect(filters.getByText('Estado',{exact:true})).toBeVisible();
-  expect(filters.getByText('Empresa',{exact:true})).toBeVisible();
-  expect(filters.getByText('Plaza',{exact:true})).toBeVisible();
+  expect(filters.getByText('Empleados',{exact:true})).toBeVisible();
+  expect(filters.getByLabelText('Filtrar por empresas')).toBeVisible();
+  expect(filters.getByLabelText('Filtrar por plazas')).toBeVisible();
   fireEvent.click(filters.getByLabelText('Filtrar por empresas'));
   fireEvent.click(await filters.findByRole('checkbox',{name:'Oeste'}));
   await waitFor(()=>{expect(listEmployees).toHaveBeenLastCalledWith('Persona',1,'',{companies:['1'],plazas:[]});});

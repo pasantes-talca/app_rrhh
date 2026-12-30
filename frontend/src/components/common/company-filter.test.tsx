@@ -10,8 +10,8 @@ vi.mock("../../api/rrhh", () => ({ request: vi.fn() }));
 const companies = [{ value: "1", label: "Oeste" }, { value: "2", label: "Oelsas" }, { value: "3", label: "Consultora Officient" }, { value: "4", label: "Consultora Bakim" }, {value:"5",label:"PCM"}];
 beforeEach(() => { vi.clearAllMocks(); });
 afterEach(() => { cleanup(); });
-function show(simplified=false,caption='Empresa de los empleados') {
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}><CompanyFilter simplified={simplified} caption={caption}/></QueryClientProvider>);
+function show() {
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}><CompanyFilter/></QueryClientProvider>);
 }
 
 test.each(['companies', 'plazas'] as const)('actualiza %s sin desmontar el contenido ni perder el borrador y el desplegable', async field => {
@@ -28,7 +28,7 @@ test.each(['companies', 'plazas'] as const)('actualiza %s sin desmontar el conte
     const data = useQuery({ queryKey: ['dashboard'], queryFn: fetchData });
     const [draft, setDraft] = useState('');
     if (!data.data) return <p>Cargando pantalla</p>;
-    return <main><p>{data.data}</p><input aria-label="Borrador" value={draft} onChange={event => { setDraft(event.target.value); }}/><CompanyFilter simplified/></main>;
+    return <main><p>{data.data}</p><input aria-label="Borrador" value={draft} onChange={event => { setDraft(event.target.value); }}/><CompanyFilter/></main>;
   }
   render(<QueryClientProvider client={client}><Page/></QueryClientProvider>);
   const draft = screen.getByLabelText('Borrador');
@@ -66,7 +66,7 @@ test('inicio simplificado muestra los nombres sin avatares, ayudas ni botones Li
     if(values.plazas)selectedPlazas=values.plazas;
     return Promise.resolve(Response.json({selected,selected_plazas:selectedPlazas,companies,plazas}));
   });
-  show(true,'Empleados');
+  show();
   expect(document.querySelector('.company-filter-caption strong')).toHaveTextContent(/^Empleados$/);
   await waitFor(()=>{expect(screen.getByLabelText('Filtrar por empresas')).toHaveTextContent('Todas las empresas');});
   fireEvent.click(screen.getByLabelText('Filtrar por empresas'));
@@ -96,15 +96,16 @@ test('inicio simplificado muestra los nombres sin avatares, ayudas ni botones Li
   expect(screen.getByLabelText('Filtrar por plazas')).toHaveFocus();
 });
 
-test('otros módulos conservan el selector habitual con sus acciones de cierre',async()=>{
+test('todos los módulos usan el mismo selector de Empleados sin ayudas ni acciones de cierre',async()=>{
   vi.mocked(request).mockResolvedValue(Response.json({selected:[],companies,selected_plazas:[],plazas:[{value:'salta',label:'Salta'}]}));
   show();
-  expect(document.querySelector('.company-filter-caption strong')).toHaveTextContent(/^Empresa de los empleados$/);
+  expect(document.querySelector('.company-filter-caption strong')).toHaveTextContent(/^Empleados$/);
   fireEvent.click(screen.getByLabelText('Filtrar por empresas'));
   await screen.findByRole('checkbox',{name:'Oeste'});
-  expect(screen.getByText('Elegí una o varias empresas asignadas a los empleados.')).toBeVisible();
-  expect(screen.getByRole('button',{name:'Listo'})).toBeVisible();
-  expect(document.querySelector('.company-option-avatar')).not.toBeNull();
+  expect(screen.queryByText(/Elegí una o varias|Personalizá la información/)).not.toBeInTheDocument();
+  expect(screen.queryByRole('button',{name:'Listo'})).not.toBeInTheDocument();
+  expect(document.querySelector('.company-option-avatar')).toBeNull();
+  expect(document.querySelector('.company-filter')).toHaveClass('company-filter-simple');
 });
 
 test('busca empresas y plazas sin quitar las selecciones que quedan ocultas por la búsqueda',async()=>{

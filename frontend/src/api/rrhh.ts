@@ -65,7 +65,7 @@ const vacationCalendarSchema = z.object({
 export type VacationCalendar = z.infer<typeof vacationCalendarSchema>;
 
 const absenceViewSchema = z.object({ id: z.number(), employee_number: z.string(), employee_name: z.string(), area: z.string().nullable(), plant: z.string().nullable(), type_code: z.number(), category: z.string(), description: z.string(), date_from: z.string(), date_to: z.string(), calendar_days: z.number() });
-const absencePageSchema = z.object({ items: z.array(absenceViewSchema), total_records: z.number(), total_people: z.number(), total_days: z.number(), page: z.number(), page_size: z.number() });
+const absencePageSchema = z.object({ items: z.array(absenceViewSchema), total_records: z.number(), total_people: z.number(), total_days: z.number(), page: z.number(), page_size: z.number(), can_create: z.boolean().default(false) });
 export type AbsencePage = z.infer<typeof absencePageSchema>;
 const seriesSchema = z.object({ labels: z.array(z.string()), values: z.array(z.coerce.number()) });
 const absenceIndicatorsSchema = z.object({ date_from: z.string(), date_to: z.string(), active_employees: z.number(), absent_employees: z.number(), absent_workdays: z.number(), rate: z.number(), unjustified_days: z.number(), average_per_absent_employee: z.number(), variation: z.number().nullable(), categories: seriesSchema, people: seriesSchema, areas: seriesSchema, weekdays: seriesSchema, detail: z.array(absenceViewSchema) });
@@ -347,12 +347,33 @@ export async function resolveVacation(id:number,decision:"Aprobada"|"Rechazada",
   return vacationResult(await request(`/api/v1/vacations/requests/${String(id)}/hr-resolution`,{method:"POST",body:JSON.stringify({decision,observation})}));
 }
 
-export async function getAbsencePage(query = ""): Promise<AbsencePage> {
-  const now = new Date();
-  const params = new URLSearchParams({ q: query, date_from: now.getFullYear().toString() + "-01-01", date_to: now.getFullYear().toString() + "-12-31" });
+export async function getAbsencePage(query = "", year = Number(new Date().toLocaleDateString('sv-SE', {timeZone:'America/Argentina/Buenos_Aires'}).slice(0,4)), page = 1): Promise<AbsencePage> {
+  const params = new URLSearchParams({ q: query, date_from: `${String(year)}-01-01`, date_to: `${String(year)}-12-31`, page: String(page) });
   const response = await request("/api/v1/absence?" + params.toString());
   if (!response.ok) throw new Error(response.status === 403 ? "No tenés permiso para consultar ausentismo" : "No fue posible cargar ausentismo");
   return absencePageSchema.parse(await response.json());
+}
+
+export async function getAbsenceTypes() {
+  const response = await request('/api/v1/absence/types');
+  if(!response.ok) throw new Error('No fue posible cargar los tipos de ausentismo.');
+  return z.array(z.object({code:z.number(),category:z.string(),description:z.string()})).parse(await response.json());
+}
+
+export async function getAbsenceEmployees() {
+  const response = await request('/api/v1/absence/employees');
+  if(!response.ok) throw new Error('No fue posible cargar los empleados habilitados.');
+  return z.array(z.object({id:z.number(),display_name:z.string(),employee_number:z.string().nullable(),state:z.string().nullable()})).parse(await response.json());
+}
+
+export async function createAbsence(input:{employee_id:number;type_code:number;date_from:string;days:number;reference:string}) {
+  const response = await request('/api/v1/absence',{method:'POST',body:JSON.stringify(input)});
+  if(!response.ok) {
+    const body:unknown=await response.json().catch(()=>null);
+    const messages=vacationErrors(body);
+    throw new Error(messages.length?messages.join(' · '):'No fue posible guardar el ausentismo. Intentá nuevamente.');
+  }
+  return absenceViewSchema.parse(await response.json());
 }
 
 export async function getAbsenceIndicators(year: number, month: number, plant = ""): Promise<AbsenceIndicators> {

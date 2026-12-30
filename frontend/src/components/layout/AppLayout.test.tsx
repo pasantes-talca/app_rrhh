@@ -117,7 +117,8 @@ test.each(['empleado','supervisor','gerencia','recursos_humanos','administrador'
   expect(labels.filter(label=>label==='Inicio')).toHaveLength(1);
   expect(labels.slice(1)).toEqual([...labels.slice(1)].sort((a,b)=>a.localeCompare(b,'es',{sensitivity:'base'})));
   expect(labels.indexOf('Nómina')).toBeLessThan(labels.indexOf('Noticias'));
-  if(role==='administrador')expect(labels.slice(0,4)).toEqual(['Inicio','Administración','Archivo privado','Ausentismo']);
+  if(role==='administrador')expect(labels.slice(0,3)).toEqual(['Inicio','Administración','Ausentismo']);
+  expect(within(menu).queryByRole('link',{name:'Archivo privado'})).not.toBeInTheDocument();
   expect(within(menu).getByRole('link',{name:'Nómina'})).toHaveAttribute('href','/nomina');
   expect(within(menu).getByRole('link',{name:'Valores'})).toHaveAttribute('href','/valores');
   expect(within(menu).queryByRole('link',{name:/Enviar a RR/})).not.toBeInTheDocument();

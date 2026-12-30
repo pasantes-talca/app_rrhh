@@ -4,6 +4,7 @@ from datetime import date, timedelta
 
 from ausentismo.models import Ausencia, AusentismoEmpleado
 from core.company_scope import source_records
+from ausentismo.services import absence_records
 
 
 MESES = ('', 'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -55,7 +56,7 @@ def capacidad_habil(empleados, desde, hasta):
 
 def ausencias_periodo(desde, hasta, planta='', request=None):
     consulta = Ausencia.objects.select_related("tipo").filter(fecha_inicio__lte=hasta, fecha_fin__gte=desde)
-    consulta = source_records(consulta, request)
+    consulta = absence_records(consulta, request)
     if planta:
         consulta = consulta.filter(planta_origen=planta)
     return consulta.order_by("fecha_inicio", "id")

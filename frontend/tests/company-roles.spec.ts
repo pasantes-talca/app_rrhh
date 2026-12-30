@@ -47,7 +47,7 @@ test("Gerencia y RRHH combinan menús y filtran empresas con persistencia y dise
   await expect(plaza).toContainText('Mendoza, Salta');
   await expect(page.getByRole('checkbox', {name:'Mendoza',exact:true})).toBeEnabled();
   await page.getByRole('button', {name:'Quitar filtro de plazas',exact:true}).click();
-  await page.getByRole('button', {name:'Listo, plazas',exact:true}).click();
+  await page.keyboard.press('Escape');
   await filter.click();
   await expect(page.getByRole('checkbox', {name:'Oeste', exact:true})).toBeEnabled();
   await page.getByRole('checkbox', {name:'Oeste', exact:true}).uncheck();
@@ -73,7 +73,7 @@ test("Gerencia y RRHH combinan menús y filtran empresas con persistencia y dise
   await page.screenshot({ path: 'test-results/company-filter-mobile-dark.png', fullPage: true, animations:'disabled' });
   await page.setViewportSize({width:1280,height:900});
   await page.screenshot({ path:'test-results/company-filter-desktop-dark.png', fullPage:false, animations:'disabled' });
-  await page.getByRole('button', {name:'Listo',exact:true}).click();
+  await page.keyboard.press('Escape');
   const companyPosition = await filter.boundingBox();
   const plazaPosition = await plaza.boundingBox();
   expect(companyPosition).not.toBeNull();

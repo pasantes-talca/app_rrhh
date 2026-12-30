@@ -652,6 +652,34 @@ trámites ya instaladas; si faltan, las correcciones fallan sin guardar cambios.
 Para publicar: actualizar backend/frontend, compilar con `npm.cmd run build`
 en `frontend` y reiniciar el arranque habitual. No se cambia el puerto 5000.
 
+## Carga manual de Ausentismo — 30/12/2026
+
+RR. HH. y Administración disponen de «Cargar ausentismo»: empleado de la ficha
+maestra, tipo del catálogo existente, fecha de inicio y cantidad entera de días
+corridos. La fecha final es inclusiva y se calcula automáticamente, siguiendo
+la estructura de HECHOS del libro de ausentismo. No genera solicitudes,
+aprobaciones ni descuentos de vacaciones. Gerencia sin RR. HH. sólo consulta.
+Se respetan el alcance de empresa/plaza y las denegaciones explícitas de crear.
+La carga queda auditada y un reintento del mismo envío no la duplica.
+
+La columna nullable `rrhh.ausencias.empleado_id` vincula las nuevas cargas a
+`rrhh.empleados`, sin inventar relaciones con Trilay ni modificar importados.
+La consulta histórica sigue disponible si la columna aún no está habilitada.
+Para habilitar: respaldo privado verificado con el cliente PostgreSQL de versión
+compatible, luego `manage.py enable_manual_absence --backup-manifest RUTA --apply`.
+El comando sin `--apply` sólo verifica el respaldo. La migración aditiva es
+`backend/ausentismo/migrations/20261230_carga_manual.sql`; no requiere tablas nuevas.
+La lista permite elegir año y recorrer páginas para consultar las cargas guardadas.
+
+Habilitado el 30/12/2026, previa autorización del respaldo privado y la columna.
+Se verificó la conservación de los 566 registros históricos y de los 14 tipos
+del catálogo; no se cargaron pruebas en la BD corporativa. Respaldo privado:
+`.backups/talca-20261230-141150-8b8a48c3/manifest.json`.
+Para el respaldo se usó el cliente portable PostgreSQL 18, con checksum y firma
+de EDB verificados, guardado en `.backups/postgres-client-18`; no se instaló ni
+se inició un servidor adicional. El intento previo con el cliente 13 falló sin
+modificar el origen y su carpeta parcial se conserva para revisión.
+
 ## Instalar en el celular — 17/12/2026
 
 Abrir `https://rrhh.talca.com.ar` desde el navegador del celular y tocar
@@ -1497,6 +1525,10 @@ Actualización 16/12/2026: Licencias también separa **Mis licencias** de
 **Gestión del personal**. RRHH conserva sus solicitudes propias y puede enviarlas
 igual que cualquier empleado con ficha vinculada; no puede resolver las suyas.
 Los filtros solo aparecen en gestión, para quienes ya tengan permiso de usarlos.
+En todos los módulos, incluida Nómina, empresa y plaza usan el mismo bloque
+«Empleados» de Inicio: opciones por nombre, sin avatares, ayudas ni botón
+«Listo». La selección se aplica directamente, sin reconstruir la pantalla;
+Nómina conserva sus filtros locales y no cambia la selección global de Gerencia.
 Supervisión se determina por la relación explícita de la ficha maestra
 (`empleados.supervisor_id`), con respaldo de relaciones explícitas de Trilay
 cuando falte el vínculo maestro. La vista del equipo no exige un rol adicional
@@ -1701,7 +1733,8 @@ El inicio recupera cuatro indicadores de gestión, novedades, checklist/calendar
 bandejas recientes, cumpleaños, fechas importantes y accesos rápidos. Django
 entrega las bandejas con el alcance del usuario; el conteo de documentos recibidos
 por RRHH excluye cargas hechas por RRHH, igual que el portal original. El enlace
-Archivo privado abre `documentos?vista=privado`; su autorización sigue en backend.
+El menú lateral no incluye «Archivo privado». Se conserva el botón «Privado»
+dentro de Legajos digitales (`documentos?vista=privado`), con autorización en backend.
 Estos cambios no certifican igualdad visual de todos los formularios y módulos:
 la comparación integral de las pantallas restantes sigue pendiente. No se
 usa un proxy hacia Flask ni se sustituye Django por Flask.

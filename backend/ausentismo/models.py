@@ -13,6 +13,7 @@ class TipoAusencia(models.Model):
 
 
 class Ausencia(models.Model):
+    empleado = models.ForeignKey("licencias.EmpleadoLegacy", db_column="empleado_id", on_delete=models.DO_NOTHING, null=True)
     empleado2 = models.ForeignKey("empleados.Empleado", db_column="empleado2_id", on_delete=models.DO_NOTHING, null=True)
     tipo = models.ForeignKey(TipoAusencia, db_column="tipo_codigo", on_delete=models.DO_NOTHING)
     fecha_inicio = models.DateField()
@@ -22,6 +23,9 @@ class Ausencia(models.Model):
     nombre_origen = models.CharField(max_length=350, null=True)
     area_origen = models.CharField(max_length=150, null=True)
     planta_origen = models.CharField(max_length=150, null=True)
+    origen = models.CharField(max_length=30, default='SISTEMA')
+    referencia_origen = models.CharField(max_length=150, default='', unique=False)
+    tipo_descripcion_origen = models.CharField(max_length=200, null=True)
 
     class Meta:
         managed = False

@@ -53,7 +53,7 @@ export function DashboardPage() {
         </section>
         <CalendarPanel year={year} month={month} events={data.calendar_events} onChange={changeMonth}/>
       </div>
-    {theme?.canFilterCompany && <CompanyFilter simplified caption="Empleados"/>}
+    {theme?.canFilterCompany && <CompanyFilter/>}
     <div className="row g-3 mt-1 dashboard-stats">
       {management && <Stat icon={<Users/>} label="Empleados activos" value={data.counts.active_employees ?? 0} to="/empleados" color="blue"/>}
       {!management && <Stat icon={<FileText/>} label="Documentos disponibles" value={data.counts.received_documents} to="/documentos" color="blue"/>}

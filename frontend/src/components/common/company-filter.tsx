@@ -21,8 +21,8 @@ async function select(selection: Selection) {
   return schema.parse(await response.json());
 }
 
-type Props = {roster?:{value:RosterFilters;onChange:(value:RosterFilters)=>void};compact?:boolean;simplified?:boolean;caption?:string};
-export function CompanyFilter({roster,compact=false,simplified=false,caption='Empresa de los empleados'}:Props={}) {
+type Props = {roster?:{value:RosterFilters;onChange:(value:RosterFilters)=>void}};
+export function CompanyFilter({roster}:Props={}) {
   const client = useQueryClient();
   const [draft, setDraft] = useState<string[] | null>(null);
   const [draftPlazas, setDraftPlazas] = useState<string[] | null>(null);
@@ -64,17 +64,16 @@ export function CompanyFilter({roster,compact=false,simplified=false,caption='Em
   const labels = companies.filter(company => selected.includes(company.value)).map(company => company.label);
   const title = selected.length === 0 ? (companies.length === 1 ? companies[0]?.label ?? "Todas las empresas" : "Todas las empresas") : labels.join(", ");
   const shortTitle = selected.length > 1 ? `${selected.length.toString()} empresas seleccionadas` : title;
-  const initials: Record<string, string> = { oeste: "O", oelsa: "OE", consultora_officient: "OF", consultora_bakim: "BA",unassigned:"—" };
-  return <div className={`company-filter${compact?' company-filter-compact':''}${simplified?' company-filter-simple':''}`} aria-busy={change.isPending}>
-    <div className="company-filter-row">{!compact&&<span className="company-filter-caption"><span className="company-filter-symbol"><Building2 size={18}/></span><span><strong>{caption}</strong>{!simplified&&<small>Personalizá la información que querés ver</small>}</span></span>}
+  return <div className="company-filter company-filter-simple" aria-busy={change.isPending}>
+    <div className="company-filter-row"><span className="company-filter-caption"><span className="company-filter-symbol"><Building2 size={18}/></span><span><strong>Empleados</strong></span></span>
       <div className="company-filter-controls"><details ref={dropdown} className="company-multiselect" onToggle={event => { if (!event.currentTarget.open) setCompanySearch(''); }}>
         <summary aria-label="Filtrar por empresas" title={title}>
-          <SlidersHorizontal size={16}/><span className="company-filter-value">{compact&&<small className="roster-filter-label">Empresa</small>}{query.isLoading ? "Cargando empresas…" : shortTitle}</span>
+          <SlidersHorizontal size={16}/><span className="company-filter-value">{query.isLoading ? "Cargando empresas…" : shortTitle}</span>
           {selected.length > 0 && <span className="company-filter-count" aria-hidden="true">{selected.length}</span>}
           {change.isPending ? <LoaderCircle size={16} className="company-filter-spinner"/> : <ChevronDown size={16} className="company-filter-chevron"/>}
         </summary>
         <div className="company-multiselect-menu" role="group" aria-label="Empresas de los empleados">
-          <header className="company-multiselect-heading"><strong>Filtrar por empresa</strong>{!simplified&&<span>Elegí una o varias empresas asignadas a los empleados.</span>}</header>
+          <header className="company-multiselect-heading"><strong>Filtrar por empresa</strong></header>
           <label className="company-multiselect-search"><Search size={16} aria-hidden="true"/><input type="search" aria-label="Buscar empresas" placeholder="Buscar empresa…" value={companySearch} onChange={event => { setCompanySearch(event.target.value); }}/></label>
           <div className="company-multiselect-actions">
             <button type="button" disabled={disabled} onClick={() => { chooseCompanies(companies.map(company => company.value)); }}><CheckCheck size={14}/>Seleccionar todas</button>
@@ -83,30 +82,27 @@ export function CompanyFilter({roster,compact=false,simplified=false,caption='Em
           <div className="company-multiselect-options">{visibleCompanies.map(company => <label key={company.value} className="company-multiselect-option" data-selected={selected.includes(company.value)}>
             <input type="checkbox" checked={selected.includes(company.value)} disabled={disabled}
               onChange={event => { chooseCompanies(event.target.checked ? [...selected, company.value] : selected.filter(value => value !== company.value)); }}/>
-            {!simplified&&<span className="company-option-avatar" aria-hidden="true">{initials[company.value] ?? company.label.slice(0, 2).toUpperCase()}</span>}
             <span className="company-option-name">{company.label}</span>
             <span className="company-option-check" aria-hidden="true"><Check size={13}/></span>
           </label>)}{!visibleCompanies.length && !query.isLoading && <p role="status" className="p-3 text-sm">No hay empresas que coincidan.</p>}</div>
           {query.isLoading && <small role="status">Cargando empresas…</small>}
-          {!simplified&&<footer className="company-multiselect-footer"><span aria-live="polite">{selected.length > 0 ? `${selected.length.toString()} de ${companies.length.toString()} seleccionadas` : "Sin filtro de empresa"}<small>Los cambios se aplican al seleccionar.</small></span><button type="button" onClick={() => { if (dropdown.current) dropdown.current.open = false; }}>Listo</button></footer>}
         </div>
       </details>
       <details ref={regionDropdown} className="company-multiselect region-multiselect" onToggle={event => { if (!event.currentTarget.open) setPlazaSearch(''); }}>
-        <summary aria-label="Filtrar por plazas"><MapPin size={16}/><span className="company-filter-value">{compact&&<small className="roster-filter-label">Plaza</small>}{selectedPlazas.length === 0 ? "Todas las plazas" : plazas.filter(plaza => selectedPlazas.includes(plaza.value)).map(plaza => plaza.label).join(", ")}</span><ChevronDown size={16}/></summary>
+        <summary aria-label="Filtrar por plazas"><MapPin size={16}/><span className="company-filter-value">{selectedPlazas.length === 0 ? "Todas las plazas" : plazas.filter(plaza => selectedPlazas.includes(plaza.value)).map(plaza => plaza.label).join(", ")}</span><ChevronDown size={16}/></summary>
         <div className="company-multiselect-menu" role="group" aria-label="Plazas de los empleados">
-          <header className="company-multiselect-heading"><strong>Filtrar por plaza</strong>{!simplified&&<span>Elegí una o varias plazas laborales registradas en las fichas.</span>}</header>
+          <header className="company-multiselect-heading"><strong>Filtrar por plaza</strong></header>
           <label className="company-multiselect-search"><Search size={16} aria-hidden="true"/><input type="search" aria-label="Buscar plazas" placeholder="Buscar plaza…" value={plazaSearch} onChange={event => { setPlazaSearch(event.target.value); }}/></label>
           <div className="company-multiselect-actions"><button type="button" aria-label="Seleccionar todas las plazas" disabled={disabled} onClick={() => { choose({plazas: plazas.map(plaza => plaza.value)}); }}><CheckCheck size={14}/>Seleccionar todas</button><button type="button" aria-label="Quitar filtro de plazas" disabled={disabled || selectedPlazas.length === 0} onClick={() => { choose({plazas: []}); }}><RotateCcw size={13}/>Quitar filtro</button></div>
           <div className="company-multiselect-options">{visiblePlazas.map(plaza => <label key={plaza.value} className="company-multiselect-option" data-selected={selectedPlazas.includes(plaza.value)}>
             <input type="checkbox" checked={selectedPlazas.includes(plaza.value)} disabled={disabled} onChange={event => { choose({plazas: event.target.checked ? [...selectedPlazas, plaza.value] : selectedPlazas.filter(value => value !== plaza.value)}); }}/>
-            {!simplified&&<span className="company-option-avatar"><MapPin size={16}/></span>}<span className="company-option-name">{plaza.label}</span><span className="company-option-check" aria-hidden="true"><Check size={13}/></span>
+            <span className="company-option-name">{plaza.label}</span><span className="company-option-check" aria-hidden="true"><Check size={13}/></span>
           </label>)}{!visiblePlazas.length && !query.isLoading && <p role="status" className="p-3 text-sm">No hay plazas que coincidan.</p>}</div>
-          {!simplified&&<footer className="company-multiselect-footer"><span>Los cambios se aplican al seleccionar.</span><button type="button" aria-label="Listo, plazas" onClick={() => { if (regionDropdown.current) regionDropdown.current.open = false; }}>Listo</button></footer>}
         </div>
       </details></div>
     </div>
     {selected.length > 1 && <div className="company-filter-tags" aria-label="Empresas seleccionadas">{labels.map(label => <span key={label}>{label}</span>)}</div>}
-    {selectedPlazas.length > 0 && <div className="company-filter-tags" aria-label="Plazas seleccionadas">{plazas.filter(plaza => selectedPlazas.includes(plaza.value)).map(plaza => <span key={plaza.value}>{!simplified&&<MapPin size={11}/>} {plaza.label}</span>)}</div>}
+    {selectedPlazas.length > 0 && <div className="company-filter-tags" aria-label="Plazas seleccionadas">{plazas.filter(plaza => selectedPlazas.includes(plaza.value)).map(plaza => <span key={plaza.value}>{plaza.label}</span>)}</div>}
     {(query.isError || change.isError) && <p role="alert">{change.error?.message ?? query.error?.message}</p>}
   </div>;
 }

@@ -14,6 +14,7 @@ for(const [username,management] of [['synthetic',false],['synthetic-manager',fal
     await page.getByRole('button',{name:'Ingresar',exact:true}).click();
     await expect(page).toHaveURL(/\/$/);
     const menu=page.locator('#appSidebar nav');
+    await expect(menu.getByRole('link',{name:'Archivo privado',exact:true})).toHaveCount(0);
     await expect(page.getByRole('heading',{name:'Mi checklist',exact:true})).toBeVisible();
     await expect(page.getByRole('heading',{name:'Mis solicitudes',exact:true})).toHaveCount(0);
     await expect(menu.getByRole('link',{name:'Mis solicitudes',exact:true})).toHaveCount(0);

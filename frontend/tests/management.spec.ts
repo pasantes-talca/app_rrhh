@@ -70,12 +70,13 @@ test("inicio conserva identidad corporativa y menú móvil sin desbordamiento", 
   expect(font).toContain("Inter");
   await expect(page.getByRole("heading", { name: "Mi checklist" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Accesos rápidos" })).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "Archivo privado", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Archivo privado", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Activar modo oscuro", exact: true }).click();
   await expect(page.locator(".original-dashboard")).toHaveAttribute("data-theme", "dark");
   await expect(page.locator(".original-dashboard .dashboard-stat").first()).toHaveCSS("background-color", "rgb(33, 27, 28)");
   await page.getByRole("button", { name: "Activar modo claro", exact: true }).click();
-  await page.getByRole("link", { name: "Archivo privado", exact: true }).click();
+  await page.getByRole("link", { name: "Legajos digitales", exact: true }).click();
+  await page.getByRole("button", { name: "Privado", exact: true }).click();
   await expect(page).toHaveURL(/\/documentos\?vista=privado$/);
   await expect(page.getByRole("heading", { name: "Documentos de empleados", exact: true })).toBeVisible();
   await page.goto("/");

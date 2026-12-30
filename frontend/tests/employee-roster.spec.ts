@@ -24,7 +24,7 @@ test('RRHH crea y encuentra una ficha sin empresa sin intentar duplicarla',async
   await page.screenshot({path:'test-results/roster-unassigned-found.png',fullPage:true,animations:'disabled'});
   await page.getByLabel('Filtrar por empresas',{exact:true}).click();
   await page.getByRole('checkbox',{name:'Sin empresa',exact:true}).check();
-  await page.getByRole('button',{name:'Listo',exact:true}).click();
+  await page.keyboard.press('Escape');
   await expect(employee).toBeVisible();
   await expect(page.getByLabel('Filtrar por empresas',{exact:true})).toContainText('Sin empresa');
   await page.getByRole('button',{name:'Agregar empleado',exact:true}).click();

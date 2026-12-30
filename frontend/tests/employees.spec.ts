@@ -12,7 +12,7 @@ for (const [username, role] of [['synthetic-hr','RRHH'],['synthetic-admin','Admi
     if (role==='RRHH') await expect(page.getByRole('checkbox',{name:'Sin empresa',exact:true})).toBeVisible();
     else await expect(page.getByRole('checkbox',{name:'Sin empresa',exact:true})).toHaveCount(0);
     await expect(page.getByLabel('Incluir empleados sin empresa')).toHaveCount(0);
-    await page.getByRole('button',{name:'Listo',exact:true}).click();
+    await page.keyboard.press('Escape');
     await page.getByRole('button',{name:'Agregar empleado',exact:true}).click();
     const form=page.getByRole('article',{name:'Agregar empleado',exact:true});
     const name=`Alta sintética ${role}`;
@@ -93,7 +93,7 @@ test('RRHH filtra Sin empresa desde el desplegable de Nómina, sola o junto a Oe
   await page.getByRole('checkbox',{name:'Oeste',exact:true}).check();
   await expect(page.getByRole('link',{name:'Persona Sintética',exact:true})).toBeVisible();
   await expect(page.getByRole('link',{name:'Ficha sintética sin empresa',exact:true})).toBeVisible();
-  await page.getByRole('button',{name:'Listo',exact:true}).click();
+  await page.keyboard.press('Escape');
   await expect(page.getByLabel('Incluir empleados sin empresa')).toHaveCount(0);
   await page.getByLabel('Estado laboral').selectOption('Inactivo');
   await expect(page.getByRole('link',{name:'Persona Sintética',exact:true})).toHaveCount(0);

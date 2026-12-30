@@ -32,6 +32,10 @@ def require(user, module, action="consultar", roles=None, *, personal=False):
         return
     if module == "ausentismo" and assigned.intersection({"gerencia", "recursos_humanos"}) and action == "consultar":
         return
+    if module == 'ausentismo' and 'recursos_humanos' in assigned and action == 'crear':
+        if user.permisos_asignados.filter(modulo=module, accion=action, permitido=False).exists():
+            raise PermissionDenied()
+        return
     if module == "indicadores" and "gerencia" in assigned and action == "consultar":
         return
     if module == "estructura" and assigned.intersection({"gerencia", "recursos_humanos"}) and action in {"consultar", "editar", "exportar"}:
